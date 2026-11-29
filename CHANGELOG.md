@@ -2,6 +2,10 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## 0.27.21 - 2026-11-29 (allocated by pm-assist; additive)
+
+- **PostgreSQL `degrees`, `radians`, `pi()`, `sin`, `cos`, `tan`, `atan` and `atan2` to MySQL and MariaDB** (Exact): the same double-precision functions in both, checked live with literal, column and expression arguments (matrix rows, `unisql-dialect-mysql`, differential case `trig_functions`, `docs/LEAF-CONTRACTS.tsv`). `asin`, `acos`, `ln`, `log`, `exp` and `sqrt` stay unmapped: PostgreSQL raises on a domain error where MySQL returns NULL.
+
 ## 0.27.20 - 2026-11-27 (allocated by pm-assist; additive: `div()`, `bool_and`/`every`/`bool_or` mapped to MySQL/MariaDB)
 
 - Leaf-contract mappings for MySQL and MariaDB (`unisql-dialect-mysql`), regenerated matrices and differential reports, `docs/LEAF-CONTRACTS.tsv`; the lane ran its local gates green (106 suites, live engines).
