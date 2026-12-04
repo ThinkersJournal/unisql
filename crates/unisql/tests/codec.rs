@@ -7,6 +7,9 @@ fn opts() -> Options {
     Options::default().with_codec("tok", "expires_at", Codec::EpochSeconds)
 }
 
+/// The targets with verified codec positions.
+const TARGETS: [&str; 3] = ["sqlite", "mysql", "mariadb"];
+
 #[test]
 fn every_position_of_a_coded_table_is_refused() {
     for sql in [
@@ -56,11 +59,13 @@ fn every_position_of_a_coded_table_is_refused() {
         "UPDATE u SET id = (SELECT id FROM tok)",
         "DELETE FROM u WHERE id IN (SELECT id FROM tok)",
     ] {
-        match translate(sql, "postgres", "sqlite", &opts()) {
-            Err(Error::Untranslatable(u)) => {
-                assert_eq!(u.construct, "codec.epoch_seconds", "{sql}")
+        for target in TARGETS {
+            match translate(sql, "postgres", target, &opts()) {
+                Err(Error::Untranslatable(u)) => {
+                    assert_eq!(u.construct, "codec.epoch_seconds", "{target}: {sql}")
+                }
+                other => panic!("{target}: {sql}: expected a codec refusal, got {other:?}"),
             }
-            other => panic!("{sql}: expected a codec refusal, got {other:?}"),
         }
     }
 }
@@ -73,10 +78,19 @@ fn an_inserted_parameter_is_reported_as_epoch_seconds() {
         t.param_bindings,
         [ParamBinding::Scalar, ParamBinding::EpochSeconds]
     );
-    // Only SQLite is verified, and only the epoch codec.
-    assert!(translate(sql, "postgres", "mysql", &opts()).is_err());
+    // Only the epoch codec is verified.
     let json = Options::default().with_codec("tok", "expires_at", Codec::JsonText);
-    assert!(translate(sql, "postgres", "sqlite", &json).is_err());
+    for target in TARGETS {
+        let t = translate(sql, "postgres", target, &opts()).unwrap();
+        assert_eq!(t.param_bindings[1], ParamBinding::EpochSeconds, "{target}");
+        assert!(
+            translate(sql, "postgres", target, &json).is_err(),
+            "{target}"
+        );
+    }
+    // Only PostgreSQL text is a verified source.
+    let sql = "DELETE FROM tok WHERE expires_at = ?";
+    assert!(translate(sql, "mysql", "sqlite", &opts()).is_err());
 }
 
 #[test]
@@ -87,7 +101,10 @@ fn an_updated_parameter_is_reported_as_epoch_seconds() {
         t.param_bindings,
         [ParamBinding::EpochSeconds, ParamBinding::Scalar]
     );
-    assert!(translate(sql, "postgres", "mysql", &opts()).is_err());
+    let mut all = opts();
+    all.allow = unisql::Allowance::ALL.iter().copied().collect();
+    let t = translate(sql, "postgres", "mysql", &all).unwrap();
+    assert_eq!(t.param_bindings[0], ParamBinding::EpochSeconds);
 }
 
 #[test]
@@ -101,7 +118,7 @@ fn a_compared_parameter_is_reported_as_epoch_seconds() {
         t.param_bindings,
         [ParamBinding::EpochSeconds, ParamBinding::Scalar]
     );
-    assert!(translate(sql, "postgres", "mysql", &o).is_err());
+    assert!(translate(sql, "postgres", "mysql", &o).is_ok());
 }
 
 #[test]
@@ -112,7 +129,10 @@ fn a_selected_rows_parameter_is_reported_as_epoch_seconds() {
         t.param_bindings,
         [ParamBinding::EpochSeconds, ParamBinding::Scalar]
     );
-    assert!(translate(sql, "postgres", "mysql", &opts()).is_err());
+    let mut all = opts();
+    all.allow = unisql::Allowance::ALL.iter().copied().collect();
+    let t = translate(sql, "postgres", "mariadb", &all).unwrap();
+    assert_eq!(t.param_bindings[0], ParamBinding::EpochSeconds);
 }
 
 #[test]
@@ -125,6 +145,10 @@ fn now_compared_with_a_coded_column_needs_its_allowance() {
     o.allow.insert(unisql::Allowance::EpochNowIsStatementStart);
     let t = translate(sql, "postgres", "sqlite", &o).unwrap();
     assert!(t.sql.contains("unixepoch()"), "{}", t.sql);
+    for target in ["mysql", "mariadb"] {
+        let t = translate(sql, "postgres", target, &o).unwrap();
+        assert!(t.sql.contains("UNIX_TIMESTAMP()"), "{}", t.sql);
+    }
 }
 
 #[test]
@@ -132,7 +156,8 @@ fn a_selected_coded_column_is_reported_for_decoding() {
     let sql = "SELECT id, Expires_At AS at, expires_at FROM tok";
     let t = translate(sql, "postgres", "sqlite", &opts()).unwrap();
     assert_eq!(t.epoch_columns, [1, 2]);
-    assert!(translate(sql, "postgres", "mysql", &opts()).is_err());
+    let t = translate(sql, "postgres", "mysql", &opts()).unwrap();
+    assert_eq!(t.epoch_columns, [1, 2]);
     let json = Options::default().with_codec("tok", "expires_at", Codec::JsonText);
     assert!(translate(sql, "postgres", "sqlite", &json).is_err());
 }
@@ -154,7 +179,7 @@ fn other_tables_and_the_source_dialect_are_unaffected() {
 #[test]
 fn json_codec_names_its_own_leaf() {
     let o = Options::default().with_codec("docs", "data", Codec::JsonText);
-    match translate("SELECT id FROM docs", "postgres", "mysql", &o) {
+    match translate("SELECT data FROM docs", "postgres", "mysql", &o) {
         Err(Error::Untranslatable(u)) => assert_eq!(u.construct, "codec.json_text"),
         other => panic!("expected a codec refusal, got {other:?}"),
     }

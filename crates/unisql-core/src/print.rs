@@ -79,7 +79,8 @@ pub fn write(
     })
 }
 
-/// Fail closed on declared codecs. The verified positions, all PostgreSQL written for SQLite, are a
+/// Fail closed on declared codecs. The verified positions, all PostgreSQL written for SQLite,
+/// MySQL or MariaDB, are a
 /// value of `INSERT .. VALUES` or `UPDATE .. SET` and a comparison in the `WHERE` of `UPDATE`,
 /// `DELETE` or a plain `SELECT` of uncoded columns (see [`epoch_insert_params`],
 /// [`epoch_update_params`], [`epoch_delete_params`] and [`epoch_select_params`]);
@@ -97,7 +98,7 @@ fn check_codecs(stmt: &Statement, ctx: &Ctx, opts: &Options) -> R<(BTreeSet<u32>
     else {
         return Ok(Default::default());
     };
-    if ctx.source == "postgres" && ctx.target == "sqlite" {
+    if ctx.source == "postgres" && matches!(ctx.target, "sqlite" | "mysql" | "mariadb") {
         let dml = epoch_insert_params(stmt, opts)
             .or_else(|| epoch_update_params(stmt, opts))
             .or_else(|| epoch_delete_params(stmt, opts))

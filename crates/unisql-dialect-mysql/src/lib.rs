@@ -504,6 +504,15 @@ impl Target for Mysql {
                 ctx.note("fn:current_date", Tier::Exact, "the date in the session time zone", None)?;
                 Ok("CURRENT_DATE".to_string())
             }
+            "now" if ctx.epoch_now => {
+                ctx.note(
+                    "fn:now",
+                    Tier::Conditional,
+                    "-> UNIX_TIMESTAMP(): whole seconds, read at statement start rather than transaction start",
+                    Some(Allowance::EpochNowIsStatementStart),
+                )?;
+                Ok("UNIX_TIMESTAMP()".to_string())
+            }
             "now" => {
                 ctx.note(
                     "fn:now",

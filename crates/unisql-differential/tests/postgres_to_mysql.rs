@@ -13,7 +13,7 @@
 use std::fmt::Write as _;
 
 use unisql::Allowance as A;
-use unisql_differential::{Case, Dir, Engines, Expect, KnownBad, Param, run_case_dir};
+use unisql_differential::{Case, Dir, Engines, Expect, KnownBad, Param, rows_equal, run_case_dir};
 
 const PG: &str = r#"
 CREATE TABLE users (id integer PRIMARY KEY, name text NOT NULL, email text, age integer,
@@ -30,6 +30,8 @@ CREATE TABLE fixed_ts (id integer PRIMARY KEY, at timestamptz NOT NULL);
 CREATE TABLE edge_ts (id integer PRIMARY KEY, at timestamptz NOT NULL);
 INSERT INTO edge_ts VALUES (1, '2020-12-31 08:30:00+00'), (2, '2021-01-01 08:30:00+00'), (3, '2021-01-04 08:30:00+00'), (4, '2018-12-31 08:30:00+00'), (5, '2016-01-03 08:30:00+00'), (6, '2024-12-30 08:30:00+00'), (7, '2027-01-01 08:30:00+00'), (8, '2019-06-30 08:30:00+00');
 INSERT INTO fixed_ts VALUES (1, '2020-06-15 13:45:30+00'), (2, '1999-12-31 23:59:59+00'), (3, '2024-02-29 00:00:00+00');
+CREATE TABLE epoch_tok (id integer PRIMARY KEY, expires_at timestamptz NOT NULL);
+INSERT INTO epoch_tok VALUES (1, '2099-01-01 00:00:00+00'), (2, '2000-01-01 00:00:00+00');
 INSERT INTO events VALUES (1, now() - interval '10 seconds'),(2, now() - interval '120 seconds'),(3, now() - interval '3600 seconds');
 INSERT INTO users VALUES
  (1,'alice','alice@example.com',30,true,9.5,'Oslo'),
@@ -57,6 +59,8 @@ CREATE TABLE fixed_ts (id integer PRIMARY KEY, at datetime NOT NULL);
 CREATE TABLE edge_ts (id integer PRIMARY KEY, at datetime NOT NULL);
 INSERT INTO edge_ts VALUES (1, '2020-12-31 08:30:00'), (2, '2021-01-01 08:30:00'), (3, '2021-01-04 08:30:00'), (4, '2018-12-31 08:30:00'), (5, '2016-01-03 08:30:00'), (6, '2024-12-30 08:30:00'), (7, '2027-01-01 08:30:00'), (8, '2019-06-30 08:30:00');
 INSERT INTO fixed_ts VALUES (1, '2020-06-15 13:45:30'), (2, '1999-12-31 23:59:59'), (3, '2024-02-29 00:00:00');
+CREATE TABLE epoch_tok (id integer PRIMARY KEY, expires_at bigint NOT NULL);
+INSERT INTO epoch_tok VALUES (1, 4070908800), (2, 946684800);
 INSERT INTO events VALUES (1, now() - interval 10 second),(2, now() - interval 120 second),(3, now() - interval 3600 second);
 INSERT INTO users VALUES
  (1,'alice','alice@example.com',30,1,9.5,'Oslo'),
@@ -1342,6 +1346,94 @@ fn run(maria: bool) {
             outcomes.len()
         );
     }
+}
+
+/// The epoch-seconds column codec on MySQL and MariaDB: every position lifted for SQLite, each run
+/// on the source as written and on the target as translated. Storage differs by design, so the
+/// source reads its timestamp back as an epoch.
+fn epoch_codec(maria: bool) {
+    let mut e = Engines::open_mysql(PG, MYSQL, maria)
+        .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    let target = if maria { "mariadb" } else { "mysql" };
+    let mut opts = unisql::Options::default().with_codec(
+        "epoch_tok",
+        "expires_at",
+        unisql::Codec::EpochSeconds,
+    );
+    opts.allow = ALL.to_vec().into_iter().collect();
+    opts.allow.insert(A::EpochNowIsStatementStart);
+    const PG_AFTER: &str =
+        "SELECT id, CAST(extract(epoch FROM expires_at) AS bigint) FROM epoch_tok ORDER BY id";
+    const MY_AFTER: &str = "SELECT id, expires_at FROM epoch_tok ORDER BY id";
+    // Row 2 is stored at 946684800 (2000-01-01) and row 1 in 2099.
+    let at = Param::EpochSeconds(946_684_800);
+    let new = Param::EpochSeconds(1_893_456_000);
+    let writes: [(&str, Vec<Param>, usize); 6] = [
+        (
+            "INSERT INTO epoch_tok (id, expires_at) VALUES ($1, $2)",
+            vec![Param::Int(3), new.clone()],
+            3,
+        ),
+        (
+            "UPDATE epoch_tok SET expires_at = $1 WHERE id = $2",
+            vec![new, Param::Int(2)],
+            2,
+        ),
+        (
+            "DELETE FROM epoch_tok WHERE expires_at < $1",
+            vec![at.clone()],
+            2,
+        ),
+        (
+            "DELETE FROM epoch_tok WHERE expires_at <= $1",
+            vec![at.clone()],
+            1,
+        ),
+        ("DELETE FROM epoch_tok WHERE expires_at > now()", vec![], 1),
+        ("DELETE FROM epoch_tok WHERE expires_at <= now()", vec![], 1),
+    ];
+    for (sql, params, left) in writes {
+        let t = unisql::translate(sql, "postgres", target, &opts).unwrap();
+        let pg = e.run_pg(sql, &params, Some(PG_AFTER)).unwrap();
+        let binds: Vec<Param> = t
+            .param_order
+            .iter()
+            .map(|n| params[*n as usize - 1].clone())
+            .collect();
+        let my = e.run_mysql(&t.sql, &binds, Some(MY_AFTER)).unwrap();
+        assert_eq!(pg.1.len(), left, "{sql}");
+        assert!(
+            rows_equal(&pg.1, &my.1, true),
+            "{sql}: {:?} vs {:?}",
+            pg.1,
+            my.1
+        );
+    }
+
+    let sql = "SELECT id, expires_at FROM epoch_tok WHERE expires_at > $1";
+    let t = unisql::translate(sql, "postgres", target, &opts).unwrap();
+    assert_eq!(t.epoch_columns, [1]);
+    assert_eq!(t.param_bindings, [unisql::ParamBinding::EpochSeconds]);
+    let pg = e
+        .run_pg(
+            "SELECT id, CAST(extract(epoch FROM expires_at) AS bigint) FROM epoch_tok WHERE expires_at > $1",
+            std::slice::from_ref(&at),
+            None,
+        )
+        .unwrap();
+    let my = e.run_mysql(&t.sql, &[at], None).unwrap();
+    assert_eq!(pg.0.len(), 1);
+    assert!(rows_equal(&pg.0, &my.0, false), "{:?} vs {:?}", pg.0, my.0);
+}
+
+#[test]
+fn epoch_codec_mysql_round_trips() {
+    epoch_codec(false);
+}
+
+#[test]
+fn epoch_codec_mariadb_round_trips() {
+    epoch_codec(true);
 }
 
 #[test]

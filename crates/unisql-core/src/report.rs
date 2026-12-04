@@ -125,8 +125,9 @@ pub enum Allowance {
     /// kept or unchanged: an insert cannot be told from a kept row.
     UpsertWhereAsIf,
     /// `column > now()` or `column <= now()` on a column declared [`Codec::EpochSeconds`] is written
-    /// with SQLite's `unixepoch()`: the clock is read when the statement starts, where PostgreSQL's
-    /// `now()` is the start of the transaction. It needs SQLite 3.38 or later.
+    /// with SQLite's `unixepoch()` or MySQL/MariaDB's `UNIX_TIMESTAMP()`: the clock is read when
+    /// the statement starts, where PostgreSQL's `now()` is the start of the transaction. SQLite
+    /// needs 3.38 or later.
     EpochNowIsStatementStart,
 }
 
@@ -288,7 +289,7 @@ impl Options {
 
     /// Declare that `table.column` is stored with `codec` on the target. A translation to another
     /// dialect that reads or writes `table` is refused, naming the codec, instead of returning text
-    /// that silently gives different results. The exceptions, for SQLite: a plain PostgreSQL
+    /// that silently gives different results. The exceptions, for SQLite, MySQL and MariaDB: a plain PostgreSQL
     /// `INSERT .. VALUES`, `UPDATE .. SET` or `DELETE` of parameters and literals translates, where a
     /// `WHERE` only compares columns with parameters or literals (an epoch column only with a
     /// parameter), and a parameter for an
