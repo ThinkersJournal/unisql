@@ -87,3 +87,33 @@ async fn an_epoch_column_is_bound_and_read_as_seconds() {
         .unwrap();
     assert_eq!(row.get::<i64, _>(0), 1_700_000_000);
 }
+
+#[tokio::test]
+async fn a_json_column_is_bound_and_read_as_text() {
+    let opts = Options::default().with_codec("docs", "data", Codec::JsonText);
+    let mut c = db().await;
+    sqlx::query("CREATE TABLE docs (data TEXT)")
+        .execute(&mut c)
+        .await
+        .unwrap();
+    let insert = translate("INSERT INTO docs (data) VALUES ($1)", "postgres", &opts).unwrap();
+    // Unchecked text is not accepted where the translation asks for a JSON document.
+    assert!(insert.query(vec![Value::Text("{".into())]).is_err());
+    let doc = serde_json::json!({"a": [1, 2]});
+    insert
+        .query(vec![Value::Json(doc.clone())])
+        .unwrap()
+        .execute(&mut c)
+        .await
+        .unwrap();
+    let select = translate("SELECT data FROM docs", "postgres", &opts).unwrap();
+    assert_eq!(select.json_columns(), [0]);
+    let row = select
+        .query(vec![])
+        .unwrap()
+        .fetch_one(&mut c)
+        .await
+        .unwrap();
+    let read: serde_json::Value = serde_json::from_str(&row.get::<String, _>(0)).unwrap();
+    assert_eq!(read, doc);
+}

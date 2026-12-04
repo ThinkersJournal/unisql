@@ -239,7 +239,7 @@ against this roadmap. Each row is work a document names that no row above covers
   DESIGN 2.2 says integrations are separate crates that call `translate`). Not designed; the two passages disagree.
   *Spike note done 2026-12-04* (DESIGN 4.1: separate crates; both passages now agree). *Open:* the
   integration crates themselves, sqlx first; nothing was run against either driver yet. Target date 2027-01-16.
-  `unisql-sqlx` (SQLite only, unpublished) binds a translation's parameters; sqlx for PostgreSQL and MySQL, and
+  `unisql-sqlx` (SQLite and PostgreSQL, unpublished) binds a translation's parameters; sqlx for MySQL, and
   Diesel, are not started.
 - **Search for other Rust SQL-transpile crates** (DESIGN section 4 gap: "comes before any further emitter work").
   *Done* 2026-10-25 at README level (DESIGN section 4): no fail-closed multi-target crate found; `sqlt` is best-effort

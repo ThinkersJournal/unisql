@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Run a UniSQL translation through sqlx. SQLite only: see the README.
+//! Run a UniSQL translation through sqlx: SQLite here, PostgreSQL in [`postgres`].
+
+pub mod postgres;
 
 use std::fmt;
 
@@ -21,6 +23,8 @@ pub enum Value {
     TextArray(Vec<String>),
     /// A timestamp as whole unix seconds, for a parameter of an epoch-coded column.
     EpochSeconds(i64),
+    /// A JSON document, for a parameter of a JSON-text-coded column.
+    Json(serde_json::Value),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,6 +75,11 @@ impl Statement {
         &self.0.epoch_columns
     }
 
+    /// Result columns (0-based) that hold JSON text for the caller to parse.
+    pub fn json_columns(&self) -> &[usize] {
+        &self.0.json_columns
+    }
+
     /// A sqlx query with `values` bound; `values[0]` is `$1`. The SQLite text uses numbered
     /// placeholders, so source order is bind order even when the text reorders or repeats them.
     pub fn query(
@@ -98,6 +107,7 @@ impl Statement {
                 (ParamBinding::Scalar, Value::Text(v)) => q.bind(v),
                 (ParamBinding::Scalar, Value::Bytes(v)) => q.bind(v),
                 (ParamBinding::EpochSeconds, Value::EpochSeconds(v)) => q.bind(v),
+                (ParamBinding::JsonText, Value::Json(v)) => q.bind(v.to_string()),
                 (ParamBinding::JsonArrayText, Value::IntArray(v)) => {
                     q.bind(serde_json::Value::from(v).to_string())
                 }

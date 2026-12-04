@@ -37,3 +37,4 @@ unisql-dialect-mysql = { path = "crates/unisql-dialect-mysql", version = "0.28.0
 unisql-embed = { path = "crates/unisql-embed", version = "0.28.0" }
 unisql-macros = { path = "crates/unisql-macros", version = "0.28.0" }
 unisql-macro-core = { path = "crates/unisql-macro-core", version = "0.28.0" }
+unisql-sqlx = { path = "crates/unisql-sqlx", version = "0.28.0" }
