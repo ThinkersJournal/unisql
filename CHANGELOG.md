@@ -17,6 +17,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 ## 0.28.1 - 2026-12-06 (allocated by pm-assist; additive)
 
 - New crate `unisql-sqlx` (not published): translates a statement for SQLite or PostgreSQL and binds its parameter values through sqlx, refusing a value that does not fit the reported binding.
+- New crate `unisql-diesel` (not published): the same for SQLite through `diesel::sql_query`.
 
 ## 0.28.0 - 2026-12-05 (allocated by pm-assist; **Breaking**)
 

@@ -11,6 +11,7 @@ members = [
     "crates/unisql-embed",
     "crates/unisql-macros",
     "crates/unisql-sqlx",
+    "crates/unisql-diesel",
     "crates/unisql-differential",
 ]
 # measure/classify is a throwaway tool with its own manifest; keep it out of the workspace.

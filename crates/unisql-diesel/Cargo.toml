@@ -1,0 +1,21 @@
+[package]
+name = "unisql-diesel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+# Not published yet.
+publish = false
+rust-version.workspace = true
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+description = "Run a UniSQL translation through Diesel (SQLite)."
+
+[dependencies]
+unisql.workspace = true
+serde_json = "1.0.150"
+diesel = { version = "2.4.1", default-features = false, features = ["sqlite", "std"] }
+
+[dev-dependencies]
+libsqlite3-sys = { version = "0.40", features = ["bundled"] }
