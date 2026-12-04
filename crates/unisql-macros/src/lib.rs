@@ -228,6 +228,7 @@ fn binding(b: unisql_macro_core::ParamBinding) -> &'static str {
         unisql_macro_core::ParamBinding::Scalar => "Scalar",
         unisql_macro_core::ParamBinding::NativeArray => "NativeArray",
         unisql_macro_core::ParamBinding::JsonArrayText => "JsonArrayText",
+        unisql_macro_core::ParamBinding::EpochSeconds => "EpochSeconds",
     }
 }
 

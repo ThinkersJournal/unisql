@@ -9,7 +9,7 @@
 use std::fmt::Write as _;
 
 use unisql::Allowance as A;
-use unisql_differential::{Case, Engines, Expect, Param, run_case};
+use unisql_differential::{Case, Engines, Expect, Param, rows_equal, run_case};
 
 const PG: &str = r#"
 CREATE TABLE users (id integer PRIMARY KEY, name text NOT NULL, email text, age integer,
@@ -1454,4 +1454,43 @@ fn postgres_to_sqlite_differential() {
             outcomes.len()
         );
     }
+}
+
+/// Round trip for the one lifted codec position: the same instant is stored by the source as written
+/// and by the translated insert as integer unix seconds. The stored column is read back with each
+/// engine's own spelling, because the storage differs by design.
+#[test]
+fn epoch_codec_insert_round_trips() {
+    let mut e = Engines::open(PG, LITE)
+        .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    let sql = "INSERT INTO epoch_tok (id, expires_at) VALUES ($1, $2)";
+    let opts = unisql::Options::default().with_codec(
+        "epoch_tok",
+        "expires_at",
+        unisql::Codec::EpochSeconds,
+    );
+    let t = unisql::translate(sql, "postgres", "sqlite", &opts).unwrap();
+    assert_eq!(t.param_bindings[1], unisql::ParamBinding::EpochSeconds);
+    let params = [Param::Int(3), Param::EpochSeconds(1_893_456_000)];
+    let pg = e
+        .run_pg(
+            sql,
+            &params,
+            Some("SELECT id, CAST(extract(epoch FROM expires_at) AS bigint) FROM epoch_tok ORDER BY id"),
+        )
+        .unwrap();
+    let lite = e
+        .run_sqlite(
+            &t.sql,
+            &params,
+            Some("SELECT id, expires_at FROM epoch_tok ORDER BY id"),
+        )
+        .unwrap();
+    assert_eq!(pg.1.len(), 3);
+    assert!(
+        rows_equal(&pg.1, &lite.1, true),
+        "{:?} vs {:?}",
+        pg.1,
+        lite.1
+    );
 }

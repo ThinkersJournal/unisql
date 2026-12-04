@@ -280,9 +280,11 @@ impl Options {
         self
     }
 
-    /// Declare that `table.column` is stored with `codec` on the target. No statement is rewritten
-    /// for a codec yet: a translation to another dialect that reads or writes `table` is refused,
-    /// naming the codec, instead of returning text that silently gives different results.
+    /// Declare that `table.column` is stored with `codec` on the target. A translation to another
+    /// dialect that reads or writes `table` is refused, naming the codec, instead of returning text
+    /// that silently gives different results. The one exception: a plain PostgreSQL
+    /// `INSERT .. VALUES` of parameters and literals for SQLite translates, and a parameter for an
+    /// [`Codec::EpochSeconds`] column is reported as [`ParamBinding::EpochSeconds`].
     ///
     /// `table` is matched against the last part of a table name, ignoring ASCII case.
     pub fn with_codec(mut self, table: &str, column: &str, codec: Codec) -> Self {
@@ -366,6 +368,9 @@ pub enum ParamBinding {
     NativeArray,
     /// A JSON array, bound as text: `[1,3]` or `["a","b"]`.
     JsonArrayText,
+    /// A value for a [`Codec::EpochSeconds`] column: bind the timestamp as integer unix seconds, or
+    /// `NULL`. A value with a fraction of a second has no verified binding: refuse it, do not round.
+    EpochSeconds,
 }
 
 impl ParamBinding {
@@ -374,6 +379,7 @@ impl ParamBinding {
             ParamBinding::Scalar => "scalar",
             ParamBinding::NativeArray => "native_array",
             ParamBinding::JsonArrayText => "json_array_text",
+            ParamBinding::EpochSeconds => "epoch_seconds",
         }
     }
 }

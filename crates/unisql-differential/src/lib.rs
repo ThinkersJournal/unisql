@@ -63,6 +63,8 @@ pub enum Param {
     TextArray(Vec<&'static str>),
     /// JSON text (what an array becomes on SQLite and MySQL).
     Json(String),
+    /// A timestamp: bound as `timestamptz` on PostgreSQL, as integer unix seconds elsewhere.
+    EpochSeconds(i64),
 }
 
 pub struct Engines {
@@ -306,7 +308,7 @@ impl Engines {
             .iter()
             .map(|p| match p {
                 Param::Null => mysql::Value::NULL,
-                Param::Int(i) => mysql::Value::Int(*i),
+                Param::Int(i) | Param::EpochSeconds(i) => mysql::Value::Int(*i),
                 Param::Real(r) => mysql::Value::Double(*r),
                 Param::Json(j) => mysql::Value::Bytes(j.as_bytes().to_vec()),
                 Param::IntArray(_) | Param::TextArray(_) => mysql::Value::NULL,
@@ -399,7 +401,7 @@ impl Engines {
                 .iter()
                 .map(|p| match p {
                     Param::Null => rusqlite::types::Value::Null,
-                    Param::Int(i) => rusqlite::types::Value::Integer(*i),
+                    Param::Int(i) | Param::EpochSeconds(i) => rusqlite::types::Value::Integer(*i),
                     Param::Real(r) => rusqlite::types::Value::Real(*r),
                     Param::Json(j) => rusqlite::types::Value::Text(j.clone()),
                     Param::IntArray(_) | Param::TextArray(_) => rusqlite::types::Value::Null,
@@ -458,6 +460,10 @@ fn pg_params(types: &[Type], params: &[Param]) -> Result<Vec<Box<dyn ToSql + Syn
             (Type::INT2, Param::Null) => Box::new(None::<i16>),
             (Type::INT4, Param::Null) => Box::new(None::<i32>),
             (Type::INT8, Param::Null) => Box::new(None::<i64>),
+            (Type::TIMESTAMPTZ, Param::EpochSeconds(s)) => {
+                Box::new(std::time::UNIX_EPOCH + std::time::Duration::from_secs(s.unsigned_abs()))
+            }
+            (Type::TIMESTAMPTZ, Param::Null) => Box::new(None::<std::time::SystemTime>),
             (Type::FLOAT8, Param::Real(r)) => Box::new(*r),
             (Type::FLOAT8, Param::Int(i)) => Box::new(*i as f64),
             (Type::FLOAT8, Param::Null) => Box::new(None::<f64>),

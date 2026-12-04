@@ -2,8 +2,9 @@
 //! The shared printer: IR -> SQL text for any [`Target`].
 
 use crate::ast::*;
-use crate::report::{Allowance, Options, ParamBinding, Tier, Translation, Untranslatable};
+use crate::report::{Allowance, Codec, Options, ParamBinding, Tier, Translation, Untranslatable};
 use crate::target::{Ctx, DmlLimit, DmlSources, Escape, StmtKind, Target};
+use std::collections::BTreeSet;
 
 type R<T> = Result<T, Untranslatable>;
 
@@ -16,7 +17,7 @@ pub fn write(
     opts: &Options,
 ) -> Result<Translation, Untranslatable> {
     let mut ctx = Ctx::new(opts, source, target.name());
-    refuse_codecs(stmt, &ctx, opts)?;
+    let epoch_params = check_codecs(stmt, &ctx, opts)?;
     let sql = Printer { t: target }.statement(stmt, &mut ctx)?;
     // Every leaf the statement needs and the target accepted without noting a divergence is exact:
     // a hook that diverges says so (Conditional/Emulated) where it prints. Recording the rest keeps
@@ -50,6 +51,9 @@ pub fn write(
             &[],
         ));
     }
+    for n in epoch_params {
+        ctx.array_params.insert(n, ParamBinding::EpochSeconds);
+    }
     let param_bindings = (1..=ctx.max_param)
         .map(|n| {
             ctx.array_params
@@ -67,27 +71,80 @@ pub fn write(
     })
 }
 
-/// Fail closed on declared codecs: no position of a coded column has a verified rewrite yet.
-fn refuse_codecs(stmt: &Statement, ctx: &Ctx, opts: &Options) -> R<()> {
+/// Fail closed on declared codecs. The one verified position is a value of a PostgreSQL
+/// `INSERT .. VALUES` written for SQLite (see [`epoch_insert_params`]); returns the parameters the
+/// caller must then bind as [`ParamBinding::EpochSeconds`].
+fn check_codecs(stmt: &Statement, ctx: &Ctx, opts: &Options) -> R<BTreeSet<u32>> {
     if opts.codecs.is_empty() || ctx.source == ctx.target {
-        return Ok(());
+        return Ok(BTreeSet::new());
     }
     let tables = crate::needs::table_names(stmt);
-    match opts
+    let Some(((t, c), codec)) = opts
         .codecs
         .iter()
         .find(|((t, _), _)| tables.contains(&t.to_ascii_lowercase()))
+    else {
+        return Ok(BTreeSet::new());
+    };
+    if ctx.source == "postgres"
+        && ctx.target == "sqlite"
+        && let Some(params) = epoch_insert_params(stmt, opts)
     {
-        Some(((t, c), codec)) => Err(ctx.refuse(
-            codec.leaf(),
-            &format!(
-                "column `{t}.{c}` has a declared codec and no rewrite for it is verified: the \
-                 translated text could give different results"
-            ),
-            &[],
-        )),
-        None => Ok(()),
+        return Ok(params);
     }
+    Err(ctx.refuse(
+        codec.leaf(),
+        &format!(
+            "column `{t}.{c}` has a declared codec and no rewrite for it is verified here: the \
+             translated text could give different results"
+        ),
+        &[],
+    ))
+}
+
+/// `Some` only for a plain `INSERT INTO t (columns) VALUES ..` (no `REPLACE`, `ON CONFLICT` or
+/// `RETURNING`) whose every value is a parameter or a literal, where each value of a coded column of
+/// `t` is `NULL` or a parameter of an `EpochSeconds` column that is used nowhere else.
+fn epoch_insert_params(stmt: &Statement, opts: &Options) -> Option<BTreeSet<u32>> {
+    let Statement::Insert(i) = stmt else {
+        return None;
+    };
+    let InsertSource::Values(rows) = &i.source else {
+        return None;
+    };
+    if i.replace || i.on_conflict.is_some() || !i.returning.is_empty() || i.columns.is_empty() {
+        return None;
+    }
+    let table = i.table.0.last()?;
+    let codecs: Vec<Option<Codec>> = i
+        .columns
+        .iter()
+        .map(|column| {
+            opts.codecs
+                .iter()
+                .find(|((t, c), _)| t.eq_ignore_ascii_case(table) && c.eq_ignore_ascii_case(column))
+                .map(|(_, codec)| *codec)
+        })
+        .collect();
+    let (mut epoch, mut plain) = (BTreeSet::new(), BTreeSet::new());
+    for row in rows {
+        if row.len() != codecs.len() {
+            return None;
+        }
+        for (value, codec) in row.iter().zip(&codecs) {
+            match (codec, value) {
+                (None, Expr::Param(n)) => {
+                    plain.insert(*n);
+                }
+                (None, Expr::Literal(_)) | (Some(_), Expr::Literal(Literal::Null)) => {}
+                (Some(Codec::EpochSeconds), Expr::Param(n)) => {
+                    epoch.insert(*n);
+                }
+                _ => return None,
+            }
+        }
+    }
+    epoch.is_disjoint(&plain).then_some(epoch)
 }
 
 struct Printer<'t> {

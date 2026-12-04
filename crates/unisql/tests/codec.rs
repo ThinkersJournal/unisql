@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Declared column codecs fail closed: no text for a statement that touches a coded table.
 
-use unisql::{Codec, Error, Options, translate};
+use unisql::{Codec, Error, Options, ParamBinding, translate};
 
 fn opts() -> Options {
     Options::default().with_codec("tok", "expires_at", Codec::EpochSeconds)
@@ -21,7 +21,14 @@ fn every_position_of_a_coded_table_is_refused() {
         "SELECT id FROM u ORDER BY (SELECT id FROM tok)",
         "WITH x AS (SELECT id FROM tok) SELECT id FROM x",
         "SELECT CASE WHEN id = (SELECT id FROM tok) THEN 1 END FROM u",
-        "INSERT INTO tok (id, expires_at) VALUES (1, $1)",
+        "INSERT INTO tok (id, expires_at) VALUES (1, now())",
+        "INSERT INTO tok (id, expires_at) VALUES (1, '2099-01-01')",
+        "INSERT INTO tok (id, expires_at) VALUES ($1, $1)",
+        "INSERT INTO tok (id, expires_at) VALUES ((SELECT max(id) FROM tok), $1)",
+        "INSERT INTO tok (id, expires_at) VALUES (1, $1) RETURNING id",
+        "INSERT INTO tok (id, expires_at) VALUES (1, $1) ON CONFLICT DO NOTHING",
+        "INSERT INTO tok VALUES (1, $1)",
+        "INSERT INTO tok (id, expires_at) SELECT id, $1 FROM u",
         "INSERT INTO u (id) SELECT id FROM tok",
         "UPDATE tok SET id = 2",
         "UPDATE u SET id = (SELECT id FROM tok)",
@@ -35,6 +42,20 @@ fn every_position_of_a_coded_table_is_refused() {
             other => panic!("{sql}: expected a codec refusal, got {other:?}"),
         }
     }
+}
+
+#[test]
+fn an_inserted_parameter_is_reported_as_epoch_seconds() {
+    let sql = "INSERT INTO tok (id, Expires_At) VALUES ($1, $2), (7, NULL)";
+    let t = translate(sql, "postgres", "sqlite", &opts()).unwrap();
+    assert_eq!(
+        t.param_bindings,
+        [ParamBinding::Scalar, ParamBinding::EpochSeconds]
+    );
+    // Only SQLite is verified, and only the epoch codec.
+    assert!(translate(sql, "postgres", "mysql", &opts()).is_err());
+    let json = Options::default().with_codec("tok", "expires_at", Codec::JsonText);
+    assert!(translate(sql, "postgres", "sqlite", &json).is_err());
 }
 
 #[test]

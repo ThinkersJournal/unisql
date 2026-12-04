@@ -35,6 +35,8 @@ pub enum Binding {
     NativeArray,
     /// A JSON array bound as text.
     JsonArrayText,
+    /// A timestamp bound as integer unix seconds.
+    EpochSeconds,
 }
 
 /// One statement's text and parameter data for one target.
