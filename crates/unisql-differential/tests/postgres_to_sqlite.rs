@@ -1494,3 +1494,39 @@ fn epoch_codec_insert_round_trips() {
         lite.1
     );
 }
+
+#[test]
+fn epoch_codec_update_round_trips() {
+    let mut e = Engines::open(PG, LITE)
+        .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    let sql = "UPDATE epoch_tok SET expires_at = $1 WHERE id = $2";
+    let opts = unisql::Options::default().with_codec(
+        "epoch_tok",
+        "expires_at",
+        unisql::Codec::EpochSeconds,
+    );
+    let t = unisql::translate(sql, "postgres", "sqlite", &opts).unwrap();
+    assert_eq!(t.param_bindings[0], unisql::ParamBinding::EpochSeconds);
+    let params = [Param::EpochSeconds(1_893_456_000), Param::Int(2)];
+    let pg = e
+        .run_pg(
+            sql,
+            &params,
+            Some("SELECT id, CAST(extract(epoch FROM expires_at) AS bigint) FROM epoch_tok ORDER BY id"),
+        )
+        .unwrap();
+    let lite = e
+        .run_sqlite(
+            &t.sql,
+            &params,
+            Some("SELECT id, expires_at FROM epoch_tok ORDER BY id"),
+        )
+        .unwrap();
+    assert_eq!(pg.1.len(), 2);
+    assert!(
+        rows_equal(&pg.1, &lite.1, true),
+        "{:?} vs {:?}",
+        pg.1,
+        lite.1
+    );
+}

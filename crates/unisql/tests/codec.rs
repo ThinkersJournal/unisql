@@ -30,7 +30,15 @@ fn every_position_of_a_coded_table_is_refused() {
         "INSERT INTO tok VALUES (1, $1)",
         "INSERT INTO tok (id, expires_at) SELECT id, $1 FROM u",
         "INSERT INTO u (id) SELECT id FROM tok",
-        "UPDATE tok SET id = 2",
+        "UPDATE tok SET expires_at = now()",
+        "UPDATE tok SET expires_at = '2099-01-01'",
+        "UPDATE tok SET expires_at = $1 WHERE expires_at > $2",
+        "UPDATE tok SET expires_at = $1 WHERE id = 1 OR Expires_At = $2",
+        "UPDATE tok SET expires_at = $1 WHERE id = $1",
+        "UPDATE tok SET id = 2 WHERE id IN (SELECT id FROM u)",
+        "UPDATE tok SET expires_at = $1 RETURNING id",
+        "UPDATE tok SET expires_at = $1 FROM u WHERE tok.id = u.id",
+        "UPDATE tok AS t SET expires_at = $1",
         "UPDATE u SET id = (SELECT id FROM tok)",
         "DELETE FROM tok",
         "DELETE FROM u WHERE id IN (SELECT id FROM tok)",
@@ -56,6 +64,17 @@ fn an_inserted_parameter_is_reported_as_epoch_seconds() {
     assert!(translate(sql, "postgres", "mysql", &opts()).is_err());
     let json = Options::default().with_codec("tok", "expires_at", Codec::JsonText);
     assert!(translate(sql, "postgres", "sqlite", &json).is_err());
+}
+
+#[test]
+fn an_updated_parameter_is_reported_as_epoch_seconds() {
+    let sql = "UPDATE tok SET Expires_At = $1 WHERE id = $2 AND id > 0";
+    let t = translate(sql, "postgres", "sqlite", &opts()).unwrap();
+    assert_eq!(
+        t.param_bindings,
+        [ParamBinding::EpochSeconds, ParamBinding::Scalar]
+    );
+    assert!(translate(sql, "postgres", "mysql", &opts()).is_err());
 }
 
 #[test]

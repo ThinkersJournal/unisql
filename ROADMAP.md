@@ -259,7 +259,7 @@ against this roadmap. Each row is work a document names that no row above covers
   values (a new `ParamBinding`), comparison with `now()`, selected columns (reported for decoding).
   JSON equality stays refused. Target date for the row: 2027-01-16.
   *Slice 2:* the PostgreSQL `INSERT .. VALUES` parameter position for SQLite (`ParamBinding::EpochSeconds`,
-  round-trip case `epoch_codec_insert_round_trips`). Update values, comparisons and selected columns are open.
+  round-trip case `epoch_codec_insert_round_trips`). Update values are done the same way (`epoch_codec_update_round_trips`). Comparisons and selected columns are open.
 - **Corpus numbers regenerated, not hand-copied** (MEASUREMENT, 2026-10-12 design-phase counts that predate any
   emitter): this is the "`corpus` runner as a CI artefact" row in Later. *Open*, same row.
 - **README example compiled** (PUBLISHING 5). *Done* in 0.26.7: both README files are `include_str!`-ed as
