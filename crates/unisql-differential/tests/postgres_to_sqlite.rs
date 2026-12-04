@@ -20,6 +20,8 @@ CREATE TABLE kv (key text PRIMARY KEY, value text, n integer);
 CREATE TABLE docs (id integer PRIMARY KEY, data jsonb);
 CREATE TABLE events (id integer PRIMARY KEY, at timestamptz NOT NULL);
 CREATE TABLE fixed_ts (id integer PRIMARY KEY, at timestamptz NOT NULL);
+CREATE TABLE epoch_tok (id integer PRIMARY KEY, expires_at timestamptz NOT NULL);
+INSERT INTO epoch_tok VALUES (1, '2099-01-01 00:00:00+00'), (2, '2000-01-01 00:00:00+00');
 CREATE TABLE edge_ts (id integer PRIMARY KEY, at timestamptz NOT NULL);
 INSERT INTO edge_ts VALUES (1, '2020-12-31 08:30:00+00'), (2, '2021-01-01 08:30:00+00'), (3, '2021-01-04 08:30:00+00'), (4, '2018-12-31 08:30:00+00'), (5, '2016-01-03 08:30:00+00'), (6, '2024-12-30 08:30:00+00'), (7, '2027-01-01 08:30:00+00'), (8, '2019-06-30 08:30:00+00');
 INSERT INTO fixed_ts VALUES (1, '2020-06-15 13:45:30+00'), (2, '1999-12-31 23:59:59+00'), (3, '2024-02-29 00:00:00+00');
@@ -45,6 +47,9 @@ CREATE TABLE kv (key text PRIMARY KEY, value text, n integer);
 CREATE TABLE docs (id integer PRIMARY KEY, data text);
 CREATE TABLE events (id integer PRIMARY KEY, at text NOT NULL);
 CREATE TABLE fixed_ts (id integer PRIMARY KEY, at text NOT NULL);
+-- the same instants stored as unix seconds, as auth-framework's SQLite backend does
+CREATE TABLE epoch_tok (id integer PRIMARY KEY, expires_at integer NOT NULL);
+INSERT INTO epoch_tok VALUES (1, 4070908800), (2, 946684800);
 CREATE TABLE edge_ts (id integer PRIMARY KEY, at text NOT NULL);
 INSERT INTO edge_ts VALUES (1, '2020-12-31 08:30:00'), (2, '2021-01-01 08:30:00'), (3, '2021-01-04 08:30:00'), (4, '2018-12-31 08:30:00'), (5, '2016-01-03 08:30:00'), (6, '2024-12-30 08:30:00'), (7, '2027-01-01 08:30:00'), (8, '2019-06-30 08:30:00');
 INSERT INTO fixed_ts VALUES (1, '2020-06-15 13:45:30'), (2, '1999-12-31 23:59:59'), (3, '2024-02-29 00:00:00');
@@ -588,6 +593,32 @@ fn cases() -> Vec<Case> {
                 "diverge_bad_cast",
                 "SELECT CAST('abc' AS INTEGER)",
                 &[A::LenientCast],
+            ),
+            Expect::Diverges,
+        ),
+        // ---- known-bad controls, one per column codec (ROADMAP "Column and type codec"): the
+        // statement translates, and without a declared codec the result silently differs
+        exp(
+            c(
+                "diverge_codec_epoch_compare",
+                "SELECT id FROM epoch_tok WHERE expires_at > now()",
+                &[A::NowAsText, A::TextCollation],
+            ),
+            Expect::Diverges,
+        ),
+        exp(
+            c(
+                "diverge_codec_epoch_read",
+                "SELECT CAST(expires_at AS TEXT) FROM epoch_tok WHERE id = 1",
+                &[A::LenientCast],
+            ),
+            Expect::Diverges,
+        ),
+        exp(
+            c(
+                "diverge_codec_json_equality",
+                "SELECT id FROM docs WHERE data = '{\"n\":7,\"a\":null}'",
+                &[A::TextCollation],
             ),
             Expect::Diverges,
         ),

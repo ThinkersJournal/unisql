@@ -22,14 +22,28 @@ pub fn constructs(stmt: &Statement) -> BTreeSet<String> {
 pub fn constructs_with(stmt: &Statement, schema: Option<&Schema>) -> BTreeSet<String> {
     let mut w = Walk {
         out: BTreeSet::new(),
+        tables: BTreeSet::new(),
         scopes: Scopes::new(schema),
     };
     w.statement(stmt);
     w.out
 }
 
+/// The last part, ASCII lower-cased, of every table name the statement reads or writes (a CTE
+/// reference is included: callers use this to refuse, so too many is safe).
+pub(crate) fn table_names(stmt: &Statement) -> BTreeSet<String> {
+    let mut w = Walk {
+        out: BTreeSet::new(),
+        tables: BTreeSet::new(),
+        scopes: Scopes::new(None),
+    };
+    w.statement(stmt);
+    w.tables
+}
+
 struct Walk<'a> {
     out: BTreeSet<String>,
+    tables: BTreeSet<String>,
     scopes: Scopes<'a>,
 }
 
@@ -58,6 +72,7 @@ impl Walk<'_> {
             }
             Statement::Query(q) => self.query(q),
             Statement::Insert(i) => {
+                self.touch(&i.table);
                 if i.replace {
                     self.add("replace_into");
                 }
@@ -95,6 +110,7 @@ impl Walk<'_> {
                 self.returning(&i.returning);
             }
             Statement::Update(u) => {
+                self.touch(&u.table);
                 self.scopes
                     .push_target(&u.table, u.alias.as_deref(), &u.from);
                 u.set.iter().for_each(|a| self.expr(&a.value));
@@ -117,6 +133,7 @@ impl Walk<'_> {
                 self.scopes.pop();
             }
             Statement::Delete(d) => {
+                self.touch(&d.table);
                 self.scopes
                     .push_target(&d.table, d.alias.as_deref(), &d.using);
                 d.using.iter().for_each(|t| self.table(t));
@@ -132,6 +149,10 @@ impl Walk<'_> {
                 self.scopes.pop();
             }
         }
+    }
+
+    fn touch(&mut self, table: &Name) {
+        self.tables.insert(table.last().to_ascii_lowercase());
     }
 
     fn add(&mut self, c: impl Into<String>) {
@@ -272,7 +293,7 @@ impl Walk<'_> {
 
     fn table(&mut self, t: &TableRef) {
         match t {
-            TableRef::Table { .. } => {}
+            TableRef::Table { name, .. } => self.touch(name),
             TableRef::Subquery { query, .. } => self.query(query),
             TableRef::Function { name, args, alias } => {
                 self.add(format!("table_function.{name}"));

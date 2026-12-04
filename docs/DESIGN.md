@@ -249,8 +249,8 @@ README.
 | sqlparser-rs | Parser *adapter* for the first dialects, behind our IR boundary; may be replaced per dialect. | The IR exposes no sqlparser type; a dialect's parser is a trait object or feature, so a hand-written parser can take over without an IR change. The corpus measurement already shows its limits (6 real statements it cannot parse: `DO`, `CREATE EVENT TRIGGER`, `DROP DATABASE .. WITH (FORCE)`, adjacent-literal concatenation). |
 | SQLGlot | **Primary information source**: dialect tables, per-dialect generator structure, the transformation catalogue, and its test corpus as a source of cases. | **Licence read 2026-10-12: MIT** (docs/LICENCES.md), so derivation is permitted. Keep the MIT notice and credit with every derived table or algorithm and trace each derived file to its SQLGlot source path and SHA. "Python as pseudocode" that follows the source closely is a derived work. |
 | jOOQ | Read for the `@Support`-style capability annotations and its translating parser's behaviour; expect to glean concepts, not code. | **Apache-2.0** with a commercial alternative (docs/LICENCES.md): concepts free, code needs notices; do not assume a commercial-database dialect is in the open repo. |
-| Diesel | **Integration target**: a `diesel` feature that routes a UniSQL-translated statement through `sql_query` or a custom `QueryFragment`. | Not designed yet; needs a spike. Its `MultiConnection` is the common-subset trap (row 5), so UniSQL feeds it statements and does not adopt it as the abstraction. |
-| sqlx | **Integration target**: the prepare check (section 6.2) and a `sqlx` feature that hands translated text to `sqlx::query` per driver. | Bind order and placeholder style come from the report. |
+| Diesel | **Integration target**: a separate crate (section 4.1) that routes a UniSQL-translated statement through `sql_query` or a custom `QueryFragment`. | Not designed yet; needs a spike. Its `MultiConnection` is the common-subset trap (row 5), so UniSQL feeds it statements and does not adopt it as the abstraction. |
+| sqlx | **Integration target**: the prepare check (section 6.2) and a separate crate (section 4.1) that hands translated text to `sqlx::query` per driver. | Bind order and placeholder style come from the report. |
 
 **Gap in this table, stated:** none of these was read beyond README/doc-page level, so the claim "none
 ships both a Rust parser and per-target emitters with a refusal-by-default policy" is **UNVERIFIED**;
@@ -279,6 +279,23 @@ clauses on a target that lacks them, a few others); other constructs are rewritt
 `LOWER() LIKE LOWER()`; `RETURNING` is written for every target but T-SQL, with no check that the target has it). So the
 narrowed claim stands on source for these two: **best-effort by default, refusal opt-in or partial**, which is the opposite
 of UniSQL's default.
+
+### 4.1 Diesel and sqlx integrations: separate crates, not features (2026-12-04)
+
+This section and the section 4 table used to disagree: the table said "a `diesel` feature" and "a `sqlx`
+feature", section 2.2 says integrations are separate optional crates that call `translate`. **Section 2.2
+is right**, for reasons that follow from this repository, not from taste:
+
+- A feature puts a driver in the `unisql` crate's dependency graph and lock resolution. The core and the
+  facade do no I/O, and executing statements is out of scope (ROADMAP "Not planned here").
+- A driver sets its own minimum Rust version and carries its own advisories (`sqlx-mysql` pulls `rsa`,
+  RUSTSEC-2023-0071). A separate crate keeps both away from callers who only translate.
+- Each driver releases on its own schedule; a breaking driver upgrade would otherwise be a breaking
+  `unisql` change for everyone.
+
+An integration crate needs only the public result: `Translation::sql`, `param_order` and
+`param_bindings`. Neither crate exists yet, and this note is a design decision read from the documents:
+no code was run against either driver.
 
 ## 5. Composition with PersistAnt's `rel.*` vocabulary
 
