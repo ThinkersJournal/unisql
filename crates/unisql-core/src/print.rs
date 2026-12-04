@@ -18,6 +18,13 @@ pub fn write(
 ) -> Result<Translation, Untranslatable> {
     let mut ctx = Ctx::new(opts, source, target.name());
     let epoch_params = check_codecs(stmt, &ctx, opts)?;
+    // A verified coded statement can hold `now()` only where `filter_params` accepted it.
+    ctx.epoch_now = ctx.source != ctx.target
+        && crate::needs::table_names(stmt).iter().any(|t| {
+            opts.codecs
+                .keys()
+                .any(|(coded, _)| coded.eq_ignore_ascii_case(t))
+        });
     let sql = Printer { t: target }.statement(stmt, &mut ctx)?;
     // Every leaf the statement needs and the target accepted without noting a divergence is exact:
     // a hook that diverges says so (Conditional/Emulated) where it prints. Recording the rest keeps
@@ -231,6 +238,16 @@ fn epoch_select_params(stmt: &Statement, opts: &Options) -> Option<BTreeSet<u32>
     epoch.is_disjoint(&plain).then_some(epoch)
 }
 
+fn is_plain_now(e: &Expr) -> bool {
+    matches!(e, Expr::Function(f) if f.name == "now"
+        && f.args.is_empty()
+        && !f.distinct
+        && !f.star
+        && f.filter.is_none()
+        && f.over.is_none()
+        && f.order_by.is_empty())
+}
+
 fn column_codec(opts: &Options, table: &str, column: &str) -> Option<Codec> {
     opts.codecs
         .iter()
@@ -259,7 +276,8 @@ fn stored_value(
 }
 
 /// `AND`/`OR` of comparisons `column <op> value`, the value being a parameter or literal for an
-/// uncoded column and a parameter for an `EpochSeconds` column (integers order as instants do).
+/// uncoded column and, for an `EpochSeconds` column, a parameter (integers order as instants do) or
+/// `now()` after `>` or `<=`.
 fn filter_params(
     e: &Expr,
     opts: &Options,
@@ -283,7 +301,12 @@ fn filter_params(
             let codec = column_codec(opts, table, name.0.last()?);
             // `column = NULL` is never true on either side; only a bound value is verified.
             if codec.is_some() && !matches!(**right, Expr::Param(_)) {
-                return None;
+                // For an integer `e`, `e > now()` and `e <= now()` are exactly the comparisons with
+                // the whole seconds of now; `<`, `>=` and equality are not.
+                return (codec == Some(Codec::EpochSeconds)
+                    && matches!(op, Gt | LtEq)
+                    && is_plain_now(right))
+                .then_some(());
             }
             stored_value(codec, right, epoch, plain)
         }

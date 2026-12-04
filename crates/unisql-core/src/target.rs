@@ -31,6 +31,9 @@ pub struct Ctx<'a> {
     /// True while a `make_interval(unit => n)` call is printed as the right side of `ts +/- ..`: the
     /// named notation is then only how PostgreSQL spells the interval, not a `named_arg` need.
     pub interval_notation: bool,
+    /// True when the statement's `now()` calls are all compared with an epoch-seconds column, so the
+    /// target must give integer seconds.
+    pub epoch_now: bool,
     /// Parameters used as arrays, with the binding the target requires.
     pub array_params: std::collections::BTreeMap<u32, ParamBinding>,
     /// Parameters used as plain values (a parameter must not be both).
@@ -52,6 +55,7 @@ impl<'a> Ctx<'a> {
             agg_order: None,
             order_non_text: false,
             interval_notation: false,
+            epoch_now: false,
             array_params: Default::default(),
             scalar_params: Default::default(),
         }

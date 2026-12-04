@@ -625,6 +625,15 @@ impl Target for Sqlite {
                         .to_string(),
                 )
             }
+            "now" if ctx.epoch_now => {
+                ctx.note(
+                    "fn:now",
+                    Tier::Conditional,
+                    "-> unixepoch(): whole seconds, read at statement start rather than transaction start",
+                    Some(Allowance::EpochNowIsStatementStart),
+                )?;
+                Ok("unixepoch()".to_string())
+            }
             "now" => {
                 ctx.note(
                     "fn:now",

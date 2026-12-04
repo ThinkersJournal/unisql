@@ -124,6 +124,10 @@ pub enum Allowance {
     /// sqlx-mysql 0.9.0 always sets it (no option), so with sqlx the counts are 1 inserted, 2 updated and 1
     /// kept or unchanged: an insert cannot be told from a kept row.
     UpsertWhereAsIf,
+    /// `column > now()` or `column <= now()` on a column declared [`Codec::EpochSeconds`] is written
+    /// with SQLite's `unixepoch()`: the clock is read when the statement starts, where PostgreSQL's
+    /// `now()` is the start of the transaction. It needs SQLite 3.38 or later.
+    EpochNowIsStatementStart,
 }
 
 impl Allowance {
@@ -159,6 +163,7 @@ impl Allowance {
         Allowance::ArrayNullSemantics,
         Allowance::DecimalDivisionAsFloat,
         Allowance::UpsertWhereAsIf,
+        Allowance::EpochNowIsStatementStart,
     ];
 
     pub fn name(self) -> &'static str {
@@ -194,6 +199,7 @@ impl Allowance {
             Allowance::BitwiseNonNegativeIntegers => "bitwise_non_negative_integers",
             Allowance::XorOperandsBoolean => "xor_operands_boolean",
             Allowance::ClockIsStatementStart => "clock_is_statement_start",
+            Allowance::EpochNowIsStatementStart => "epoch_now_is_statement_start",
             Allowance::UpsertWhereAsIf => "upsert_where_as_if",
         }
     }

@@ -20,7 +20,9 @@ fn every_position_of_a_coded_table_is_refused() {
         "SELECT id FROM tok LIMIT 1",
         "SELECT id FROM tok GROUP BY id",
         "SELECT id FROM tok FOR UPDATE",
-        "SELECT id FROM public.TOK WHERE expires_at > now()",
+        "SELECT id FROM tok WHERE expires_at < now()",
+        "SELECT id FROM tok WHERE expires_at >= now()",
+        "SELECT id FROM tok WHERE id > now()",
         "SELECT 1 FROM u WHERE EXISTS (SELECT 1 FROM tok)",
         "SELECT (SELECT max(expires_at) FROM tok) FROM u",
         "SELECT 1 FROM u WHERE u.id IN (SELECT id FROM tok)",
@@ -41,7 +43,7 @@ fn every_position_of_a_coded_table_is_refused() {
         "INSERT INTO u (id) SELECT id FROM tok",
         "UPDATE tok SET expires_at = now()",
         "UPDATE tok SET expires_at = '2099-01-01'",
-        "UPDATE tok SET expires_at = $1 WHERE expires_at > now()",
+        "UPDATE tok SET expires_at = now() WHERE expires_at > now()",
         "DELETE FROM tok WHERE expires_at < '2000-01-01'",
         "DELETE FROM tok WHERE $1 > expires_at",
         "DELETE FROM tok WHERE expires_at = $1 AND id = $1",
@@ -111,6 +113,18 @@ fn a_selected_rows_parameter_is_reported_as_epoch_seconds() {
         [ParamBinding::EpochSeconds, ParamBinding::Scalar]
     );
     assert!(translate(sql, "postgres", "mysql", &opts()).is_err());
+}
+
+#[test]
+fn now_compared_with_a_coded_column_needs_its_allowance() {
+    let sql = "SELECT id FROM tok WHERE expires_at > now()";
+    let mut o = opts();
+    o.allow.insert(unisql::Allowance::TextCollation);
+    o.allow.insert(unisql::Allowance::NowAsText);
+    assert!(translate(sql, "postgres", "sqlite", &o).is_err());
+    o.allow.insert(unisql::Allowance::EpochNowIsStatementStart);
+    let t = translate(sql, "postgres", "sqlite", &o).unwrap();
+    assert!(t.sql.contains("unixepoch()"), "{}", t.sql);
 }
 
 #[test]
