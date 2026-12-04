@@ -1530,3 +1530,38 @@ fn epoch_codec_update_round_trips() {
         lite.1
     );
 }
+
+#[test]
+fn epoch_codec_comparison_round_trips() {
+    let mut e = Engines::open(PG, LITE)
+        .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    let mut opts = unisql::Options::default().with_codec(
+        "epoch_tok",
+        "expires_at",
+        unisql::Codec::EpochSeconds,
+    );
+    opts.allow.insert(A::TextCollation);
+    // Strictly below, and at, the stored instant of row 2: `<` keeps it, `<=` removes it.
+    for (op, left) in [("<", 2), ("<=", 1)] {
+        let sql = format!("DELETE FROM epoch_tok WHERE expires_at {op} $1");
+        let t = unisql::translate(&sql, "postgres", "sqlite", &opts).unwrap();
+        let params = [Param::EpochSeconds(946_684_800)];
+        let pg = e
+            .run_pg(&sql, &params, Some("SELECT id FROM epoch_tok ORDER BY id"))
+            .unwrap();
+        let lite = e
+            .run_sqlite(
+                &t.sql,
+                &params,
+                Some("SELECT id FROM epoch_tok ORDER BY id"),
+            )
+            .unwrap();
+        assert_eq!(pg.1.len(), left, "{op}");
+        assert!(
+            rows_equal(&pg.1, &lite.1, true),
+            "{:?} vs {:?}",
+            pg.1,
+            lite.1
+        );
+    }
+}

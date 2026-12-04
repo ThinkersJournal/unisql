@@ -283,8 +283,9 @@ impl Options {
     /// Declare that `table.column` is stored with `codec` on the target. A translation to another
     /// dialect that reads or writes `table` is refused, naming the codec, instead of returning text
     /// that silently gives different results. The exceptions, for SQLite: a plain PostgreSQL
-    /// `INSERT .. VALUES` of parameters and literals, or `UPDATE .. SET` of them whose `WHERE` only
-    /// compares uncoded columns with parameters or literals, translates, and a parameter for an
+    /// `INSERT .. VALUES`, `UPDATE .. SET` or `DELETE` of parameters and literals translates, where a
+    /// `WHERE` only compares columns with parameters or literals (an epoch column only with a
+    /// parameter), and a parameter for an
     /// [`Codec::EpochSeconds`] column is reported as [`ParamBinding::EpochSeconds`].
     ///
     /// `table` is matched against the last part of a table name, ignoring ASCII case.

@@ -71,10 +71,10 @@ pub fn write(
     })
 }
 
-/// Fail closed on declared codecs. The verified positions are a value of a PostgreSQL
-/// `INSERT .. VALUES` or `UPDATE .. SET` written for SQLite (see [`epoch_insert_params`] and
-/// [`epoch_update_params`]); returns the parameters the caller must then bind as
-/// [`ParamBinding::EpochSeconds`].
+/// Fail closed on declared codecs. The verified positions, all PostgreSQL written for SQLite, are a
+/// value of `INSERT .. VALUES` or `UPDATE .. SET` and a comparison in the `WHERE` of `UPDATE` or
+/// `DELETE` (see [`epoch_insert_params`], [`epoch_update_params`] and [`epoch_delete_params`]);
+/// returns the parameters the caller must then bind as [`ParamBinding::EpochSeconds`].
 fn check_codecs(stmt: &Statement, ctx: &Ctx, opts: &Options) -> R<BTreeSet<u32>> {
     if opts.codecs.is_empty() || ctx.source == ctx.target {
         return Ok(BTreeSet::new());
@@ -89,8 +89,9 @@ fn check_codecs(stmt: &Statement, ctx: &Ctx, opts: &Options) -> R<BTreeSet<u32>>
     };
     if ctx.source == "postgres"
         && ctx.target == "sqlite"
-        && let Some(params) =
-            epoch_insert_params(stmt, opts).or_else(|| epoch_update_params(stmt, opts))
+        && let Some(params) = epoch_insert_params(stmt, opts)
+            .or_else(|| epoch_update_params(stmt, opts))
+            .or_else(|| epoch_delete_params(stmt, opts))
     {
         return Ok(params);
     }
@@ -137,7 +138,7 @@ fn epoch_insert_params(stmt: &Statement, opts: &Options) -> Option<BTreeSet<u32>
 
 /// `Some` only for a plain `UPDATE t SET .. [WHERE ..]` (no alias, `FROM`, `ORDER BY`, `LIMIT` or
 /// `RETURNING`) whose assigned values follow the rule of [`epoch_insert_params`] and whose `WHERE`
-/// only compares uncoded columns of `t` with parameters or literals (see [`uncoded_filter`]).
+/// follows [`filter_params`].
 fn epoch_update_params(stmt: &Statement, opts: &Options) -> Option<BTreeSet<u32>> {
     let Statement::Update(u) = stmt else {
         return None;
@@ -157,7 +158,29 @@ fn epoch_update_params(stmt: &Statement, opts: &Options) -> Option<BTreeSet<u32>
         stored_value(codec, &a.value, &mut epoch, &mut plain)?;
     }
     if let Some(filter) = &u.where_ {
-        uncoded_filter(filter, opts, table, &mut plain)?;
+        filter_params(filter, opts, table, &mut epoch, &mut plain)?;
+    }
+    epoch.is_disjoint(&plain).then_some(epoch)
+}
+
+/// `Some` only for a plain `DELETE FROM t [WHERE ..]` (no alias, `USING`, `ORDER BY`, `LIMIT` or
+/// `RETURNING`) whose `WHERE` follows [`filter_params`].
+fn epoch_delete_params(stmt: &Statement, opts: &Options) -> Option<BTreeSet<u32>> {
+    let Statement::Delete(d) = stmt else {
+        return None;
+    };
+    if d.alias.is_some()
+        || !d.using.is_empty()
+        || !d.order_by.is_empty()
+        || d.limit.is_some()
+        || !d.returning.is_empty()
+    {
+        return None;
+    }
+    let table = d.table.0.last()?;
+    let (mut epoch, mut plain) = (BTreeSet::new(), BTreeSet::new());
+    if let Some(filter) = &d.where_ {
+        filter_params(filter, opts, table, &mut epoch, &mut plain)?;
     }
     epoch.is_disjoint(&plain).then_some(epoch)
 }
@@ -189,25 +212,34 @@ fn stored_value(
     Some(())
 }
 
-/// `AND`/`OR` of comparisons `uncoded_column <op> (parameter | literal)`.
-fn uncoded_filter(e: &Expr, opts: &Options, table: &str, plain: &mut BTreeSet<u32>) -> Option<()> {
+/// `AND`/`OR` of comparisons `column <op> value`, the value being a parameter or literal for an
+/// uncoded column and a parameter for an `EpochSeconds` column (integers order as instants do).
+fn filter_params(
+    e: &Expr,
+    opts: &Options,
+    table: &str,
+    epoch: &mut BTreeSet<u32>,
+    plain: &mut BTreeSet<u32>,
+) -> Option<()> {
     use BinaryOp::{And, Eq, Gt, GtEq, Lt, LtEq, NotEq, Or};
     let Expr::Binary { op, left, right } = e else {
         return None;
     };
     match op {
         And | Or => {
-            uncoded_filter(left, opts, table, plain)?;
-            uncoded_filter(right, opts, table, plain)
+            filter_params(left, opts, table, epoch, plain)?;
+            filter_params(right, opts, table, epoch, plain)
         }
         Eq | NotEq | Lt | LtEq | Gt | GtEq => {
             let Expr::Column(name) = &**left else {
                 return None;
             };
-            if column_codec(opts, table, name.0.last()?).is_some() {
+            let codec = column_codec(opts, table, name.0.last()?);
+            // `column = NULL` is never true on either side; only a bound value is verified.
+            if codec.is_some() && !matches!(**right, Expr::Param(_)) {
                 return None;
             }
-            stored_value(None, right, &mut BTreeSet::new(), plain)
+            stored_value(codec, right, epoch, plain)
         }
         _ => None,
     }

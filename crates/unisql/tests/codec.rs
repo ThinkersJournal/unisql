@@ -32,15 +32,17 @@ fn every_position_of_a_coded_table_is_refused() {
         "INSERT INTO u (id) SELECT id FROM tok",
         "UPDATE tok SET expires_at = now()",
         "UPDATE tok SET expires_at = '2099-01-01'",
-        "UPDATE tok SET expires_at = $1 WHERE expires_at > $2",
-        "UPDATE tok SET expires_at = $1 WHERE id = 1 OR Expires_At = $2",
+        "UPDATE tok SET expires_at = $1 WHERE expires_at > now()",
+        "DELETE FROM tok WHERE expires_at < '2000-01-01'",
+        "DELETE FROM tok WHERE $1 > expires_at",
+        "DELETE FROM tok WHERE expires_at = $1 AND id = $1",
+        "DELETE FROM tok WHERE expires_at < $1 RETURNING id",
         "UPDATE tok SET expires_at = $1 WHERE id = $1",
         "UPDATE tok SET id = 2 WHERE id IN (SELECT id FROM u)",
         "UPDATE tok SET expires_at = $1 RETURNING id",
         "UPDATE tok SET expires_at = $1 FROM u WHERE tok.id = u.id",
         "UPDATE tok AS t SET expires_at = $1",
         "UPDATE u SET id = (SELECT id FROM tok)",
-        "DELETE FROM tok",
         "DELETE FROM u WHERE id IN (SELECT id FROM tok)",
     ] {
         match translate(sql, "postgres", "sqlite", &opts()) {
@@ -75,6 +77,20 @@ fn an_updated_parameter_is_reported_as_epoch_seconds() {
         [ParamBinding::EpochSeconds, ParamBinding::Scalar]
     );
     assert!(translate(sql, "postgres", "mysql", &opts()).is_err());
+}
+
+#[test]
+fn a_compared_parameter_is_reported_as_epoch_seconds() {
+    let sql = "DELETE FROM tok WHERE expires_at < $1 AND id > $2";
+    // Without a schema an ordered comparison needs this allowance, codec or not.
+    let mut o = opts();
+    o.allow.insert(unisql::Allowance::TextCollation);
+    let t = translate(sql, "postgres", "sqlite", &o).unwrap();
+    assert_eq!(
+        t.param_bindings,
+        [ParamBinding::EpochSeconds, ParamBinding::Scalar]
+    );
+    assert!(translate(sql, "postgres", "mysql", &o).is_err());
 }
 
 #[test]
