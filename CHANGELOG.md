@@ -2,6 +2,10 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## Unreleased
+
+- **`Options::with_codec(table, column, Codec::EpochSeconds | Codec::JsonText)`** (additive): declares that a column is stored differently on the target. A translation to another dialect that reads or writes the table is refused (`codec.epoch_seconds`, `codec.json_text`) instead of returning text that gives different results; rewrites come later. New differential controls `diverge_codec_*` show the divergence on live PostgreSQL and SQLite.
+
 ## 0.27.21 - 2026-11-29 (allocated by pm-assist; additive)
 
 - **PostgreSQL `degrees`, `radians`, `pi()`, `sin`, `cos`, `tan`, `atan` and `atan2` to MySQL and MariaDB** (Exact): the same double-precision functions in both, checked live with literal, column and expression arguments (matrix rows, `unisql-dialect-mysql`, differential case `trig_functions`, `docs/LEAF-CONTRACTS.tsv`). `asin`, `acos`, `ln`, `log`, `exp` and `sqrt` stay unmapped: PostgreSQL raises on a domain error where MySQL returns NULL.

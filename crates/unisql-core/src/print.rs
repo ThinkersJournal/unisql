@@ -16,6 +16,7 @@ pub fn write(
     opts: &Options,
 ) -> Result<Translation, Untranslatable> {
     let mut ctx = Ctx::new(opts, source, target.name());
+    refuse_codecs(stmt, &ctx, opts)?;
     let sql = Printer { t: target }.statement(stmt, &mut ctx)?;
     // Every leaf the statement needs and the target accepted without noting a divergence is exact:
     // a hook that diverges says so (Conditional/Emulated) where it prints. Recording the rest keeps
@@ -64,6 +65,29 @@ pub fn write(
         param_bindings,
         report: ctx.report,
     })
+}
+
+/// Fail closed on declared codecs: no position of a coded column has a verified rewrite yet.
+fn refuse_codecs(stmt: &Statement, ctx: &Ctx, opts: &Options) -> R<()> {
+    if opts.codecs.is_empty() || ctx.source == ctx.target {
+        return Ok(());
+    }
+    let tables = crate::needs::table_names(stmt);
+    match opts
+        .codecs
+        .iter()
+        .find(|((t, _), _)| tables.contains(&t.to_ascii_lowercase()))
+    {
+        Some(((t, c), codec)) => Err(ctx.refuse(
+            codec.leaf(),
+            &format!(
+                "column `{t}.{c}` has a declared codec and no rewrite for it is verified: the \
+                 translated text could give different results"
+            ),
+            &[],
+        )),
+        None => Ok(()),
+    }
 }
 
 struct Printer<'t> {

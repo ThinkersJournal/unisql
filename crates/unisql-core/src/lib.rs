@@ -16,8 +16,8 @@ pub mod target;
 
 pub use print::write;
 pub use report::{
-    Allowance, Entry, Options, ParamBinding, Read, ReadError, ReadNote, Report, Tier, Translation,
-    Untranslatable,
+    Allowance, Codec, Entry, Options, ParamBinding, Read, ReadError, ReadNote, Report, Tier,
+    Translation, Untranslatable,
 };
 pub use schema::{Column, ColumnClass, Schema, TableView, is_bytewise_collation};
 pub use target::{Ctx, Target};

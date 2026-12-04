@@ -247,6 +247,16 @@ against this roadmap. Each row is work a document names that no row above covers
 - **Column and type codec per target** (MEASUREMENT "The oracle finding": timestamp as text vs epoch, JSONB as
   text, row-as-blob). `Schema` and the `text_collation`/`now_as_text` allowances cover part. A first-class
   "Types" input is not built. *Open;* the consumer side is auth-framework's (proposal above).
+  **Design note (2026-12-04).** Types and targets: a timestamp stored as integer unix seconds, and a JSON
+  document stored as text; SQLite first, then MySQL/MariaDB. Row-as-blob is a different schema, not a
+  column codec, and is out of scope. The caller declares a codec in `Options` (not in `Schema`, so the
+  schema snapshot format is unchanged). Known-bad controls, run against PostgreSQL and SQLite
+  (`diverge_codec_*`): `expires_at > now()` on epoch storage returns no rows, reading the column returns a
+  number, and JSON equality compares text. *Slice 1:* `Options::with_codec` refuses
+  (`codec.epoch_seconds`, `codec.json_text`) any translation touching the table. *Later slices* lift one
+  position at a time, each with a round-trip differential case: parameter comparison and insert/update
+  values (a new `ParamBinding`), comparison with `now()`, selected columns (reported for decoding).
+  JSON equality stays refused. Target date for the row: 2027-01-16.
 - **Corpus numbers regenerated, not hand-copied** (MEASUREMENT, 2026-10-12 design-phase counts that predate any
   emitter): this is the "`corpus` runner as a CI artefact" row in Later. *Open*, same row.
 - **README example compiled** (PUBLISHING 5). *Done* in 0.26.7: both README files are `include_str!`-ed as

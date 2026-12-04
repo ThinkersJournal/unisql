@@ -240,6 +240,27 @@ impl Report {
     }
 }
 
+/// How a column's values are stored on a target when that differs from the source's type. Declared
+/// by the caller with [`Options::with_codec`]; a statement translator cannot see it in the text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Codec {
+    /// A timestamp stored as integer unix seconds.
+    EpochSeconds,
+    /// A JSON document stored as text.
+    JsonText,
+}
+
+impl Codec {
+    /// The leaf id a refusal names.
+    pub fn leaf(self) -> &'static str {
+        match self {
+            Codec::EpochSeconds => "codec.epoch_seconds",
+            Codec::JsonText => "codec.json_text",
+        }
+    }
+}
+
 /// Everything a caller may relax, explicitly.
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
@@ -247,6 +268,8 @@ pub struct Options {
     pub allow: BTreeSet<Allowance>,
     /// What the caller knows about its base tables, if anything (see [`crate::schema`]).
     pub schema: Option<crate::schema::Schema>,
+    /// Columns stored differently on the target, keyed by (table, column).
+    pub codecs: std::collections::BTreeMap<(String, String), Codec>,
 }
 
 impl Options {
@@ -254,6 +277,17 @@ impl Options {
     /// text then involves no text collation.
     pub fn with_schema(mut self, schema: crate::schema::Schema) -> Self {
         self.schema = Some(schema);
+        self
+    }
+
+    /// Declare that `table.column` is stored with `codec` on the target. No statement is rewritten
+    /// for a codec yet: a translation to another dialect that reads or writes `table` is refused,
+    /// naming the codec, instead of returning text that silently gives different results.
+    ///
+    /// `table` is matched against the last part of a table name, ignoring ASCII case.
+    pub fn with_codec(mut self, table: &str, column: &str, codec: Codec) -> Self {
+        self.codecs
+            .insert((table.to_string(), column.to_string()), codec);
         self
     }
 

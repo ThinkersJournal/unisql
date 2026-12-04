@@ -26,7 +26,7 @@ pub use unisql_core::ast;
 #[cfg(feature = "serde")]
 pub use unisql_core::snapshot::{SNAPSHOT_FORMAT, Snapshot, SnapshotError};
 pub use unisql_core::{
-    Allowance, Column, ColumnClass, Entry, Options, ParamBinding, ReadError, Report, Schema,
+    Allowance, Codec, Column, ColumnClass, Entry, Options, ParamBinding, ReadError, Report, Schema,
     TableView, Target, Tier, Translation, Untranslatable, is_bytewise_collation,
 };
 use unisql_dialect_mysql::Mysql;
