@@ -2,6 +2,10 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## Unreleased
+
+- **Breaking: new variant `ParamBinding::EpochSeconds`** (and `unisql_embed::Binding::EpochSeconds`): an exhaustive `match` on either must add it. With a declared `Codec::EpochSeconds`, a plain PostgreSQL `INSERT .. VALUES` of parameters and literals now translates to SQLite, and a parameter for the coded column is reported with this binding (bind integer unix seconds; refuse a fraction). Every other position still refuses.
+
 ## 0.27.22 - 2026-12-04 (allocated by pm-assist; additive)
 
 - **`Options::with_codec(table, column, Codec::EpochSeconds | Codec::JsonText)`** (additive): declares that a column is stored differently on the target. A translation to another dialect that reads or writes the table is refused (`codec.epoch_seconds`, `codec.json_text`) instead of returning text that gives different results; rewrites come later. New differential controls `diverge_codec_*` show the divergence on live PostgreSQL and SQLite.
