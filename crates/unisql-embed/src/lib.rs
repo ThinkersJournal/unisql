@@ -48,6 +48,8 @@ pub struct Rendered {
     pub param_order: &'static [u32],
     /// One entry per source parameter (index `n - 1` is `$n`).
     pub param_bindings: &'static [Binding],
+    /// Result columns (0-based) that hold integer unix seconds and must be decoded to a timestamp.
+    pub epoch_columns: &'static [usize],
 }
 
 /// A statement checked and translated at build time.
@@ -115,12 +117,14 @@ mod tests {
                 sql: "SELECT ?1",
                 param_order: &[1],
                 param_bindings: &[Binding::Scalar],
+                epoch_columns: &[],
             },
             Rendered {
                 target: Target::Mysql,
                 sql: "SELECT ?",
                 param_order: &[1],
                 param_bindings: &[Binding::Scalar],
+                epoch_columns: &[],
             },
         ],
     };

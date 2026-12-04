@@ -378,6 +378,7 @@ fn run(call: Call) -> TokenStream2 {
         let target = variant(&r.target);
         let text = &r.sql;
         let order = &r.param_order;
+        let epoch_columns = &r.epoch_columns;
         let bindings = r
             .param_bindings
             .iter()
@@ -388,6 +389,7 @@ fn run(call: Call) -> TokenStream2 {
                 sql: #text,
                 param_order: &[#(#order),*],
                 param_bindings: &[#(#embed::Binding::#bindings),*],
+                epoch_columns: &[#(#epoch_columns),*],
             }
         }
     });

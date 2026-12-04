@@ -1621,3 +1621,33 @@ fn epoch_codec_now_comparison_round_trips() {
         );
     }
 }
+
+#[test]
+fn epoch_codec_selected_column_round_trips() {
+    let mut e = Engines::open(PG, LITE)
+        .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    let opts = unisql::Options::default().with_codec(
+        "epoch_tok",
+        "expires_at",
+        unisql::Codec::EpochSeconds,
+    );
+    let sql = "SELECT id, expires_at FROM epoch_tok";
+    let t = unisql::translate(sql, "postgres", "sqlite", &opts).unwrap();
+    assert_eq!(t.epoch_columns, [1]);
+    // PostgreSQL returns the timestamp; its epoch is what SQLite must hold in the reported column.
+    let pg = e
+        .run_pg(
+            "SELECT id, CAST(extract(epoch FROM expires_at) AS bigint) FROM epoch_tok",
+            &[],
+            None,
+        )
+        .unwrap();
+    let lite = e.run_sqlite(&t.sql, &[], None).unwrap();
+    assert_eq!(pg.0.len(), 2);
+    assert!(
+        rows_equal(&pg.0, &lite.0, false),
+        "{:?} vs {:?}",
+        pg.0,
+        lite.0
+    );
+}

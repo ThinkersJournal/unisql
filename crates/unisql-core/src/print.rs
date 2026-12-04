@@ -17,7 +17,7 @@ pub fn write(
     opts: &Options,
 ) -> Result<Translation, Untranslatable> {
     let mut ctx = Ctx::new(opts, source, target.name());
-    let epoch_params = check_codecs(stmt, &ctx, opts)?;
+    let (epoch_params, epoch_columns) = check_codecs(stmt, &ctx, opts)?;
     // A verified coded statement can hold `now()` only where `filter_params` accepted it.
     ctx.epoch_now = ctx.source != ctx.target
         && crate::needs::table_names(stmt).iter().any(|t| {
@@ -74,6 +74,7 @@ pub fn write(
         param_count: ctx.max_param,
         param_order: ctx.param_order,
         param_bindings,
+        epoch_columns,
         report: ctx.report,
     })
 }
@@ -82,10 +83,11 @@ pub fn write(
 /// value of `INSERT .. VALUES` or `UPDATE .. SET` and a comparison in the `WHERE` of `UPDATE`,
 /// `DELETE` or a plain `SELECT` of uncoded columns (see [`epoch_insert_params`],
 /// [`epoch_update_params`], [`epoch_delete_params`] and [`epoch_select_params`]);
-/// returns the parameters the caller must then bind as [`ParamBinding::EpochSeconds`].
-fn check_codecs(stmt: &Statement, ctx: &Ctx, opts: &Options) -> R<BTreeSet<u32>> {
+/// returns the parameters the caller must then bind as [`ParamBinding::EpochSeconds`] and the
+/// result columns it must decode.
+fn check_codecs(stmt: &Statement, ctx: &Ctx, opts: &Options) -> R<(BTreeSet<u32>, Vec<usize>)> {
     if opts.codecs.is_empty() || ctx.source == ctx.target {
-        return Ok(BTreeSet::new());
+        return Ok(Default::default());
     }
     let tables = crate::needs::table_names(stmt);
     let Some(((t, c), codec)) = opts
@@ -93,16 +95,16 @@ fn check_codecs(stmt: &Statement, ctx: &Ctx, opts: &Options) -> R<BTreeSet<u32>>
         .iter()
         .find(|((t, _), _)| tables.contains(&t.to_ascii_lowercase()))
     else {
-        return Ok(BTreeSet::new());
+        return Ok(Default::default());
     };
-    if ctx.source == "postgres"
-        && ctx.target == "sqlite"
-        && let Some(params) = epoch_insert_params(stmt, opts)
+    if ctx.source == "postgres" && ctx.target == "sqlite" {
+        let dml = epoch_insert_params(stmt, opts)
             .or_else(|| epoch_update_params(stmt, opts))
             .or_else(|| epoch_delete_params(stmt, opts))
-            .or_else(|| epoch_select_params(stmt, opts))
-    {
-        return Ok(params);
+            .map(|params| (params, Vec::new()));
+        if let Some(found) = dml.or_else(|| epoch_select_params(stmt, opts)) {
+            return Ok(found);
+        }
     }
     Err(ctx.refuse(
         codec.leaf(),
@@ -195,9 +197,10 @@ fn epoch_delete_params(stmt: &Statement, opts: &Options) -> Option<BTreeSet<u32>
 }
 
 /// `Some` only for a plain `SELECT columns FROM t [WHERE ..]` (one table without alias; no `WITH`,
-/// `DISTINCT`, grouping, locking, ordering or limit) whose every selected item is an uncoded column
-/// and whose `WHERE` follows [`filter_params`].
-fn epoch_select_params(stmt: &Statement, opts: &Options) -> Option<BTreeSet<u32>> {
+/// `DISTINCT`, grouping, locking, ordering or limit) whose every selected item is a column that is
+/// uncoded or `EpochSeconds` and whose `WHERE` follows [`filter_params`]. Also returns the positions
+/// of the `EpochSeconds` items.
+fn epoch_select_params(stmt: &Statement, opts: &Options) -> Option<(BTreeSet<u32>, Vec<usize>)> {
     let Statement::Query(q) = stmt else {
         return None;
     };
@@ -219,7 +222,8 @@ fn epoch_select_params(stmt: &Statement, opts: &Options) -> Option<BTreeSet<u32>
         return None;
     };
     let table = name.0.last()?;
-    for item in &s.projection {
+    let mut columns = Vec::new();
+    for (position, item) in s.projection.iter().enumerate() {
         let SelectItem::Expr {
             expr: Expr::Column(column),
             ..
@@ -227,15 +231,17 @@ fn epoch_select_params(stmt: &Statement, opts: &Options) -> Option<BTreeSet<u32>
         else {
             return None;
         };
-        if column_codec(opts, table, column.0.last()?).is_some() {
-            return None;
+        match column_codec(opts, table, column.0.last()?) {
+            None => {}
+            Some(Codec::EpochSeconds) => columns.push(position),
+            Some(_) => return None,
         }
     }
     let (mut epoch, mut plain) = (BTreeSet::new(), BTreeSet::new());
     if let Some(filter) = &s.where_ {
         filter_params(filter, opts, table, &mut epoch, &mut plain)?;
     }
-    epoch.is_disjoint(&plain).then_some(epoch)
+    epoch.is_disjoint(&plain).then_some((epoch, columns))
 }
 
 fn is_plain_now(e: &Expr) -> bool {

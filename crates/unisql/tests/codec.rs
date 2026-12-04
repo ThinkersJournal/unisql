@@ -11,8 +11,8 @@ fn opts() -> Options {
 fn every_position_of_a_coded_table_is_refused() {
     for sql in [
         "SELECT * FROM tok",
-        "SELECT expires_at FROM tok",
-        "SELECT id, Expires_At AS id FROM tok",
+        "SELECT max(expires_at) FROM tok",
+        "SELECT id, expires_at + 1 FROM tok",
         "SELECT count(*) FROM tok",
         "SELECT DISTINCT id FROM tok",
         "SELECT id FROM tok AS t",
@@ -125,6 +125,16 @@ fn now_compared_with_a_coded_column_needs_its_allowance() {
     o.allow.insert(unisql::Allowance::EpochNowIsStatementStart);
     let t = translate(sql, "postgres", "sqlite", &o).unwrap();
     assert!(t.sql.contains("unixepoch()"), "{}", t.sql);
+}
+
+#[test]
+fn a_selected_coded_column_is_reported_for_decoding() {
+    let sql = "SELECT id, Expires_At AS at, expires_at FROM tok";
+    let t = translate(sql, "postgres", "sqlite", &opts()).unwrap();
+    assert_eq!(t.epoch_columns, [1, 2]);
+    assert!(translate(sql, "postgres", "mysql", &opts()).is_err());
+    let json = Options::default().with_codec("tok", "expires_at", Codec::JsonText);
+    assert!(translate(sql, "postgres", "sqlite", &json).is_err());
 }
 
 #[test]

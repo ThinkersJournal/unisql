@@ -404,6 +404,9 @@ pub struct Translation {
     pub param_order: Vec<u32>,
     /// One entry per source parameter (index `n - 1` is `$n`): how to bind it on the target.
     pub param_bindings: Vec<ParamBinding>,
+    /// Result columns (0-based, in order) that hold integer unix seconds on the target because the
+    /// selected column has [`Codec::EpochSeconds`]: the caller must decode them to a timestamp.
+    pub epoch_columns: Vec<usize>,
     pub report: Report,
 }
 
