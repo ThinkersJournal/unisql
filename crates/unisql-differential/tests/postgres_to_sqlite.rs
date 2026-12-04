@@ -1565,3 +1565,31 @@ fn epoch_codec_comparison_round_trips() {
         );
     }
 }
+
+#[test]
+fn epoch_codec_select_round_trips() {
+    let mut e = Engines::open(PG, LITE)
+        .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    let mut opts = unisql::Options::default().with_codec(
+        "epoch_tok",
+        "expires_at",
+        unisql::Codec::EpochSeconds,
+    );
+    opts.allow.insert(A::TextCollation);
+    // Row 2 is stored at the bound instant and row 1 after it.
+    for (op, found) in [("<", 0), ("<=", 1), (">", 1)] {
+        let sql = format!("SELECT id FROM epoch_tok WHERE expires_at {op} $1");
+        let t = unisql::translate(&sql, "postgres", "sqlite", &opts).unwrap();
+        assert_eq!(t.param_bindings, [unisql::ParamBinding::EpochSeconds]);
+        let params = [Param::EpochSeconds(946_684_800)];
+        let pg = e.run_pg(&sql, &params, None).unwrap();
+        let lite = e.run_sqlite(&t.sql, &params, None).unwrap();
+        assert_eq!(pg.0.len(), found, "{op}");
+        assert!(
+            rows_equal(&pg.0, &lite.0, false),
+            "{:?} vs {:?}",
+            pg.0,
+            lite.0
+        );
+    }
+}

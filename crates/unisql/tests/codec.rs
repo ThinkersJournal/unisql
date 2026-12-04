@@ -10,8 +10,17 @@ fn opts() -> Options {
 #[test]
 fn every_position_of_a_coded_table_is_refused() {
     for sql in [
-        "SELECT id FROM tok",
-        "SELECT id FROM public.TOK",
+        "SELECT * FROM tok",
+        "SELECT expires_at FROM tok",
+        "SELECT id, Expires_At AS id FROM tok",
+        "SELECT count(*) FROM tok",
+        "SELECT DISTINCT id FROM tok",
+        "SELECT id FROM tok AS t",
+        "SELECT id FROM tok ORDER BY id",
+        "SELECT id FROM tok LIMIT 1",
+        "SELECT id FROM tok GROUP BY id",
+        "SELECT id FROM tok FOR UPDATE",
+        "SELECT id FROM public.TOK WHERE expires_at > now()",
         "SELECT 1 FROM u WHERE EXISTS (SELECT 1 FROM tok)",
         "SELECT (SELECT max(expires_at) FROM tok) FROM u",
         "SELECT 1 FROM u WHERE u.id IN (SELECT id FROM tok)",
@@ -91,6 +100,17 @@ fn a_compared_parameter_is_reported_as_epoch_seconds() {
         [ParamBinding::EpochSeconds, ParamBinding::Scalar]
     );
     assert!(translate(sql, "postgres", "mysql", &o).is_err());
+}
+
+#[test]
+fn a_selected_rows_parameter_is_reported_as_epoch_seconds() {
+    let sql = "SELECT id FROM tok WHERE expires_at = $1 AND id = $2";
+    let t = translate(sql, "postgres", "sqlite", &opts()).unwrap();
+    assert_eq!(
+        t.param_bindings,
+        [ParamBinding::EpochSeconds, ParamBinding::Scalar]
+    );
+    assert!(translate(sql, "postgres", "mysql", &opts()).is_err());
 }
 
 #[test]

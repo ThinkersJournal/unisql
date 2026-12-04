@@ -4,7 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## Unreleased
 
-- **Breaking: new variant `ParamBinding::EpochSeconds`** (and `unisql_embed::Binding::EpochSeconds`): an exhaustive `match` on either must add it. With a declared `Codec::EpochSeconds`, a plain PostgreSQL `INSERT .. VALUES` of parameters and literals now translates to SQLite, and a parameter for the coded column is reported with this binding (bind integer unix seconds; refuse a fraction). A plain `UPDATE .. SET` or `DELETE` translates the same way when its `WHERE` only compares columns with parameters or literals (the coded column only with a parameter). Every other position still refuses.
+- **Breaking: new variant `ParamBinding::EpochSeconds`** (and `unisql_embed::Binding::EpochSeconds`): an exhaustive `match` on either must add it. With a declared `Codec::EpochSeconds`, a plain PostgreSQL `INSERT .. VALUES` of parameters and literals now translates to SQLite, and a parameter for the coded column is reported with this binding (bind integer unix seconds; refuse a fraction). A plain `UPDATE .. SET` or `DELETE` translates the same way when its `WHERE` only compares columns with parameters or literals (the coded column only with a parameter), and so does a plain one-table `SELECT` of uncoded columns. Every other position still refuses.
 
 ## 0.27.22 - 2026-12-04 (allocated by pm-assist; additive)
 

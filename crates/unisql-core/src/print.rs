@@ -72,8 +72,9 @@ pub fn write(
 }
 
 /// Fail closed on declared codecs. The verified positions, all PostgreSQL written for SQLite, are a
-/// value of `INSERT .. VALUES` or `UPDATE .. SET` and a comparison in the `WHERE` of `UPDATE` or
-/// `DELETE` (see [`epoch_insert_params`], [`epoch_update_params`] and [`epoch_delete_params`]);
+/// value of `INSERT .. VALUES` or `UPDATE .. SET` and a comparison in the `WHERE` of `UPDATE`,
+/// `DELETE` or a plain `SELECT` of uncoded columns (see [`epoch_insert_params`],
+/// [`epoch_update_params`], [`epoch_delete_params`] and [`epoch_select_params`]);
 /// returns the parameters the caller must then bind as [`ParamBinding::EpochSeconds`].
 fn check_codecs(stmt: &Statement, ctx: &Ctx, opts: &Options) -> R<BTreeSet<u32>> {
     if opts.codecs.is_empty() || ctx.source == ctx.target {
@@ -92,6 +93,7 @@ fn check_codecs(stmt: &Statement, ctx: &Ctx, opts: &Options) -> R<BTreeSet<u32>>
         && let Some(params) = epoch_insert_params(stmt, opts)
             .or_else(|| epoch_update_params(stmt, opts))
             .or_else(|| epoch_delete_params(stmt, opts))
+            .or_else(|| epoch_select_params(stmt, opts))
     {
         return Ok(params);
     }
@@ -180,6 +182,50 @@ fn epoch_delete_params(stmt: &Statement, opts: &Options) -> Option<BTreeSet<u32>
     let table = d.table.0.last()?;
     let (mut epoch, mut plain) = (BTreeSet::new(), BTreeSet::new());
     if let Some(filter) = &d.where_ {
+        filter_params(filter, opts, table, &mut epoch, &mut plain)?;
+    }
+    epoch.is_disjoint(&plain).then_some(epoch)
+}
+
+/// `Some` only for a plain `SELECT columns FROM t [WHERE ..]` (one table without alias; no `WITH`,
+/// `DISTINCT`, grouping, locking, ordering or limit) whose every selected item is an uncoded column
+/// and whose `WHERE` follows [`filter_params`].
+fn epoch_select_params(stmt: &Statement, opts: &Options) -> Option<BTreeSet<u32>> {
+    let Statement::Query(q) = stmt else {
+        return None;
+    };
+    if !q.with.is_empty() || !q.order_by.is_empty() || q.limit.is_some() || q.offset.is_some() {
+        return None;
+    }
+    let SetExpr::Select(s) = &q.body else {
+        return None;
+    };
+    if s.distinct != Distinct::No
+        || !s.group_by.is_empty()
+        || s.group_by_rollup
+        || s.having.is_some()
+        || s.lock.is_some()
+    {
+        return None;
+    }
+    let [TableRef::Table { name, alias: None }] = s.from.as_slice() else {
+        return None;
+    };
+    let table = name.0.last()?;
+    for item in &s.projection {
+        let SelectItem::Expr {
+            expr: Expr::Column(column),
+            ..
+        } = item
+        else {
+            return None;
+        };
+        if column_codec(opts, table, column.0.last()?).is_some() {
+            return None;
+        }
+    }
+    let (mut epoch, mut plain) = (BTreeSet::new(), BTreeSet::new());
+    if let Some(filter) = &s.where_ {
         filter_params(filter, opts, table, &mut epoch, &mut plain)?;
     }
     epoch.is_disjoint(&plain).then_some(epoch)
