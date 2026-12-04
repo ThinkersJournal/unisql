@@ -294,8 +294,8 @@ is right**, for reasons that follow from this repository, not from taste:
   `unisql` change for everyone.
 
 An integration crate needs only the public result: `Translation::sql`, `param_order` and
-`param_bindings`. Neither crate exists yet, and this note is a design decision read from the documents:
-no code was run against either driver.
+`param_bindings`. Both crates now exist, unpublished: `unisql-sqlx` (SQLite and PostgreSQL) and
+`unisql-diesel` (SQLite).
 
 ## 5. Composition with PersistAnt's `rel.*` vocabulary
 
