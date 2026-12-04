@@ -9,6 +9,7 @@
 use std::fmt::Write as _;
 
 use unisql::Allowance as A;
+use unisql_differential::Cell;
 use unisql_differential::{Case, Engines, Expect, Param, rows_equal, run_case};
 
 const PG: &str = r#"
@@ -22,6 +23,7 @@ CREATE TABLE events (id integer PRIMARY KEY, at timestamptz NOT NULL);
 CREATE TABLE fixed_ts (id integer PRIMARY KEY, at timestamptz NOT NULL);
 CREATE TABLE epoch_tok (id integer PRIMARY KEY, expires_at timestamptz NOT NULL);
 INSERT INTO epoch_tok VALUES (1, '2099-01-01 00:00:00+00'), (2, '2000-01-01 00:00:00+00');
+CREATE TABLE json_tok (id integer PRIMARY KEY, body jsonb);
 CREATE TABLE edge_ts (id integer PRIMARY KEY, at timestamptz NOT NULL);
 INSERT INTO edge_ts VALUES (1, '2020-12-31 08:30:00+00'), (2, '2021-01-01 08:30:00+00'), (3, '2021-01-04 08:30:00+00'), (4, '2018-12-31 08:30:00+00'), (5, '2016-01-03 08:30:00+00'), (6, '2024-12-30 08:30:00+00'), (7, '2027-01-01 08:30:00+00'), (8, '2019-06-30 08:30:00+00');
 INSERT INTO fixed_ts VALUES (1, '2020-06-15 13:45:30+00'), (2, '1999-12-31 23:59:59+00'), (3, '2024-02-29 00:00:00+00');
@@ -50,6 +52,7 @@ CREATE TABLE fixed_ts (id integer PRIMARY KEY, at text NOT NULL);
 -- the same instants stored as unix seconds, as auth-framework's SQLite backend does
 CREATE TABLE epoch_tok (id integer PRIMARY KEY, expires_at integer NOT NULL);
 INSERT INTO epoch_tok VALUES (1, 4070908800), (2, 946684800);
+CREATE TABLE json_tok (id integer PRIMARY KEY, body text);
 CREATE TABLE edge_ts (id integer PRIMARY KEY, at text NOT NULL);
 INSERT INTO edge_ts VALUES (1, '2020-12-31 08:30:00'), (2, '2021-01-01 08:30:00'), (3, '2021-01-04 08:30:00'), (4, '2018-12-31 08:30:00'), (5, '2016-01-03 08:30:00'), (6, '2024-12-30 08:30:00'), (7, '2027-01-01 08:30:00'), (8, '2019-06-30 08:30:00');
 INSERT INTO fixed_ts VALUES (1, '2020-06-15 13:45:30'), (2, '1999-12-31 23:59:59'), (3, '2024-02-29 00:00:00');
@@ -1650,4 +1653,36 @@ fn epoch_codec_selected_column_round_trips() {
         pg.0,
         lite.0
     );
+}
+
+/// A JSON document written through the codec and selected back is the same document, though the
+/// target keeps the text as given where PostgreSQL's `jsonb` normalises it.
+#[test]
+fn json_codec_round_trips() {
+    let mut e = Engines::open(PG, LITE)
+        .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    let mut opts =
+        unisql::Options::default().with_codec("json_tok", "body", unisql::Codec::JsonText);
+    opts.allow = unisql::Allowance::ALL.iter().copied().collect();
+    let doc = r#"{ "z": 1, "a": [true, null, "x"] }"#;
+    let write = "INSERT INTO json_tok (id, body) VALUES ($1, $2)";
+    let read = "SELECT id, body FROM json_tok";
+    let w = unisql::translate(write, "postgres", "sqlite", &opts).unwrap();
+    assert_eq!(w.param_bindings[1], unisql::ParamBinding::JsonText);
+    let r = unisql::translate(read, "postgres", "sqlite", &opts).unwrap();
+    assert_eq!(r.json_columns, [1]);
+    let params = [Param::Int(1), Param::Json(doc.to_string())];
+    let pg = e
+        .run_pg(
+            write,
+            &params,
+            Some("SELECT id, CAST(body AS text) FROM json_tok"),
+        )
+        .unwrap();
+    let got = e.run_sqlite(&w.sql, &params, Some(&r.sql)).unwrap();
+    let parse = |rows: &[Vec<Cell>]| match &rows[0][1] {
+        Cell::Text(t) => serde_json::from_str::<serde_json::Value>(t).unwrap(),
+        other => panic!("not text: {other:?}"),
+    };
+    assert_eq!(parse(&pg.1), parse(&got.1));
 }

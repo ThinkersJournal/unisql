@@ -229,6 +229,7 @@ fn binding(b: unisql_macro_core::ParamBinding) -> &'static str {
         unisql_macro_core::ParamBinding::NativeArray => "NativeArray",
         unisql_macro_core::ParamBinding::JsonArrayText => "JsonArrayText",
         unisql_macro_core::ParamBinding::EpochSeconds => "EpochSeconds",
+        unisql_macro_core::ParamBinding::JsonText => "JsonText",
     }
 }
 
@@ -379,6 +380,7 @@ fn run(call: Call) -> TokenStream2 {
         let text = &r.sql;
         let order = &r.param_order;
         let epoch_columns = &r.epoch_columns;
+        let json_columns = &r.json_columns;
         let bindings = r
             .param_bindings
             .iter()
@@ -390,6 +392,7 @@ fn run(call: Call) -> TokenStream2 {
                 param_order: &[#(#order),*],
                 param_bindings: &[#(#embed::Binding::#bindings),*],
                 epoch_columns: &[#(#epoch_columns),*],
+                json_columns: &[#(#json_columns),*],
             }
         }
     });

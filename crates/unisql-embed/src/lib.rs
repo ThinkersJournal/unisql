@@ -37,6 +37,8 @@ pub enum Binding {
     JsonArrayText,
     /// A timestamp bound as integer unix seconds.
     EpochSeconds,
+    /// One JSON document bound as text.
+    JsonText,
 }
 
 /// One statement's text and parameter data for one target.
@@ -50,6 +52,8 @@ pub struct Rendered {
     pub param_bindings: &'static [Binding],
     /// Result columns (0-based) that hold integer unix seconds and must be decoded to a timestamp.
     pub epoch_columns: &'static [usize],
+    /// Result columns (0-based) that hold a JSON document as text and must be parsed.
+    pub json_columns: &'static [usize],
 }
 
 /// A statement checked and translated at build time.
@@ -118,6 +122,7 @@ mod tests {
                 param_order: &[1],
                 param_bindings: &[Binding::Scalar],
                 epoch_columns: &[],
+                json_columns: &[],
             },
             Rendered {
                 target: Target::Mysql,
@@ -125,6 +130,7 @@ mod tests {
                 param_order: &[1],
                 param_bindings: &[Binding::Scalar],
                 epoch_columns: &[],
+                json_columns: &[],
             },
         ],
     };

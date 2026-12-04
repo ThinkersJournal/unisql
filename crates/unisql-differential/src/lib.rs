@@ -464,6 +464,9 @@ fn pg_params(types: &[Type], params: &[Param]) -> Result<Vec<Box<dyn ToSql + Syn
                 Box::new(std::time::UNIX_EPOCH + std::time::Duration::from_secs(s.unsigned_abs()))
             }
             (Type::TIMESTAMPTZ, Param::Null) => Box::new(None::<std::time::SystemTime>),
+            (Type::JSONB, Param::Json(j)) => {
+                Box::new(serde_json::from_str::<serde_json::Value>(j).map_err(|e| e.to_string())?)
+            }
             (Type::FLOAT8, Param::Real(r)) => Box::new(*r),
             (Type::FLOAT8, Param::Int(i)) => Box::new(*i as f64),
             (Type::FLOAT8, Param::Null) => Box::new(None::<f64>),

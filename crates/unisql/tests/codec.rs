@@ -78,15 +78,9 @@ fn an_inserted_parameter_is_reported_as_epoch_seconds() {
         t.param_bindings,
         [ParamBinding::Scalar, ParamBinding::EpochSeconds]
     );
-    // Only the epoch codec is verified.
-    let json = Options::default().with_codec("tok", "expires_at", Codec::JsonText);
     for target in TARGETS {
         let t = translate(sql, "postgres", target, &opts()).unwrap();
         assert_eq!(t.param_bindings[1], ParamBinding::EpochSeconds, "{target}");
-        assert!(
-            translate(sql, "postgres", target, &json).is_err(),
-            "{target}"
-        );
     }
     // Only PostgreSQL text is a verified source.
     let sql = "DELETE FROM tok WHERE expires_at = ?";
@@ -158,8 +152,6 @@ fn a_selected_coded_column_is_reported_for_decoding() {
     assert_eq!(t.epoch_columns, [1, 2]);
     let t = translate(sql, "postgres", "mysql", &opts()).unwrap();
     assert_eq!(t.epoch_columns, [1, 2]);
-    let json = Options::default().with_codec("tok", "expires_at", Codec::JsonText);
-    assert!(translate(sql, "postgres", "sqlite", &json).is_err());
 }
 
 #[test]
@@ -177,9 +169,37 @@ fn other_tables_and_the_source_dialect_are_unaffected() {
 }
 
 #[test]
+fn a_json_column_is_written_and_selected_but_never_compared() {
+    let o = Options::default().with_codec("docs", "data", Codec::JsonText);
+    for target in TARGETS {
+        let sql = "INSERT INTO docs (id, data) VALUES ($1, $2)";
+        let t = translate(sql, "postgres", target, &o).unwrap();
+        assert_eq!(t.param_bindings[1], ParamBinding::JsonText, "{target}");
+        let t = translate("SELECT id, data FROM docs", "postgres", target, &o).unwrap();
+        assert_eq!(t.json_columns, [1], "{target}");
+        for refused in [
+            "SELECT id FROM docs WHERE data = $1",
+            "DELETE FROM docs WHERE data <> $1",
+            "UPDATE docs SET data = $1 WHERE data = $1",
+            "INSERT INTO docs (id, data) VALUES ($1, '{}')",
+            "UPDATE docs SET data = $1, id = $1",
+        ] {
+            assert!(
+                translate(refused, "postgres", target, &o).is_err(),
+                "{target}: {refused}"
+            );
+        }
+    }
+    // One parameter cannot carry both codecs.
+    let both = o.with_codec("docs", "at", Codec::EpochSeconds);
+    let sql = "UPDATE docs SET data = $1, at = $1";
+    assert!(translate(sql, "postgres", "sqlite", &both).is_err());
+}
+
+#[test]
 fn json_codec_names_its_own_leaf() {
     let o = Options::default().with_codec("docs", "data", Codec::JsonText);
-    match translate("SELECT data FROM docs", "postgres", "mysql", &o) {
+    match translate("SELECT max(data) FROM docs", "postgres", "mysql", &o) {
         Err(Error::Untranslatable(u)) => assert_eq!(u.construct, "codec.json_text"),
         other => panic!("expected a codec refusal, got {other:?}"),
     }

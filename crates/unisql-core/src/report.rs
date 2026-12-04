@@ -380,6 +380,9 @@ pub enum ParamBinding {
     /// A value for a [`Codec::EpochSeconds`] column: bind the timestamp as integer unix seconds, or
     /// `NULL`. A value with a fraction of a second has no verified binding: refuse it, do not round.
     EpochSeconds,
+    /// A value for a [`Codec::JsonText`] column: bind one valid JSON document as text, or `NULL`.
+    /// The target stores the text as given and does not validate it: refuse text that is not JSON.
+    JsonText,
 }
 
 impl ParamBinding {
@@ -389,6 +392,7 @@ impl ParamBinding {
             ParamBinding::NativeArray => "native_array",
             ParamBinding::JsonArrayText => "json_array_text",
             ParamBinding::EpochSeconds => "epoch_seconds",
+            ParamBinding::JsonText => "json_text",
         }
     }
 }
@@ -408,6 +412,10 @@ pub struct Translation {
     /// Result columns (0-based, in order) that hold integer unix seconds on the target because the
     /// selected column has [`Codec::EpochSeconds`]: the caller must decode them to a timestamp.
     pub epoch_columns: Vec<usize>,
+    /// Result columns (0-based, in order) that hold a JSON document as text on the target because
+    /// the selected column has [`Codec::JsonText`]: the caller must parse them. The text keeps the
+    /// key order and spacing it was stored with, which the source's `jsonb` does not.
+    pub json_columns: Vec<usize>,
     pub report: Report,
 }
 
