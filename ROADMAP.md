@@ -237,7 +237,8 @@ against this roadmap. Each row is work a document names that no row above covers
   works with `sqlx::Any`, is unverified. *Held: PersistAnt* (the first consumer; typed records are theirs).
 - **Integrations with Diesel and sqlx** (DESIGN section 4 table says "a `diesel` feature" and "a `sqlx` feature";
   DESIGN 2.2 says integrations are separate crates that call `translate`). Not designed; the two passages disagree.
-  *Open:* a spike, and amend one of the passages.
+  *Spike note done 2026-12-04* (DESIGN 4.1: separate crates; both passages now agree). *Open:* the
+  integration crates themselves, sqlx first; nothing was run against either driver yet. Target date 2027-01-16.
 - **Search for other Rust SQL-transpile crates** (DESIGN section 4 gap: "comes before any further emitter work").
   *Done* 2026-10-25 at README level (DESIGN section 4): no fail-closed multi-target crate found; `sqlt` is best-effort
   with warnings, `sqlquack` is fail-closed for DuckDB only. The source of `sqlglot-rust` and `polyglot-sql` was read 2026-10-25 (spot check): both best-effort by default.
