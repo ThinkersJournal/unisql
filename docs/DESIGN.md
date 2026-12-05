@@ -297,6 +297,13 @@ An integration crate needs only the public result: `Translation::sql`, `param_or
 `param_bindings`. Neither crate exists yet, and this note is a design decision read from the documents:
 no code was run against either driver.
 
+### 4.2 Column facts come from the caller, never from the target database
+
+**Rule.** Library code does not query a target database for column properties (`information_schema`, `pg_catalog`, `PRAGMA table_info`,
+`SHOW COLUMNS` and the like) to drive a translation. Types, collations and codecs come from `Options`, `Schema`, DDL text or a snapshot.
+Reason: the patent read in `docs/PATENT-SWEEP.md` (0.28.x addendum). `crates/unisql-differential/tests/no_target_metadata.rs` fails if a
+library source file names such a query; changing the rule needs a new claim-level review first.
+
 ## 5. Composition with PersistAnt's `rel.*` vocabulary
 
 PersistAnt is early in its development, so its relational bits can change where they do not mesh with
