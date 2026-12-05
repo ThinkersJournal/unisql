@@ -2227,6 +2227,11 @@ fn value(v: sp::Value) -> R<Expr> {
             Expr::Literal(Literal::Number(n))
         }
         sp::Value::SingleQuotedString(s) => Expr::Literal(Literal::String(s)),
+        // MySQL's default sql_mode reads `"x"` as a string (under ANSI_QUOTES it is an identifier,
+        // which this reader does not model, as it does not model any other non-default mode).
+        sp::Value::DoubleQuotedString(s) if rules().name == "mysql" => {
+            Expr::Literal(Literal::String(s))
+        }
         // The tokenizer has already resolved the backslash escapes of `E'..'`.
         sp::Value::EscapedStringLiteral(s) => Expr::Literal(Literal::String(s)),
         // PostgreSQL's `X'..'` is a bit string, not bytes; MySQL and SQLite read it as a byte string.

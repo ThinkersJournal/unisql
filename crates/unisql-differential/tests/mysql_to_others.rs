@@ -151,6 +151,11 @@ fn only(mut x: Case, allow: &[A]) -> Case {
 
 fn cases(dir: Dir) -> Vec<Case> {
     let mut v = vec![
+        c(
+            "double_quoted_strings",
+            r#"SELECT id, "plain", "it's", "say ""hi""", "back\slash", "new
+line" FROM users WHERE name <> "nobody""#,
+        ),
         // ---- placeholders (positional ?), backtick identifiers
         p(
             c("ph_question", "SELECT id, name FROM users WHERE id = ?"),

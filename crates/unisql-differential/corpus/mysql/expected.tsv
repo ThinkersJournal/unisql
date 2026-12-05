@@ -1,6 +1,6 @@
 id	group	origin	mysql	mariadb	postgres	sqlite	mariadb_target
 q_backtick	quoting	curated	ok	ok	translated	translated	translated
-q_double_quoted_string	quoting	curated	ok	ok	not_in_ir:literal	not_in_ir:literal	not_in_ir:literal
+q_double_quoted_string	quoting	curated	ok	ok	conditional:text_collation	conditional:text_collation	conditional:text_collation
 limit_offset_comma	paging	curated	ok	ok	translated	translated	translated
 limit_offset_keyword	paging	curated	ok	ok	translated	translated	translated
 limit_param	paging	curated	ok	ok	translated	translated	translated

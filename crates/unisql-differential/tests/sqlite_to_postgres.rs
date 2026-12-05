@@ -95,6 +95,19 @@ fn cases() -> Vec<Case> {
             "SELECT id, X'41' = X'41', x'41' = x'42', X'4142' = x'4142' FROM users",
             &[],
         ),
+        c(
+            "date_day_modifier",
+            "SELECT id, date('2024-02-28', '+1 day'), date('2024-03-01', '-1 days'), date('2023-12-31 23:59:59', '+60 days') FROM users",
+            &[A::LenientCast],
+        ),
+        exp(
+            c(
+                "refuse_date_month_modifier",
+                "SELECT date('2024-01-31', '+1 month') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:date.modifier"),
+        ),
         // ---- placeholders in every SQLite form
         p(
             c(

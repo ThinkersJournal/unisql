@@ -4,6 +4,9 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## 0.28.2 - 2026-12-06 (allocated by pm-assist; fix and additive)
 
+- **MySQL source: double-quoted strings (`"x"`) are read as strings** (the default `sql_mode`; `ANSI_QUOTES` is not modelled).
+- **PostgreSQL `concat()` to MySQL and MariaDB** as `CONCAT_WS('', ..)` when every argument is a string literal or a column the `Schema` says is text; otherwise still refused.
+- **SQLite `date(x, '+N days')` to PostgreSQL** (conditional on `lenient_cast`). Month and year modifiers stay refused.
 - **Fix: PostgreSQL `avg()` to MySQL and MariaDB was marked Exact but rounded to four decimals more than its input** (`avg` of integers 1, 2, 4 gave 2.3333 for 2.3333333333333333). It is now `AVG((x) + 0e0)`, Emulated: double precision.
 - **PostgreSQL `var_pop`, `var_samp`, `variance`, `stddev_pop`, `stddev_samp` and `stddev` to MySQL and MariaDB** (Emulated, double precision). `variance` and `stddev` are written as the sample forms: MySQL's own `VARIANCE`/`STDDEV` are the population forms.
 
