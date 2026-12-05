@@ -1,4 +1,4 @@
-postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mysql 8.4.11; cases=203
+postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mysql 8.4.11; cases=205
 PASS select_param                 same
        -> SELECT `id`, `name` FROM `users` WHERE `id` = ?
 PASS param_reuse_reorder          same
@@ -282,7 +282,7 @@ PASS refuse_upsert_where_two_columns refused `upsert_where.two_columns`: the WHE
 PASS refuse_filter                refused `filter_clause`: MySQL has no FILTER (WHERE ..) on aggregates
 PASS refuse_json                  refused `json_get_text.key`: only a literal key of letters, digits, '_', '-' and spaces, or an integer literal index, is translated to a MySQL path
 PASS refuse_substr                refused `fn:substr.args`: a start before 1, a negative length or a non-literal start/length behaves differently (PostgreSQL clips the length, MySQL returns '')
-PASS refuse_concat_fn             refused `fn:concat`: PostgreSQL concat() ignores NULLs; MySQL CONCAT() returns NULL if any argument is NULL
+PASS refuse_concat_fn             refused `fn:concat`: PostgreSQL concat() ignores NULLs and formats non-text values its own way; MySQL CONCAT() returns NULL if any argument is NULL
 PASS refuse_ltrim_set             refused `fn:trim_chars`: MySQL has no ltrim/rtrim/btrim with a character set; only a single literal character is mapped
 PASS refuse_trim_set              refused `trim.multi_char`: PostgreSQL trims a set of characters, MySQL a repeated string: they agree only for one character
 PASS update_from                  same
@@ -305,6 +305,9 @@ PASS left_join_lateral            same
        -> SELECT `u`.`id`, `top`.`amount` FROM `users` AS `u` LEFT JOIN LATERAL (SELECT `o`.`amount` FROM `orders` AS `o` WHERE `o`.`user_id` = `u`.`id` ORDER BY (`o`.`amount` IS NULL) DESC, `o`.`amount` DESC LIMIT 1) AS `top` ON TRUE ORDER BY (`u`.`id` IS NULL), `u`.`id`
 PASS refuse_at_time_zone          refused `at_time_zone`: MySQL/MariaDB convert zones with CONVERT_TZ, which needs loaded time-zone tables and converts from the session zone, not from timestamptz to a timestamp
 PASS refuse_array_subquery        refused `array_subquery`: MySQL/MariaDB has no array type
+PASS concat_text_columns          same
+       -> SELECT `id`, CONCAT_WS('', `name`, '-', `email`, `city`), CONCAT_WS('', `email`), CONCAT_WS('', `email`, `city`) FROM `users`
+PASS refuse_concat_numeric        refused `fn:concat`: PostgreSQL concat() ignores NULLs and formats non-text values its own way; MySQL CONCAT() returns NULL if any argument is NULL
 PASS schema_numeric_column_needs_no_allowance same
        -> SELECT `id` FROM `users` WHERE (`age` > ?) AND (`age` BETWEEN 20 AND 60)
 PASS schema_text_column_still_conditional refused without allowance: conditional: needs allowance `text_collation`: text comparison follows the column collation (case-insensitive by default in MySQL)
@@ -353,7 +356,7 @@ PASS lock_share                   same
 PASS lock_of_table                same
        -> SELECT `u`.`id` FROM `users` AS `u` INNER JOIN `orders` AS `o` ON `o`.`user_id` = `u`.`id` WHERE `o`.`id` = 1 FOR UPDATE OF `u`
 
-MATRIX (construct, tier) from 149 passing translated cases:
+MATRIX (construct, tier) from 150 passing translated cases:
   array_param                  conditional
   bitwise                      conditional
   boolean_literal              conditional

@@ -64,6 +64,7 @@ fn:variance	variance(x) is PostgreSQL's sample variance.
 fn:stddev_pop	stddev_pop(x) is the population standard deviation of the non-NULL inputs, NULL over no rows.
 fn:stddev_samp	stddev_samp(x) is the sample standard deviation of the non-NULL inputs, NULL over fewer than two.
 fn:stddev	stddev(x) is PostgreSQL's sample standard deviation.
+fn:date.days	date(x, 'N days') is the date of x moved by N days.
 fn:btrim	btrim(s) removes leading and trailing spaces.
 table_function.generate_series	FROM generate_series(a, b[, step]) yields the integers (or timestamps) from a to b inclusive in order, one row each, column named by the alias. Mapped on SQLite and MySQL/MariaDB as a derived table over WITH RECURSIVE for integer literal bounds and a nonzero literal step; refused elsewhere where no mapping is verified.
 table_function.generate_series.args	FROM generate_series(..) whose arguments are not two or three integer literals (step not 0) is refused where it is written as a recursive CTE.
@@ -225,3 +226,4 @@ fn:ltrim.char	ltrim(s, c) with one literal character c removes c from the start,
 fn:rtrim.char	rtrim(s, c) with one literal character c removes c from the end, like TRIM(TRAILING c FROM s).
 fn:trim_chars	ltrim/rtrim/btrim(s, chars) with anything but one literal character is refused: PostgreSQL strips a set of characters, MySQL has no such form.
 fn:rtrim	rtrim(s) removes trailing spaces.
+fn:date.modifier	Other SQLite date() modifiers are refused.

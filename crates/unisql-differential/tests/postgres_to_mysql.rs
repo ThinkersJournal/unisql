@@ -1042,6 +1042,32 @@ fn cases(maria: bool) -> Vec<Case> {
         ),
         Expect::Refused("array_subquery"),
     ));
+    // concat() of text columns and literals skips NULLs on both sides.
+    {
+        use unisql::Column;
+        let users = unisql::Schema::new()
+            .with_column("users", "id", Column::numeric())
+            .with_column("users", "name", Column::text())
+            .with_column("users", "email", Column::text())
+            .with_column("users", "city", Column::text());
+        v.push(Case {
+            schema: Some(users.clone()),
+            ..c(
+                "concat_text_columns",
+                "SELECT id, concat(name, '-', email, city), concat(email), concat(email, city) FROM users",
+            )
+        });
+        v.push(Case {
+            schema: Some(users),
+            ..exp(
+                c(
+                    "refuse_concat_numeric",
+                    "SELECT concat(name, id) FROM users",
+                ),
+                Expect::Refused("fn:concat"),
+            )
+        });
+    }
     // A Schema removes the text-collation assumption from comparisons on non-text columns.
     {
         use unisql::Column;

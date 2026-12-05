@@ -721,6 +721,18 @@ pub fn literal_single_char_string(f: &Function, i: usize) -> bool {
     )
 }
 
+/// The argument at `i` when it is a SQLite date modifier of whole days (`'+5 days'`, `'-1 day'`).
+pub fn literal_day_shift(f: &Function, i: usize) -> Option<i32> {
+    let Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) = f.args.get(i) else {
+        return None;
+    };
+    let (n, unit) = s.split_once(' ')?;
+    if !matches!(unit, "day" | "days") {
+        return None;
+    }
+    n.parse().ok()
+}
+
 /// The fractional-second precision written in `UTC_TIMESTAMP(p)`: `Some(0)` when absent, `None`
 /// when it is not an integer literal.
 pub fn utc_timestamp_precision(f: &Function) -> Option<u32> {
