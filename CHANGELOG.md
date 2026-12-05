@@ -2,6 +2,11 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## Unreleased
+
+- **Fix: PostgreSQL `avg()` to MySQL and MariaDB was marked Exact but rounded to four decimals more than its input** (`avg` of integers 1, 2, 4 gave 2.3333 for 2.3333333333333333). It is now `AVG((x) + 0e0)`, Emulated: double precision.
+- **PostgreSQL `var_pop`, `var_samp`, `variance`, `stddev_pop`, `stddev_samp` and `stddev` to MySQL and MariaDB** (Emulated, double precision). `variance` and `stddev` are written as the sample forms: MySQL's own `VARIANCE`/`STDDEV` are the population forms.
+
 ## 0.28.1 - 2026-12-06 (allocated by pm-assist; additive)
 
 - New crate `unisql-sqlx` (not published): translates a statement for SQLite or PostgreSQL and binds its parameter values through sqlx, refusing a value that does not fit the reported binding.

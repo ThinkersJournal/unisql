@@ -46,7 +46,7 @@ construct	fn:age	mysql	8.4.11	collation=utf8mb4_bin;schema=none	no	missing	suite
 construct	fn:ascii	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mysql;test=postgres-to-mysql::ascii_code_point		postgres
 construct	fn:atan	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mysql;test=postgres-to-mysql::trig_functions		postgres
 construct	fn:atan2	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mysql;test=postgres-to-mysql::trig_functions		postgres
-construct	fn:avg	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mysql;test=postgres-to-mysql::avg_cast		postgres
+construct	fn:avg	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mysql;test=postgres-to-mysql::avg_cast		postgres
 construct	fn:bit_length	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mysql;test=postgres-to-mysql::bit_length_trunc		postgres
 construct	fn:bool_and	mysql	8.4.11	collation=utf8mb4_bin;schema=none	no	wrong	suite=postgres-to-mysql;test=postgres-to-mysql::bool_aggregates	diverges from the strict contract unless accepted: allowance=boolean_as_integer	postgres
 construct	fn:bool_and.boolean_as_integer	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=conditional;suite=postgres-to-mysql;test=postgres-to-mysql::bool_aggregates	allowance=boolean_as_integer	postgres
@@ -118,6 +118,9 @@ construct	fn:split_part.args	mysql	8.4.11	collation=utf8mb4_bin;schema=none	no	m
 construct	fn:split_part.parameter	mysql	8.4.11	collation=utf8mb4_bin;schema=none	no	missing	suite=postgres-to-mysql;test=postgres-to-mysql::refuse_split_part_param	the string is written three times, and a positional ? binds once	postgres
 construct	fn:starts_with	mysql	8.4.11	collation=utf8mb4_bin;schema=none	no	wrong	suite=postgres-to-mysql;test=postgres-to-mysql::starts_with_literal	diverges from the strict contract unless accepted: allowance=text_collation	postgres
 construct	fn:starts_with.text_collation	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=conditional;suite=postgres-to-mysql;test=postgres-to-mysql::starts_with_literal	allowance=text_collation	postgres
+construct	fn:stddev	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mysql;test=postgres-to-mysql::variance_stddev		postgres
+construct	fn:stddev_pop	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mysql;test=postgres-to-mysql::avg_empty		postgres
+construct	fn:stddev_samp	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mysql;test=postgres-to-mysql::avg_empty		postgres
 construct	fn:string_agg	mysql	8.4.11	collation=utf8mb4_bin;schema=none	no	wrong	suite=postgres-to-mysql;test=postgres-to-mysql::agg_order_default_nulls	diverges from the strict contract unless accepted: allowance=aggregate_string_truncation	postgres
 construct	fn:string_agg.aggregate_string_truncation	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=conditional;suite=postgres-to-mysql;test=postgres-to-mysql::agg_order_default_nulls	allowance=aggregate_string_truncation	postgres
 construct	fn:string_agg.order_by	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mysql;test=postgres-to-mysql::agg_order_default_nulls		postgres
@@ -138,6 +141,9 @@ construct	fn:translate.args	mysql	8.4.11	collation=utf8mb4_bin;schema=none	no	mi
 construct	fn:translate.text_collation	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=conditional;suite=postgres-to-mysql;test=postgres-to-mysql::translate_literal	allowance=text_collation	postgres
 construct	fn:trim_chars	mysql	8.4.11	collation=utf8mb4_bin;schema=none	no	missing	suite=postgres-to-mysql;test=postgres-to-mysql::refuse_ltrim_set	MySQL has no ltrim/rtrim/btrim with a character set; only a single literal character is mapped	postgres
 construct	fn:trunc	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mysql;test=postgres-to-mysql::bit_length_trunc		postgres
+construct	fn:var_pop	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mysql;test=postgres-to-mysql::avg_empty		postgres
+construct	fn:var_samp	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mysql;test=postgres-to-mysql::avg_empty		postgres
+construct	fn:variance	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mysql;test=postgres-to-mysql::variance_stddev		postgres
 construct	ilike	mysql	8.4.11	collation=utf8mb4_bin;schema=none	no	wrong	suite=postgres-to-mysql;test=postgres-to-mysql::ilike	diverges from the strict contract unless accepted: allowance=ascii_only_case_folding,text_collation	postgres
 construct	ilike.ascii_only_case_folding	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=conditional;suite=postgres-to-mysql;test=postgres-to-mysql::ilike	allowance=ascii_only_case_folding	postgres
 construct	ilike.text_collation	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=conditional;suite=postgres-to-mysql;test=postgres-to-mysql::ilike	allowance=text_collation	postgres
@@ -190,7 +196,7 @@ construct	upsert.upsert_any_unique_key	mysql	8.4.11	collation=utf8mb4_bin;schema
 construct	upsert_where	mysql	8.4.11	collation=utf8mb4_bin;schema=none	no	wrong	suite=postgres-to-mysql;test=postgres-to-mysql::upsert_where_inserts	diverges from the strict contract unless accepted: allowance=upsert_where_as_if	postgres
 construct	upsert_where.two_columns	mysql	8.4.11	collation=utf8mb4_bin;schema=none	no	missing	suite=postgres-to-mysql;test=postgres-to-mysql::refuse_upsert_where_two_columns	the WHERE reads more than one column the upsert sets; MySQL assigns left to right, so no order keeps each condition on the old row	postgres
 construct	upsert_where.upsert_where_as_if	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=conditional;suite=postgres-to-mysql;test=postgres-to-mysql::upsert_where_inserts	allowance=upsert_where_as_if	postgres
-construct	window_function	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mysql;test=postgres-to-mysql::distinct_on_basic		postgres
+construct	window_function	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mysql;test=postgres-to-mysql::avg_window		postgres
 construct	with.delete	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mysql;test=postgres-to-mysql::with_delete		postgres
 construct	with.insert	mysql	8.4.11	collation=utf8mb4_bin;schema=none	no	missing	suite=postgres-to-mysql;test=postgres-to-mysql::with_insert	MySQL has no WITH before this statement (probed: a syntax error)	postgres
 construct	with.update	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mysql;test=postgres-to-mysql::with_update		postgres

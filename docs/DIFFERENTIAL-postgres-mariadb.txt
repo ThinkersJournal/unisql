@@ -1,4 +1,4 @@
-postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mariadb 11.4.13-MariaDB-ubu2404; cases=200
+postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mariadb 11.4.13-MariaDB-ubu2404; cases=205
 PASS select_param                 same
        -> SELECT `id`, `name` FROM `users` WHERE `id` = ?
 PASS param_reuse_reorder          same
@@ -113,8 +113,18 @@ PASS aggregates                   same
        -> SELECT COUNT(*), COUNT(`status`), SUM(`amount`), MIN(`amount`), MAX(`amount`) FROM `orders`
 PASS count_distinct               same
        -> SELECT COUNT(DISTINCT `user_id`) FROM `orders`
+PASS avg_integers                 same
+       -> SELECT CAST(AVG((`id`) + 0e0) AS DOUBLE), CAST(AVG((`age`) + 0e0) AS DOUBLE), CAST(AVG(DISTINCT (`age`) + 0e0) AS DOUBLE), CAST(AVG((`id` + 0.5) + 0e0) AS DOUBLE), CAST(AVG((`id`) + 0e0) * 1000000 AS DOUBLE) FROM `users`
+PASS avg_window                   same
+       -> SELECT `id`, CAST(AVG((`id`) + 0e0) OVER (ORDER BY (`id` IS NULL), `id`) AS DOUBLE) FROM `users`
+PASS avg_empty                    same
+       -> SELECT CAST(AVG((`age`) + 0e0) AS DOUBLE), CAST(VAR_POP((`age`) + 0e0) AS DOUBLE), CAST(VAR_SAMP((`age`) + 0e0) AS DOUBLE), CAST(STDDEV_POP((`age`) + 0e0) AS DOUBLE), CAST(STDDEV_SAMP((`age`) + 0e0) AS DOUBLE) FROM `users` WHERE `id` < 0
+PASS variance_stddev              same
+       -> SELECT CAST(VAR_POP((`age`) + 0e0) AS DOUBLE), CAST(VAR_SAMP((`age`) + 0e0) AS DOUBLE), CAST(VAR_SAMP((`age`) + 0e0) AS DOUBLE), CAST(STDDEV_POP((`age`) + 0e0) AS DOUBLE), CAST(STDDEV_SAMP((`age`) + 0e0) AS DOUBLE), CAST(STDDEV_SAMP((`age`) + 0e0) AS DOUBLE), CAST(VAR_SAMP((CAST(`id` AS DOUBLE)) + 0e0) AS DOUBLE) FROM `users`
+PASS variance_one_row             same
+       -> SELECT CAST(VAR_POP((`id`) + 0e0) AS DOUBLE), CAST(VAR_SAMP((`id`) + 0e0) AS DOUBLE), CAST(STDDEV_POP((`id`) + 0e0) AS DOUBLE), CAST(STDDEV_SAMP((`id`) + 0e0) AS DOUBLE) FROM `users` WHERE `id` = 1
 PASS avg_cast                     same
-       -> SELECT CAST(AVG(`amount`) AS DOUBLE) FROM `orders`
+       -> SELECT CAST(AVG((`amount`) + 0e0) AS DOUBLE) FROM `orders`
 PASS group_having                 same
        -> SELECT `user_id`, COUNT(*) AS `n`, SUM(`amount`) AS `total` FROM `orders` GROUP BY `user_id` HAVING SUM(`amount`) > 100
 PASS distinct                     same
@@ -342,7 +352,7 @@ PASS table_function_series_alias_refused refused `table_function.generate_series
 PASS lock_share                   refused `row_lock.share`: MariaDB has no FOR SHARE (it spells a shared lock LOCK IN SHARE MODE)
 PASS lock_of_table                refused `row_lock.of`: MariaDB has no FOR UPDATE OF <table>
 
-MATRIX (construct, tier) from 141 passing translated cases:
+MATRIX (construct, tier) from 146 passing translated cases:
   array_param                  conditional
   bitwise                      conditional
   boolean_literal              conditional
@@ -371,7 +381,7 @@ MATRIX (construct, tier) from 141 passing translated cases:
   fn:ascii                     emulated
   fn:atan                      exact
   fn:atan2                     exact
-  fn:avg                       exact
+  fn:avg                       emulated
   fn:bit_length                exact
   fn:bool_and                  conditional
   fn:bool_or                   conditional
@@ -421,6 +431,9 @@ MATRIX (construct, tier) from 141 passing translated cases:
   fn:sin                       exact
   fn:split_part                exact
   fn:starts_with               conditional
+  fn:stddev                    emulated
+  fn:stddev_pop                emulated
+  fn:stddev_samp               emulated
   fn:string_agg                conditional
   fn:string_agg.order_by       exact
   fn:strpos                    conditional
@@ -432,6 +445,9 @@ MATRIX (construct, tier) from 141 passing translated cases:
   fn:to_timestamp              exact
   fn:translate                 conditional
   fn:trunc                     exact
+  fn:var_pop                   emulated
+  fn:var_samp                  emulated
+  fn:variance                  emulated
   ilike                        conditional
   interval_arithmetic          conditional
   join:inner_join              exact
