@@ -158,6 +158,21 @@ impl Target for Mysql {
     fn function(&self, f: &Function, args: &[String], ctx: &mut Ctx) -> R<String> {
         let n = f.name.as_str();
         let call = |name: &str, a: &[String]| format!("{}({})", name.to_uppercase(), a.join(", "));
+        // AVG of an integer or decimal on MySQL/MariaDB keeps only four more decimals than its input
+        // (2.3333 where PostgreSQL gives 2.3333333333333333), so another source's AVG is taken in double.
+        if n == "avg" && args.len() == 1 && !matches!(ctx.source, "mysql" | "mariadb") {
+            ctx.note(
+                "fn:avg",
+                Tier::Emulated,
+                "-> AVG((x) + 0e0): the mean in double precision, about 15 significant digits",
+                None,
+            )?;
+            return Ok(format!(
+                "AVG({}({}) + 0e0)",
+                if f.distinct { "DISTINCT " } else { "" },
+                args[0]
+            ));
+        }
         if f.over.is_some() && WINDOW_FNS.contains(&n) {
             ctx.note(
                 format!("fn:{n}"),
@@ -484,6 +499,24 @@ impl Target for Mysql {
             "atan2" if args.len() == 2 => {
                 ctx.note("fn:atan2", Tier::Exact, "", None)?;
                 Ok(format!("ATAN2({}, {})", args[0], args[1]))
+            }
+            // PostgreSQL stddev/variance are the sample forms; MySQL's STDDEV and VARIANCE are the
+            // population forms, so the explicit name is written. `+ 0e0` keeps MariaDB from rounding.
+            "var_pop" | "var_samp" | "variance" | "stddev_pop" | "stddev_samp" | "stddev"
+                if args.len() == 1 && !f.distinct && !matches!(ctx.source, "mysql" | "mariadb" | "sqlite") =>
+            {
+                let name = match n {
+                    "variance" => "VAR_SAMP".to_string(),
+                    "stddev" => "STDDEV_SAMP".to_string(),
+                    other => other.to_uppercase(),
+                };
+                ctx.note(
+                    format!("fn:{n}"),
+                    Tier::Emulated,
+                    "-> the same statistic in double precision, about 15 significant digits",
+                    None,
+                )?;
+                Ok(format!("{name}(({}) + 0e0)", args[0]))
             }
             "pi" if args.is_empty() => {
                 ctx.note("fn:pi", Tier::Exact, "", None)?;

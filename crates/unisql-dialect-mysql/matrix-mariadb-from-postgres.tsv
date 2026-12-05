@@ -46,7 +46,7 @@ construct	fn:age	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no	missing	su
 construct	fn:ascii	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mariadb;test=postgres-to-mariadb::ascii_code_point		postgres
 construct	fn:atan	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mariadb;test=postgres-to-mariadb::trig_functions		postgres
 construct	fn:atan2	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mariadb;test=postgres-to-mariadb::trig_functions		postgres
-construct	fn:avg	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mariadb;test=postgres-to-mariadb::avg_cast		postgres
+construct	fn:avg	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mariadb;test=postgres-to-mariadb::avg_cast		postgres
 construct	fn:bit_length	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mariadb;test=postgres-to-mariadb::bit_length_trunc		postgres
 construct	fn:bool_and	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no	wrong	suite=postgres-to-mariadb;test=postgres-to-mariadb::bool_aggregates	diverges from the strict contract unless accepted: allowance=boolean_as_integer	postgres
 construct	fn:bool_and.boolean_as_integer	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=conditional;suite=postgres-to-mariadb;test=postgres-to-mariadb::bool_aggregates	allowance=boolean_as_integer	postgres
@@ -118,6 +118,9 @@ construct	fn:split_part.args	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	n
 construct	fn:split_part.parameter	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no	missing	suite=postgres-to-mariadb;test=postgres-to-mariadb::refuse_split_part_param	the string is written three times, and a positional ? binds once	postgres
 construct	fn:starts_with	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no	wrong	suite=postgres-to-mariadb;test=postgres-to-mariadb::starts_with_literal	diverges from the strict contract unless accepted: allowance=text_collation	postgres
 construct	fn:starts_with.text_collation	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=conditional;suite=postgres-to-mariadb;test=postgres-to-mariadb::starts_with_literal	allowance=text_collation	postgres
+construct	fn:stddev	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mariadb;test=postgres-to-mariadb::variance_stddev		postgres
+construct	fn:stddev_pop	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mariadb;test=postgres-to-mariadb::avg_empty		postgres
+construct	fn:stddev_samp	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mariadb;test=postgres-to-mariadb::avg_empty		postgres
 construct	fn:string_agg	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no	wrong	suite=postgres-to-mariadb;test=postgres-to-mariadb::agg_order_default_nulls	diverges from the strict contract unless accepted: allowance=aggregate_string_truncation	postgres
 construct	fn:string_agg.aggregate_string_truncation	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=conditional;suite=postgres-to-mariadb;test=postgres-to-mariadb::agg_order_default_nulls	allowance=aggregate_string_truncation	postgres
 construct	fn:string_agg.order_by	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mariadb;test=postgres-to-mariadb::agg_order_default_nulls		postgres
@@ -138,6 +141,9 @@ construct	fn:translate.args	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no
 construct	fn:translate.text_collation	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=conditional;suite=postgres-to-mariadb;test=postgres-to-mariadb::translate_literal	allowance=text_collation	postgres
 construct	fn:trim_chars	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no	missing	suite=postgres-to-mariadb;test=postgres-to-mariadb::refuse_ltrim_set	MySQL has no ltrim/rtrim/btrim with a character set; only a single literal character is mapped	postgres
 construct	fn:trunc	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mariadb;test=postgres-to-mariadb::bit_length_trunc		postgres
+construct	fn:var_pop	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mariadb;test=postgres-to-mariadb::avg_empty		postgres
+construct	fn:var_samp	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mariadb;test=postgres-to-mariadb::avg_empty		postgres
+construct	fn:variance	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mariadb;test=postgres-to-mariadb::variance_stddev		postgres
 construct	ilike	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no	wrong	suite=postgres-to-mariadb;test=postgres-to-mariadb::ilike	diverges from the strict contract unless accepted: allowance=ascii_only_case_folding,text_collation	postgres
 construct	ilike.ascii_only_case_folding	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=conditional;suite=postgres-to-mariadb;test=postgres-to-mariadb::ilike	allowance=ascii_only_case_folding	postgres
 construct	ilike.text_collation	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=conditional;suite=postgres-to-mariadb;test=postgres-to-mariadb::ilike	allowance=text_collation	postgres
@@ -191,7 +197,7 @@ construct	upsert.upsert_any_unique_key	mariadb	11.4.13	collation=utf8mb4_bin;sch
 construct	upsert_where	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no	wrong	suite=postgres-to-mariadb;test=postgres-to-mariadb::upsert_where_inserts	diverges from the strict contract unless accepted: allowance=upsert_where_as_if	postgres
 construct	upsert_where.two_columns	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no	missing	suite=postgres-to-mariadb;test=postgres-to-mariadb::refuse_upsert_where_two_columns	the WHERE reads more than one column the upsert sets; MySQL assigns left to right, so no order keeps each condition on the old row	postgres
 construct	upsert_where.upsert_where_as_if	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=conditional;suite=postgres-to-mariadb;test=postgres-to-mariadb::upsert_where_inserts	allowance=upsert_where_as_if	postgres
-construct	window_function	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mariadb;test=postgres-to-mariadb::distinct_on_basic		postgres
+construct	window_function	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mariadb;test=postgres-to-mariadb::avg_window		postgres
 construct	with.delete	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no	missing	suite=postgres-to-mariadb;test=postgres-to-mariadb::with_delete	MariaDB has no WITH before this statement (probed: a syntax error)	postgres
 construct	with.insert	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no	missing	suite=postgres-to-mariadb;test=postgres-to-mariadb::with_insert	MariaDB has no WITH before this statement (probed: a syntax error)	postgres
 construct	with.update	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no	missing	suite=postgres-to-mariadb;test=postgres-to-mariadb::with_update	MariaDB has no WITH before this statement (probed: a syntax error)	postgres
