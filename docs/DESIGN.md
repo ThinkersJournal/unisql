@@ -431,7 +431,7 @@ invocation.
 | D3 | Compile-time story (section 6) | prepare-check only; prepare-check then a `unisql::query!` spike; macro first | Open: prepare-check first, macro as a spike afterwards |
 | D4 | Emitter foundation | own emitters over sqlparser; sea-query as emitter; fork-and-extend a transpiler | Own emitters (the shipped choice); sea-query remains a reference |
 | D5 | Capability ids shared with PersistAnt, and who owns the matrix file | `unisql` depends on `persistant-core`; plain-string spec in a third place; each owns its own | **Decided** (section 5.3-5.6): plain strings, PersistAnt owns the vocabulary and the row schema, each repo checks in its own matrix file |
-| D6 | DDL in scope | DML only; DML + a stated DDL subset; full DDL | Decided with PersistAnt: schema management stays with the migration tool; DDL is read only to learn column types. **Open question (board 571):** whether a stated `CREATE TABLE` subset may be translated |
+| D6 | DDL in scope | DML only; DML + a stated DDL subset; full DDL | Decided with PersistAnt: schema management stays with the migration tool; DDL is read only to learn column types. **Amended 2026-12-05** (owner, board 571, verbatim "571: A."): a stated `CREATE TABLE` subset is translated; migrations stay the caller's |
 | D7 | Repo, name, owner | section 10 | Decided: `unisql`, published under `MIT OR Apache-2.0` |
 | D8 | Parser independence | sqlparser as a hard dependency; sqlparser behind an adapter; own parsers from the start | **Decided:** adapter (section 0.1); own parser only per dialect where sqlparser is wrong or missing |
 | D9 | Coverage target | consumer-driven (PersistAnt's rule); comprehensive across dialects | **Decided:** comprehensive (section 0.1); sequencing by D1/D2/D6, not by consumer |
