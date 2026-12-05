@@ -50,6 +50,7 @@ struct Walk<'a> {
 impl Walk<'_> {
     fn statement(&mut self, stmt: &Statement) {
         match stmt {
+            Statement::CreateTable(_) => self.add("create_table"),
             Statement::With(w) => {
                 self.add(match &*w.stmt {
                     Statement::Insert(_) => "with.insert",

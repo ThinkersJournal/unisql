@@ -18,9 +18,9 @@ Statements listed: 185. Example forms: 246.
 
 | target | statements with at least one form translated | forms translated |
 |---|---|---|
-| sqlite | 4 of 185 | 35 of 246 |
-| mysql | 4 of 185 | 28 of 246 |
-| mariadb | 4 of 185 | 26 of 246 |
+| sqlite | 5 of 185 | 36 of 246 |
+| mysql | 5 of 185 | 29 of 246 |
+| mariadb | 5 of 185 | 27 of 246 |
 
 ## By statement (forms translated / forms listed)
 
@@ -108,7 +108,7 @@ Statements listed: 185. Example forms: 246.
 | CREATE SERVER | 0/1 | 0/1 | 0/1 |
 | CREATE STATISTICS | 0/1 | 0/1 | 0/1 |
 | CREATE SUBSCRIPTION | 0/1 | 0/1 | 0/1 |
-| CREATE TABLE | 0/1 | 0/1 | 0/1 |
+| CREATE TABLE | 1/1 | 1/1 | 1/1 |
 | CREATE TABLE AS | 0/1 | 0/1 | 0/1 |
 | CREATE TABLESPACE | 0/1 | 0/1 | 0/1 |
 | CREATE TEXT SEARCH CONFIGURATION | 0/1 | 0/1 | 0/1 |
@@ -298,7 +298,7 @@ Statements listed: 185. Example forms: 246.
 | CREATE SERVER | basic | `CREATE SERVER srv FOREIGN DATA WRAPPER w` | not read | not read | not read |
 | CREATE STATISTICS | basic | `CREATE STATISTICS st ON a, b FROM t` | not read | not read | not read |
 | CREATE SUBSCRIPTION | basic | `CREATE SUBSCRIPTION sub CONNECTION 'dbname=db' PUBLICATION pub WITH (connect = false)` | not read | not read | not read |
-| CREATE TABLE | basic | `CREATE TABLE x (a integer PRIMARY KEY, b text NOT NULL)` | not read | not read | not read |
+| CREATE TABLE | basic | `CREATE TABLE x (a integer PRIMARY KEY, b text NOT NULL)` | yes | yes | yes |
 | CREATE TABLE AS | basic | `CREATE TABLE x AS SELECT a FROM t` | not read | not read | not read |
 | CREATE TABLESPACE | basic | `CREATE TABLESPACE ts LOCATION '/tmp/ts'` | not read | not read | not read |
 | CREATE TEXT SEARCH CONFIGURATION | basic | `CREATE TEXT SEARCH CONFIGURATION cfg (COPY = english)` | not read | not read | not read |

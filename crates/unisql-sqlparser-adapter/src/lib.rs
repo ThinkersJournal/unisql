@@ -14,6 +14,8 @@ use sqlparser::parser::Parser;
 use unisql_core::ast::*;
 use unisql_core::{Allowance, Column, ColumnClass, Read, ReadError, ReadNote, Schema};
 
+mod create;
+
 /// What differs between source dialects at the AST-to-IR step.
 pub struct Rules {
     pub name: &'static str,
@@ -684,6 +686,7 @@ fn statement(s: sp::Statement) -> R<Statement> {
         sp::Statement::Insert(i) => insert(i),
         sp::Statement::Update(u) => update(u),
         sp::Statement::Delete(d) => delete(d),
+        sp::Statement::CreateTable(ct) => create::create_table(ct),
         other => no(
             "statement",
             &format!(
