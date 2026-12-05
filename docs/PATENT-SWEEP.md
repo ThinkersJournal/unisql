@@ -2,7 +2,7 @@
 
 Date: 2026-10-25; Run by: Claude Sonnet 5.5 for the maintainers; Method: AI-assisted web search of Google Patents; the independent claims of the two active hits were then read **verbatim** from Google Patents'
 public page text (a small script that prints the claim text of a Google Patents page), the other hits through a summarising page-fetch tool; **NOT legal advice; NOT a freedom-to-operate opinion.**
-Covers: the workspace at version line **0.27.x** (swept at commit `7692be8`, 0.27.7). Re-sweep when a new family of capability is added, and at least yearly.
+Covers: the workspace at version lines **0.27.x** (swept at commit `7692be8`, 0.27.7) and **0.28.x** (column codecs, swept at `969ee68`; see the last section). Re-sweep when a new family of capability is added, and at least yearly.
 
 ## Ideas swept
 
@@ -95,3 +95,30 @@ becomes closer to our design (for example if UniSQL ever intercepted a live sess
   section 4 and `docs/LICENCES.md`, not here.
 - The search found nothing that claims a refusal-by-default translator with a per-construct fidelity report or named allowances; absence from these nine
   queries is not proof that none exists.
+
+## 0.28.x addendum: column codecs (2026-12-04)
+
+New family: the caller declares that a column is stored differently on the target (integer epoch seconds for a timestamp, text for JSON);
+the translation rewrites the statement, says how to encode each bound parameter and which result columns to decode.
+
+Same limits as above, and narrower: three web searches (not restricted to Google Patents, US-only results), then independent claims read through a
+page-fetch tool as **summaries with short quotes, not verbatim**. Run by Claude Sonnet 5.5; not legal advice. Status is Google Patents' listing.
+
+Queries: `patent SQL query translation column stored as different data type on target database rewrite literals and parameters epoch timestamp
+conversion of query predicates`; `patent rewriting database query for transformed column encoding, convert bound parameter values and decode result
+columns after database migration`; `patent database driver adapter binding translated query parameters with type conversion indicated by translator,
+application library multiple databases` (no patents returned).
+
+| patent | listed | an element of every independent claim that UniSQL lacks | verdict |
+|---|---|---|---|
+| US11403291B1 (Snowflake, originally Datometry; static emulation) | active, 2039-12-02 | retrieving a first set of the object's properties **from the second (target) database** | clear, **only while that holds** |
+| US11468043B1 (same; batching) | active, 2039-10-20 | combining several received queries into one and forwarding it for execution | clear |
+| US11593382B2 (IBM; column types) | active, 2041-03-22 | usage statistics on conversion cost, an added converted column, query plan operators | clear |
+| US10255336B2, US10628438B2, US11625414B2, US10762100B2 (Datometry family) | active (US10762100B2 expiry not read) | intercepting an application's communications (and, per patent, impersonating the source DBMS or executing the queries) | clear |
+
+**Design condition from US11403291B1:** column facts come from the caller (`Options`, `Schema`, DDL or a snapshot). Do not add a step that reads column
+properties from the target database to drive a translation without a new claim-level review.
+
+Not read: US11403282B1, US11269824B1, US11615062B1 (same family), US11449487B1. The CipherStash Proxy (a product, seen in the second search) does a
+similar parameter-encode and result-decode through a proxy; no patent of it was searched.
+
