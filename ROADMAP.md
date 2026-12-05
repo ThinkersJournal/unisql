@@ -56,8 +56,8 @@ and a CHANGELOG entry; a form with no verified mapping is refused, never guessed
 
 ## Not planned here
 
-- **Migrations and DDL beyond `CREATE TABLE`.** Schema management stays with the migration tool (D6, changed
-  2026-12-05: a stated `CREATE TABLE` subset from PostgreSQL is translated).
+- **DDL translation.** Decided with PersistAnt (D6): schema management stays with the migration tool. (A
+  `CREATE TABLE` subset is on a branch, pending board 571.)
 - **Executing statements.** UniSQL returns text and bindings; drivers are the caller's.
 - **Publishing**: all nine crates are on crates.io (0.26.0 read back 2026-10-24); each later version is an ordinary bump
   (`docs/PUBLISHING.md`).
