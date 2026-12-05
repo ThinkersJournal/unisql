@@ -2045,7 +2045,7 @@ dependencies = [
 
 [[package]]
 name = "unisql-sqlx"
-version = "0.27.22"
+version = "0.28.0"
 dependencies = [
  "serde_json",
  "sqlx",
