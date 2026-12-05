@@ -58,6 +58,12 @@ and a CHANGELOG entry; a form with no verified mapping is refused, never guessed
 
 - **Migrations and DDL beyond `CREATE TABLE`.** Schema management stays with the migration tool (D6, amended
   2026-12-05, board 571 "571: A.": a stated `CREATE TABLE` subset is translated).
+- **Division with PersistAnt (agreed 2026-12-05).** UniSQL translates one `CREATE TABLE` statement's text and refuses
+  the rest. Nothing existing in `persistant-migrate` needs it; the only possible use is a new opt-in authoring step
+  (not built, not promised) writing per-dialect `.sql` from PostgreSQL `CREATE TABLE` for the caller to review and
+  commit, where a refused statement fails the step. `load_dir`/`up`/`status`/`verify-fresh`/`snapshot --scratch` apply
+  file text as written, with no run-time translation (the executed SQL would differ from the checksummed text);
+  `snapshot --from-files` stays on `schema_from_ddl`; the `_sqlx_migrations` shape and SHA-384 checksums are unaffected.
 - **Executing statements.** UniSQL returns text and bindings; drivers are the caller's.
 - **Publishing**: all nine crates are on crates.io (0.26.0 read back 2026-10-24); each later version is an ordinary bump
   (`docs/PUBLISHING.md`).
