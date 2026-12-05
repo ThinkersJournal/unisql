@@ -39,6 +39,24 @@ and a CHANGELOG entry; a form with no verified mapping is refused, never guessed
    `ReadError::Syntax`. *Verified by:* compile-fail cases per failure kind, and compile-pass cases whose
    embedded text equals `unisql::translate`.
 
+## Dialect coverage priorities (PostgreSQL, MySQL, MariaDB, SQLite)
+
+Ordered 2026-12-05 by what PersistAnt needs first, then by how much of each dialect is unread. The statement-by-statement
+measurements are `docs/{POSTGRESQL,MYSQL,SQLITE}-STATEMENTS.md`.
+
+1. **Release the `CREATE TABLE` subset, with types stated per dialect.** Known gap: a `bytea` key is refused on MySQL and
+   MariaDB (we write `LONGBLOB`), and PersistAnt's key/value tables use `VARBINARY(1024)`; a bounded binary key type has to
+   come from somewhere before they can use it. *Verified by:* `tests/create_table.rs`, extended to compare stored values.
+2. **Column codecs** as PersistAnt's `embed` applies them (their work; ours is what they find missing).
+3. **Parameter and result types from a schema**, without sqlx offline records; `schema_from_ddl` is the start.
+4. **`CREATE TABLE` from MySQL, MariaDB and SQLite**, and to PostgreSQL; timestamps, UUID, JSON, foreign keys, `CHECK`.
+5. **Targets that are thin:** SQLite as a target for `concat()` and date arithmetic; MySQL/MariaDB and SQLite as sources
+   for functions (SQLite date modifiers beyond whole days to PostgreSQL, and any of them to MySQL); upsert from MySQL.
+6. **Unread data statements and clauses:** multi-table `UPDATE`/`DELETE`, index hints, `STRAIGHT_JOIN`, `JSON_TABLE`,
+   `WINDOW`, `LOCK IN SHARE MODE`, `TABLE`, `VALUES`.
+7. **Other statements** (`ALTER`, `DROP`, `CREATE INDEX`, views, transaction control): not planned while D6 keeps
+   migrations with the caller; listed so the measured gap is not read as an oversight.
+
 ## Later
 
 - **Date and time functions**: built (`date_trunc`, `extract`, `date_part`, `to_char` with a literal format,
