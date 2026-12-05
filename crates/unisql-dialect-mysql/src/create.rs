@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! PostgreSQL `CREATE TABLE` written for MySQL / MariaDB (strict `sql_mode`, InnoDB). Justified by
+//! `unisql-differential`, `tests/create_table.rs`.
+
+use unisql_core::Target;
+use unisql_core::ast::*;
+use unisql_core::report::{Allowance, Tier};
+use unisql_core::target::Ctx;
+
+use super::{Flavor, Mysql, R};
+
+pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<String> {
+    ctx.note(
+        "create_table",
+        Tier::Exact,
+        "assumes a strict sql_mode (the default), under which an out-of-range value is an error",
+        None,
+    )?;
+    let collation = match m.flavor {
+        Flavor::MySql => "utf8mb4_0900_bin",
+        Flavor::MariaDb => "utf8mb4_nopad_bin",
+    };
+    let mut parts = Vec::new();
+    for c in &t.columns {
+        let long = matches!(
+            c.ty,
+            SqlType::Text | SqlType::Varchar(None) | SqlType::Bytes
+        );
+        if long && (t.is_key_column(&c.name) || c.default.is_some()) {
+            return Err(ctx.refuse(
+                "create_table.long_column_key_or_default",
+                "LONGTEXT and LONGBLOB cannot be a whole key or take a literal default",
+                &["use varchar(n)"],
+            ));
+        }
+        let text = format!("CHARACTER SET utf8mb4 COLLATE {collation}");
+        let ty = match &c.ty {
+            SqlType::SmallInt => "SMALLINT".to_string(),
+            SqlType::Integer => "INT".to_string(),
+            SqlType::BigInt => "BIGINT".to_string(),
+            SqlType::Double => "DOUBLE".to_string(),
+            SqlType::Text | SqlType::Varchar(None) => format!("LONGTEXT {text}"),
+            SqlType::Varchar(Some(n)) => format!("VARCHAR({n}) {text}"),
+            SqlType::Boolean => "BOOLEAN".to_string(),
+            SqlType::Date => "DATE".to_string(),
+            SqlType::Bytes => "LONGBLOB".to_string(),
+            SqlType::Numeric {
+                precision: Some(p),
+                scale,
+            } if *p <= 65 && scale.unwrap_or(0) <= 30 => {
+                format!("DECIMAL({p}, {})", scale.unwrap_or(0))
+            }
+            other => {
+                return Err(ctx.refuse(
+                    &format!("create_table.type.{}", other.leaf()),
+                    "no verified column type for this on MySQL/MariaDB",
+                    &[],
+                ));
+            }
+        };
+        let mut def = format!("{} {ty}", m.quote_ident(&c.name));
+        if c.not_null {
+            def.push_str(" NOT NULL");
+        }
+        if let Some(d) = &c.default {
+            let value = match (d, &c.ty) {
+                (Literal::Null, _) => "NULL".to_string(),
+                (Literal::Bool(b), SqlType::Boolean) => b.to_string().to_uppercase(),
+                (
+                    Literal::Number(n),
+                    SqlType::SmallInt
+                    | SqlType::Integer
+                    | SqlType::BigInt
+                    | SqlType::Double
+                    | SqlType::Numeric { .. },
+                ) => n.clone(),
+                (Literal::String(s), SqlType::Varchar(Some(_))) => m.string_literal(s),
+                _ => {
+                    return Err(ctx.refuse(
+                        "create_table.default",
+                        "the default's kind does not match the column type",
+                        &[],
+                    ));
+                }
+            };
+            def.push_str(&format!(" DEFAULT {value}"));
+        }
+        if c.identity {
+            if t.primary_key != [c.name.clone()] {
+                return Err(ctx.refuse(
+                    "create_table.identity_not_primary_key",
+                    "AUTO_INCREMENT is translated only for the single-column primary key",
+                    &[],
+                ));
+            }
+            ctx.note(
+                "create_table.identity",
+                Tier::Conditional,
+                "-> AUTO_INCREMENT, whose counter continues after an explicitly inserted value; an explicit 0 also generates a value",
+                Some(Allowance::IdentityCounterFollowsExplicitValues),
+            )?;
+            def.push_str(" AUTO_INCREMENT");
+        }
+        if c.ty == SqlType::Boolean {
+            ctx.note(
+                "create_table.check",
+                Tier::Emulated,
+                "a CHECK keeps the column to the values the source type allows",
+                None,
+            )?;
+            def.push_str(&format!(" CHECK ({} IN (0, 1))", m.quote_ident(&c.name)));
+        }
+        parts.push(def);
+    }
+    let list = |cols: &[String]| {
+        cols.iter()
+            .map(|c| m.quote_ident(c))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    if !t.primary_key.is_empty() {
+        parts.push(format!("PRIMARY KEY ({})", list(&t.primary_key)));
+    }
+    for u in &t.unique {
+        parts.push(format!("UNIQUE ({})", list(u)));
+    }
+    let guard = if t.if_not_exists {
+        "IF NOT EXISTS "
+    } else {
+        ""
+    };
+    Ok(format!(
+        "CREATE TABLE {guard}{} ({}) ENGINE = InnoDB",
+        m.quote_ident(&t.name),
+        parts.join(", ")
+    ))
+}

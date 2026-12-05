@@ -65,7 +65,13 @@ const WINDOW_FNS: &[&str] = &[
     "nth_value",
 ];
 
+mod create;
+
 impl Target for Mysql {
+    fn create_table(&self, t: &CreateTable, ctx: &mut Ctx) -> R<String> {
+        create::create_table(self, t, ctx)
+    }
+
     fn name(&self) -> &'static str {
         match self.flavor {
             Flavor::MySql => "mysql",

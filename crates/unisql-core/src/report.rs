@@ -129,6 +129,9 @@ pub enum Allowance {
     /// the statement starts, where PostgreSQL's `now()` is the start of the transaction. SQLite
     /// needs 3.38 or later.
     EpochNowIsStatementStart,
+    /// An identity column: on the source an explicit value does not move the sequence, so a later
+    /// generated value can collide with it; the target's counter continues after the explicit value.
+    IdentityCounterFollowsExplicitValues,
 }
 
 impl Allowance {
@@ -165,10 +168,14 @@ impl Allowance {
         Allowance::DecimalDivisionAsFloat,
         Allowance::UpsertWhereAsIf,
         Allowance::EpochNowIsStatementStart,
+        Allowance::IdentityCounterFollowsExplicitValues,
     ];
 
     pub fn name(self) -> &'static str {
         match self {
+            Allowance::IdentityCounterFollowsExplicitValues => {
+                "identity_counter_follows_explicit_values"
+            }
             Allowance::NowAsText => "now_as_text",
             Allowance::TimestampAsText => "timestamp_as_text",
             Allowance::EpochWholeSeconds => "epoch_whole_seconds",

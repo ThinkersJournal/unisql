@@ -171,6 +171,15 @@ pub enum DmlSources {
 pub trait Target {
     fn name(&self) -> &'static str;
 
+    /// The whole `CREATE TABLE` statement. Refused unless a target states how.
+    fn create_table(&self, _t: &CreateTable, ctx: &mut Ctx) -> R<String> {
+        Err(ctx.refuse(
+            "create_table",
+            "no verified CREATE TABLE translation for this target yet",
+            &[],
+        ))
+    }
+
     fn quote_ident(&self, s: &str) -> String {
         format!("\"{}\"", s.replace('"', "\"\""))
     }

@@ -23,7 +23,13 @@ pub struct Sqlite;
 
 type R<T> = Result<T, Untranslatable>;
 
+mod create;
+
 impl Target for Sqlite {
+    fn create_table(&self, t: &CreateTable, ctx: &mut Ctx) -> R<String> {
+        create::create_table(self, t, ctx)
+    }
+
     fn name(&self) -> &'static str {
         "sqlite"
     }
