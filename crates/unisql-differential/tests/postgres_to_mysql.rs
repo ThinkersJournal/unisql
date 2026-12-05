@@ -436,6 +436,26 @@ fn cases(maria: bool) -> Vec<Case> {
             "SELECT count(DISTINCT user_id) FROM orders",
         ),
         c(
+            "avg_integers",
+            "SELECT avg(id)::float8, avg(age)::float8, avg(DISTINCT age)::float8, avg(id + 0.5)::float8, (avg(id) * 1000000)::float8 FROM users",
+        ),
+        c(
+            "avg_window",
+            "SELECT id, avg(id) OVER (ORDER BY id)::float8 FROM users",
+        ),
+        c(
+            "avg_empty",
+            "SELECT avg(age)::float8, var_pop(age)::float8, var_samp(age)::float8, stddev_pop(age)::float8, stddev_samp(age)::float8 FROM users WHERE id < 0",
+        ),
+        c(
+            "variance_stddev",
+            "SELECT var_pop(age)::float8, var_samp(age)::float8, variance(age)::float8, stddev_pop(age)::float8, stddev_samp(age)::float8, stddev(age)::float8, var_samp(id::float8)::float8 FROM users",
+        ),
+        c(
+            "variance_one_row",
+            "SELECT var_pop(id)::float8, var_samp(id)::float8, stddev_pop(id)::float8, stddev_samp(id)::float8 FROM users WHERE id = 1",
+        ),
+        c(
             "avg_cast",
             "SELECT CAST(avg(amount) AS DOUBLE PRECISION) FROM orders",
         ),
