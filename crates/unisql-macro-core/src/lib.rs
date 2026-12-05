@@ -43,6 +43,8 @@ pub struct Rendered {
     pub sql: String,
     pub param_order: Vec<u32>,
     pub param_bindings: Vec<ParamBinding>,
+    pub epoch_columns: Vec<usize>,
+    pub json_columns: Vec<usize>,
 }
 
 /// A statement that passed every check.
@@ -364,6 +366,8 @@ pub fn expand_with(input: &Input, checkers: &[&dyn Checker]) -> Result<Expansion
                     sql: tr.sql,
                     param_order: tr.param_order,
                     param_bindings: tr.param_bindings,
+                    epoch_columns: tr.epoch_columns,
+                    json_columns: tr.json_columns,
                 });
             }
             Err(e) => problems.push(problem(Kind::Refused, format!("for target `{t}`: {e}"))),

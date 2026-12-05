@@ -2,8 +2,9 @@
 //! The shared printer: IR -> SQL text for any [`Target`].
 
 use crate::ast::*;
-use crate::report::{Allowance, Options, ParamBinding, Tier, Translation, Untranslatable};
+use crate::report::{Allowance, Codec, Options, ParamBinding, Tier, Translation, Untranslatable};
 use crate::target::{Ctx, DmlLimit, DmlSources, Escape, StmtKind, Target};
+use std::collections::{BTreeMap, BTreeSet};
 
 type R<T> = Result<T, Untranslatable>;
 
@@ -16,7 +17,14 @@ pub fn write(
     opts: &Options,
 ) -> Result<Translation, Untranslatable> {
     let mut ctx = Ctx::new(opts, source, target.name());
-    refuse_codecs(stmt, &ctx, opts)?;
+    let coded = check_codecs(stmt, &ctx, opts)?;
+    // A verified coded statement can hold `now()` only where `filter_params` accepted it.
+    ctx.epoch_now = ctx.source != ctx.target
+        && crate::needs::table_names(stmt).iter().any(|t| {
+            opts.codecs
+                .keys()
+                .any(|(coded, _)| coded.eq_ignore_ascii_case(t))
+        });
     let sql = Printer { t: target }.statement(stmt, &mut ctx)?;
     // Every leaf the statement needs and the target accepted without noting a divergence is exact:
     // a hook that diverges says so (Conditional/Emulated) where it prints. Recording the rest keeps
@@ -50,6 +58,13 @@ pub fn write(
             &[],
         ));
     }
+    for (n, codec) in coded.params {
+        let binding = match codec {
+            Codec::EpochSeconds => ParamBinding::EpochSeconds,
+            Codec::JsonText => ParamBinding::JsonText,
+        };
+        ctx.array_params.insert(n, binding);
+    }
     let param_bindings = (1..=ctx.max_param)
         .map(|n| {
             ctx.array_params
@@ -63,30 +78,277 @@ pub fn write(
         param_count: ctx.max_param,
         param_order: ctx.param_order,
         param_bindings,
+        epoch_columns: coded.epoch_columns,
+        json_columns: coded.json_columns,
         report: ctx.report,
     })
 }
 
-/// Fail closed on declared codecs: no position of a coded column has a verified rewrite yet.
-fn refuse_codecs(stmt: &Statement, ctx: &Ctx, opts: &Options) -> R<()> {
+/// Fail closed on declared codecs. The verified positions, all PostgreSQL written for SQLite,
+/// MySQL or MariaDB, are a
+/// value of `INSERT .. VALUES` or `UPDATE .. SET` and a comparison in the `WHERE` of `UPDATE`,
+/// `DELETE` or a plain `SELECT` of uncoded columns (see [`epoch_insert_params`],
+/// [`epoch_update_params`], [`epoch_delete_params`] and [`epoch_select_params`]);
+/// returns the parameters the caller must then bind by their column's codec and the result columns
+/// it must decode. A JSON column is verified only as a written value or a selected column.
+fn check_codecs(stmt: &Statement, ctx: &Ctx, opts: &Options) -> R<Coded> {
     if opts.codecs.is_empty() || ctx.source == ctx.target {
-        return Ok(());
+        return Ok(Default::default());
     }
     let tables = crate::needs::table_names(stmt);
-    match opts
+    let Some(((t, c), codec)) = opts
         .codecs
         .iter()
         .find(|((t, _), _)| tables.contains(&t.to_ascii_lowercase()))
+    else {
+        return Ok(Default::default());
+    };
+    if ctx.source == "postgres" && matches!(ctx.target, "sqlite" | "mysql" | "mariadb") {
+        let dml = epoch_insert_params(stmt, opts)
+            .or_else(|| epoch_update_params(stmt, opts))
+            .or_else(|| epoch_delete_params(stmt, opts))
+            .map(|params| Coded {
+                params,
+                ..Coded::default()
+            });
+        if let Some(found) = dml.or_else(|| epoch_select_params(stmt, opts)) {
+            return Ok(found);
+        }
+    }
+    Err(ctx.refuse(
+        codec.leaf(),
+        &format!(
+            "column `{t}.{c}` has a declared codec and no rewrite for it is verified here: the \
+             translated text could give different results"
+        ),
+        &[],
+    ))
+}
+
+/// What a verified coded statement asks of the caller.
+#[derive(Default)]
+struct Coded {
+    params: Params,
+    epoch_columns: Vec<usize>,
+    json_columns: Vec<usize>,
+}
+
+/// Coded parameters and the codec each must be bound with.
+type Params = BTreeMap<u32, Codec>;
+
+/// `Some` only when no parameter is used both for a coded column and for an uncoded one.
+fn separate(coded: Params, plain: &BTreeSet<u32>) -> Option<Params> {
+    coded.keys().all(|n| !plain.contains(n)).then_some(coded)
+}
+
+/// `Some` only for a plain `INSERT INTO t (columns) VALUES ..` (no `REPLACE`, `ON CONFLICT` or
+/// `RETURNING`) whose every value is a parameter or a literal, where each value of a coded column of
+/// `t` is `NULL` or a parameter used only for columns of that one codec.
+fn epoch_insert_params(stmt: &Statement, opts: &Options) -> Option<Params> {
+    let Statement::Insert(i) = stmt else {
+        return None;
+    };
+    let InsertSource::Values(rows) = &i.source else {
+        return None;
+    };
+    if i.replace || i.on_conflict.is_some() || !i.returning.is_empty() || i.columns.is_empty() {
+        return None;
+    }
+    let table = i.table.0.last()?;
+    let codecs: Vec<Option<Codec>> = i
+        .columns
+        .iter()
+        .map(|column| column_codec(opts, table, column))
+        .collect();
+    let (mut coded, mut plain) = (Params::new(), BTreeSet::new());
+    for row in rows {
+        if row.len() != codecs.len() {
+            return None;
+        }
+        for (value, codec) in row.iter().zip(&codecs) {
+            stored_value(*codec, value, &mut coded, &mut plain)?;
+        }
+    }
+    separate(coded, &plain)
+}
+
+/// `Some` only for a plain `UPDATE t SET .. [WHERE ..]` (no alias, `FROM`, `ORDER BY`, `LIMIT` or
+/// `RETURNING`) whose assigned values follow the rule of [`epoch_insert_params`] and whose `WHERE`
+/// follows [`filter_params`].
+fn epoch_update_params(stmt: &Statement, opts: &Options) -> Option<Params> {
+    let Statement::Update(u) = stmt else {
+        return None;
+    };
+    if u.alias.is_some()
+        || !u.from.is_empty()
+        || !u.order_by.is_empty()
+        || u.limit.is_some()
+        || !u.returning.is_empty()
     {
-        Some(((t, c), codec)) => Err(ctx.refuse(
-            codec.leaf(),
-            &format!(
-                "column `{t}.{c}` has a declared codec and no rewrite for it is verified: the \
-                 translated text could give different results"
-            ),
-            &[],
-        )),
-        None => Ok(()),
+        return None;
+    }
+    let table = u.table.0.last()?;
+    let (mut coded, mut plain) = (Params::new(), BTreeSet::new());
+    for a in &u.set {
+        let codec = column_codec(opts, table, &a.column);
+        stored_value(codec, &a.value, &mut coded, &mut plain)?;
+    }
+    if let Some(filter) = &u.where_ {
+        filter_params(filter, opts, table, &mut coded, &mut plain)?;
+    }
+    separate(coded, &plain)
+}
+
+/// `Some` only for a plain `DELETE FROM t [WHERE ..]` (no alias, `USING`, `ORDER BY`, `LIMIT` or
+/// `RETURNING`) whose `WHERE` follows [`filter_params`].
+fn epoch_delete_params(stmt: &Statement, opts: &Options) -> Option<Params> {
+    let Statement::Delete(d) = stmt else {
+        return None;
+    };
+    if d.alias.is_some()
+        || !d.using.is_empty()
+        || !d.order_by.is_empty()
+        || d.limit.is_some()
+        || !d.returning.is_empty()
+    {
+        return None;
+    }
+    let table = d.table.0.last()?;
+    let (mut coded, mut plain) = (Params::new(), BTreeSet::new());
+    if let Some(filter) = &d.where_ {
+        filter_params(filter, opts, table, &mut coded, &mut plain)?;
+    }
+    separate(coded, &plain)
+}
+
+/// `Some` only for a plain `SELECT columns FROM t [WHERE ..]` (one table without alias; no `WITH`,
+/// `DISTINCT`, grouping, locking, ordering or limit) whose every selected item is a column that is
+/// uncoded or coded and whose `WHERE` follows [`filter_params`]. Also returns the positions of the
+/// coded items.
+fn epoch_select_params(stmt: &Statement, opts: &Options) -> Option<Coded> {
+    let Statement::Query(q) = stmt else {
+        return None;
+    };
+    if !q.with.is_empty() || !q.order_by.is_empty() || q.limit.is_some() || q.offset.is_some() {
+        return None;
+    }
+    let SetExpr::Select(s) = &q.body else {
+        return None;
+    };
+    if s.distinct != Distinct::No
+        || !s.group_by.is_empty()
+        || s.group_by_rollup
+        || s.having.is_some()
+        || s.lock.is_some()
+    {
+        return None;
+    }
+    let [TableRef::Table { name, alias: None }] = s.from.as_slice() else {
+        return None;
+    };
+    let table = name.0.last()?;
+    let mut found = Coded::default();
+    for (position, item) in s.projection.iter().enumerate() {
+        let SelectItem::Expr {
+            expr: Expr::Column(column),
+            ..
+        } = item
+        else {
+            return None;
+        };
+        match column_codec(opts, table, column.0.last()?) {
+            None => {}
+            Some(Codec::EpochSeconds) => found.epoch_columns.push(position),
+            Some(Codec::JsonText) => found.json_columns.push(position),
+        }
+    }
+    let (mut coded, mut plain) = (Params::new(), BTreeSet::new());
+    if let Some(filter) = &s.where_ {
+        filter_params(filter, opts, table, &mut coded, &mut plain)?;
+    }
+    found.params = separate(coded, &plain)?;
+    Some(found)
+}
+
+fn is_plain_now(e: &Expr) -> bool {
+    matches!(e, Expr::Function(f) if f.name == "now"
+        && f.args.is_empty()
+        && !f.distinct
+        && !f.star
+        && f.filter.is_none()
+        && f.over.is_none()
+        && f.order_by.is_empty())
+}
+
+fn column_codec(opts: &Options, table: &str, column: &str) -> Option<Codec> {
+    opts.codecs
+        .iter()
+        .find(|((t, c), _)| t.eq_ignore_ascii_case(table) && c.eq_ignore_ascii_case(column))
+        .map(|(_, codec)| *codec)
+}
+
+/// One value written to a column: sorts its parameter into `epoch` or `plain`, `None` if unverified.
+fn stored_value(
+    codec: Option<Codec>,
+    value: &Expr,
+    coded: &mut Params,
+    plain: &mut BTreeSet<u32>,
+) -> Option<()> {
+    match (codec, value) {
+        (None, Expr::Param(n)) => {
+            plain.insert(*n);
+        }
+        (None, Expr::Literal(_)) | (Some(_), Expr::Literal(Literal::Null)) => {}
+        (Some(codec), Expr::Param(n)) => {
+            if coded.insert(*n, codec).is_some_and(|other| other != codec) {
+                return None;
+            }
+        }
+        _ => return None,
+    }
+    Some(())
+}
+
+/// `AND`/`OR` of comparisons `column <op> value`, the value being a parameter or literal for an
+/// uncoded column and, for an `EpochSeconds` column, a parameter (integers order as instants do) or
+/// `now()` after `>` or `<=`.
+fn filter_params(
+    e: &Expr,
+    opts: &Options,
+    table: &str,
+    coded: &mut Params,
+    plain: &mut BTreeSet<u32>,
+) -> Option<()> {
+    use BinaryOp::{And, Eq, Gt, GtEq, Lt, LtEq, NotEq, Or};
+    let Expr::Binary { op, left, right } = e else {
+        return None;
+    };
+    match op {
+        And | Or => {
+            filter_params(left, opts, table, coded, plain)?;
+            filter_params(right, opts, table, coded, plain)
+        }
+        Eq | NotEq | Lt | LtEq | Gt | GtEq => {
+            let Expr::Column(name) = &**left else {
+                return None;
+            };
+            let codec = column_codec(opts, table, name.0.last()?);
+            // Stored JSON text does not compare as a JSON document does.
+            if codec == Some(Codec::JsonText) {
+                return None;
+            }
+            // `column = NULL` is never true on either side; only a bound value is verified.
+            if codec.is_some() && !matches!(**right, Expr::Param(_)) {
+                // For an integer `e`, `e > now()` and `e <= now()` are exactly the comparisons with
+                // the whole seconds of now; `<`, `>=` and equality are not.
+                return (codec == Some(Codec::EpochSeconds)
+                    && matches!(op, Gt | LtEq)
+                    && is_plain_now(right))
+                .then_some(());
+            }
+            stored_value(codec, right, coded, plain)
+        }
+        _ => None,
     }
 }
 

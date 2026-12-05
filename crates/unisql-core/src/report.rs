@@ -124,6 +124,11 @@ pub enum Allowance {
     /// sqlx-mysql 0.9.0 always sets it (no option), so with sqlx the counts are 1 inserted, 2 updated and 1
     /// kept or unchanged: an insert cannot be told from a kept row.
     UpsertWhereAsIf,
+    /// `column > now()` or `column <= now()` on a column declared [`Codec::EpochSeconds`] is written
+    /// with SQLite's `unixepoch()` or MySQL/MariaDB's `UNIX_TIMESTAMP()`: the clock is read when
+    /// the statement starts, where PostgreSQL's `now()` is the start of the transaction. SQLite
+    /// needs 3.38 or later.
+    EpochNowIsStatementStart,
 }
 
 impl Allowance {
@@ -159,6 +164,7 @@ impl Allowance {
         Allowance::ArrayNullSemantics,
         Allowance::DecimalDivisionAsFloat,
         Allowance::UpsertWhereAsIf,
+        Allowance::EpochNowIsStatementStart,
     ];
 
     pub fn name(self) -> &'static str {
@@ -194,6 +200,7 @@ impl Allowance {
             Allowance::BitwiseNonNegativeIntegers => "bitwise_non_negative_integers",
             Allowance::XorOperandsBoolean => "xor_operands_boolean",
             Allowance::ClockIsStatementStart => "clock_is_statement_start",
+            Allowance::EpochNowIsStatementStart => "epoch_now_is_statement_start",
             Allowance::UpsertWhereAsIf => "upsert_where_as_if",
         }
     }
@@ -280,9 +287,13 @@ impl Options {
         self
     }
 
-    /// Declare that `table.column` is stored with `codec` on the target. No statement is rewritten
-    /// for a codec yet: a translation to another dialect that reads or writes `table` is refused,
-    /// naming the codec, instead of returning text that silently gives different results.
+    /// Declare that `table.column` is stored with `codec` on the target. A translation to another
+    /// dialect that reads or writes `table` is refused, naming the codec, instead of returning text
+    /// that silently gives different results. The exceptions, for SQLite, MySQL and MariaDB: a plain PostgreSQL
+    /// `INSERT .. VALUES`, `UPDATE .. SET` or `DELETE` of parameters and literals translates, where a
+    /// `WHERE` only compares columns with parameters or literals (an epoch column only with a
+    /// parameter), and a parameter for an
+    /// [`Codec::EpochSeconds`] column is reported as [`ParamBinding::EpochSeconds`].
     ///
     /// `table` is matched against the last part of a table name, ignoring ASCII case.
     pub fn with_codec(mut self, table: &str, column: &str, codec: Codec) -> Self {
@@ -366,6 +377,12 @@ pub enum ParamBinding {
     NativeArray,
     /// A JSON array, bound as text: `[1,3]` or `["a","b"]`.
     JsonArrayText,
+    /// A value for a [`Codec::EpochSeconds`] column: bind the timestamp as integer unix seconds, or
+    /// `NULL`. A value with a fraction of a second has no verified binding: refuse it, do not round.
+    EpochSeconds,
+    /// A value for a [`Codec::JsonText`] column: bind one valid JSON document as text, or `NULL`.
+    /// The target stores the text as given and does not validate it: refuse text that is not JSON.
+    JsonText,
 }
 
 impl ParamBinding {
@@ -374,6 +391,8 @@ impl ParamBinding {
             ParamBinding::Scalar => "scalar",
             ParamBinding::NativeArray => "native_array",
             ParamBinding::JsonArrayText => "json_array_text",
+            ParamBinding::EpochSeconds => "epoch_seconds",
+            ParamBinding::JsonText => "json_text",
         }
     }
 }
@@ -390,6 +409,13 @@ pub struct Translation {
     pub param_order: Vec<u32>,
     /// One entry per source parameter (index `n - 1` is `$n`): how to bind it on the target.
     pub param_bindings: Vec<ParamBinding>,
+    /// Result columns (0-based, in order) that hold integer unix seconds on the target because the
+    /// selected column has [`Codec::EpochSeconds`]: the caller must decode them to a timestamp.
+    pub epoch_columns: Vec<usize>,
+    /// Result columns (0-based, in order) that hold a JSON document as text on the target because
+    /// the selected column has [`Codec::JsonText`]: the caller must parse them. The text keeps the
+    /// key order and spacing it was stored with, which the source's `jsonb` does not.
+    pub json_columns: Vec<usize>,
     pub report: Report,
 }
 

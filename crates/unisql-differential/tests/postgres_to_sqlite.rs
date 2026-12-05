@@ -9,7 +9,8 @@
 use std::fmt::Write as _;
 
 use unisql::Allowance as A;
-use unisql_differential::{Case, Engines, Expect, Param, run_case};
+use unisql_differential::Cell;
+use unisql_differential::{Case, Engines, Expect, Param, rows_equal, run_case};
 
 const PG: &str = r#"
 CREATE TABLE users (id integer PRIMARY KEY, name text NOT NULL, email text, age integer,
@@ -22,6 +23,7 @@ CREATE TABLE events (id integer PRIMARY KEY, at timestamptz NOT NULL);
 CREATE TABLE fixed_ts (id integer PRIMARY KEY, at timestamptz NOT NULL);
 CREATE TABLE epoch_tok (id integer PRIMARY KEY, expires_at timestamptz NOT NULL);
 INSERT INTO epoch_tok VALUES (1, '2099-01-01 00:00:00+00'), (2, '2000-01-01 00:00:00+00');
+CREATE TABLE json_tok (id integer PRIMARY KEY, body jsonb);
 CREATE TABLE edge_ts (id integer PRIMARY KEY, at timestamptz NOT NULL);
 INSERT INTO edge_ts VALUES (1, '2020-12-31 08:30:00+00'), (2, '2021-01-01 08:30:00+00'), (3, '2021-01-04 08:30:00+00'), (4, '2018-12-31 08:30:00+00'), (5, '2016-01-03 08:30:00+00'), (6, '2024-12-30 08:30:00+00'), (7, '2027-01-01 08:30:00+00'), (8, '2019-06-30 08:30:00+00');
 INSERT INTO fixed_ts VALUES (1, '2020-06-15 13:45:30+00'), (2, '1999-12-31 23:59:59+00'), (3, '2024-02-29 00:00:00+00');
@@ -50,6 +52,7 @@ CREATE TABLE fixed_ts (id integer PRIMARY KEY, at text NOT NULL);
 -- the same instants stored as unix seconds, as auth-framework's SQLite backend does
 CREATE TABLE epoch_tok (id integer PRIMARY KEY, expires_at integer NOT NULL);
 INSERT INTO epoch_tok VALUES (1, 4070908800), (2, 946684800);
+CREATE TABLE json_tok (id integer PRIMARY KEY, body text);
 CREATE TABLE edge_ts (id integer PRIMARY KEY, at text NOT NULL);
 INSERT INTO edge_ts VALUES (1, '2020-12-31 08:30:00'), (2, '2021-01-01 08:30:00'), (3, '2021-01-04 08:30:00'), (4, '2018-12-31 08:30:00'), (5, '2016-01-03 08:30:00'), (6, '2024-12-30 08:30:00'), (7, '2027-01-01 08:30:00'), (8, '2019-06-30 08:30:00');
 INSERT INTO fixed_ts VALUES (1, '2020-06-15 13:45:30'), (2, '1999-12-31 23:59:59'), (3, '2024-02-29 00:00:00');
@@ -1454,4 +1457,232 @@ fn postgres_to_sqlite_differential() {
             outcomes.len()
         );
     }
+}
+
+/// Round trip for the one lifted codec position: the same instant is stored by the source as written
+/// and by the translated insert as integer unix seconds. The stored column is read back with each
+/// engine's own spelling, because the storage differs by design.
+#[test]
+fn epoch_codec_insert_round_trips() {
+    let mut e = Engines::open(PG, LITE)
+        .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    let sql = "INSERT INTO epoch_tok (id, expires_at) VALUES ($1, $2)";
+    let opts = unisql::Options::default().with_codec(
+        "epoch_tok",
+        "expires_at",
+        unisql::Codec::EpochSeconds,
+    );
+    let t = unisql::translate(sql, "postgres", "sqlite", &opts).unwrap();
+    assert_eq!(t.param_bindings[1], unisql::ParamBinding::EpochSeconds);
+    let params = [Param::Int(3), Param::EpochSeconds(1_893_456_000)];
+    let pg = e
+        .run_pg(
+            sql,
+            &params,
+            Some("SELECT id, CAST(extract(epoch FROM expires_at) AS bigint) FROM epoch_tok ORDER BY id"),
+        )
+        .unwrap();
+    let lite = e
+        .run_sqlite(
+            &t.sql,
+            &params,
+            Some("SELECT id, expires_at FROM epoch_tok ORDER BY id"),
+        )
+        .unwrap();
+    assert_eq!(pg.1.len(), 3);
+    assert!(
+        rows_equal(&pg.1, &lite.1, true),
+        "{:?} vs {:?}",
+        pg.1,
+        lite.1
+    );
+}
+
+#[test]
+fn epoch_codec_update_round_trips() {
+    let mut e = Engines::open(PG, LITE)
+        .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    let sql = "UPDATE epoch_tok SET expires_at = $1 WHERE id = $2";
+    let opts = unisql::Options::default().with_codec(
+        "epoch_tok",
+        "expires_at",
+        unisql::Codec::EpochSeconds,
+    );
+    let t = unisql::translate(sql, "postgres", "sqlite", &opts).unwrap();
+    assert_eq!(t.param_bindings[0], unisql::ParamBinding::EpochSeconds);
+    let params = [Param::EpochSeconds(1_893_456_000), Param::Int(2)];
+    let pg = e
+        .run_pg(
+            sql,
+            &params,
+            Some("SELECT id, CAST(extract(epoch FROM expires_at) AS bigint) FROM epoch_tok ORDER BY id"),
+        )
+        .unwrap();
+    let lite = e
+        .run_sqlite(
+            &t.sql,
+            &params,
+            Some("SELECT id, expires_at FROM epoch_tok ORDER BY id"),
+        )
+        .unwrap();
+    assert_eq!(pg.1.len(), 2);
+    assert!(
+        rows_equal(&pg.1, &lite.1, true),
+        "{:?} vs {:?}",
+        pg.1,
+        lite.1
+    );
+}
+
+#[test]
+fn epoch_codec_comparison_round_trips() {
+    let mut e = Engines::open(PG, LITE)
+        .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    let mut opts = unisql::Options::default().with_codec(
+        "epoch_tok",
+        "expires_at",
+        unisql::Codec::EpochSeconds,
+    );
+    opts.allow.insert(A::TextCollation);
+    // Strictly below, and at, the stored instant of row 2: `<` keeps it, `<=` removes it.
+    for (op, left) in [("<", 2), ("<=", 1)] {
+        let sql = format!("DELETE FROM epoch_tok WHERE expires_at {op} $1");
+        let t = unisql::translate(&sql, "postgres", "sqlite", &opts).unwrap();
+        let params = [Param::EpochSeconds(946_684_800)];
+        let pg = e
+            .run_pg(&sql, &params, Some("SELECT id FROM epoch_tok ORDER BY id"))
+            .unwrap();
+        let lite = e
+            .run_sqlite(
+                &t.sql,
+                &params,
+                Some("SELECT id FROM epoch_tok ORDER BY id"),
+            )
+            .unwrap();
+        assert_eq!(pg.1.len(), left, "{op}");
+        assert!(
+            rows_equal(&pg.1, &lite.1, true),
+            "{:?} vs {:?}",
+            pg.1,
+            lite.1
+        );
+    }
+}
+
+#[test]
+fn epoch_codec_select_round_trips() {
+    let mut e = Engines::open(PG, LITE)
+        .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    let mut opts = unisql::Options::default().with_codec(
+        "epoch_tok",
+        "expires_at",
+        unisql::Codec::EpochSeconds,
+    );
+    opts.allow.insert(A::TextCollation);
+    // Row 2 is stored at the bound instant and row 1 after it.
+    for (op, found) in [("<", 0), ("<=", 1), (">", 1)] {
+        let sql = format!("SELECT id FROM epoch_tok WHERE expires_at {op} $1");
+        let t = unisql::translate(&sql, "postgres", "sqlite", &opts).unwrap();
+        assert_eq!(t.param_bindings, [unisql::ParamBinding::EpochSeconds]);
+        let params = [Param::EpochSeconds(946_684_800)];
+        let pg = e.run_pg(&sql, &params, None).unwrap();
+        let lite = e.run_sqlite(&t.sql, &params, None).unwrap();
+        assert_eq!(pg.0.len(), found, "{op}");
+        assert!(
+            rows_equal(&pg.0, &lite.0, false),
+            "{:?} vs {:?}",
+            pg.0,
+            lite.0
+        );
+    }
+}
+
+#[test]
+fn epoch_codec_now_comparison_round_trips() {
+    let mut e = Engines::open(PG, LITE)
+        .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    let mut opts = unisql::Options::default().with_codec(
+        "epoch_tok",
+        "expires_at",
+        unisql::Codec::EpochSeconds,
+    );
+    opts.allow.insert(A::TextCollation);
+    opts.allow.insert(A::EpochNowIsStatementStart);
+    // Row 1 expires in 2099 and row 2 expired in 2000.
+    for (op, id) in [(">", 1), ("<=", 2)] {
+        let sql = format!("SELECT id FROM epoch_tok WHERE expires_at {op} now()");
+        let t = unisql::translate(&sql, "postgres", "sqlite", &opts).unwrap();
+        let pg = e.run_pg(&sql, &[], None).unwrap();
+        let lite = e.run_sqlite(&t.sql, &[], None).unwrap();
+        let want = e.run_pg(&format!("SELECT {id}"), &[], None).unwrap();
+        assert!(rows_equal(&want.0, &pg.0, false), "{op}: {:?}", pg.0);
+        assert!(
+            rows_equal(&pg.0, &lite.0, false),
+            "{:?} vs {:?}",
+            pg.0,
+            lite.0
+        );
+    }
+}
+
+#[test]
+fn epoch_codec_selected_column_round_trips() {
+    let mut e = Engines::open(PG, LITE)
+        .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    let opts = unisql::Options::default().with_codec(
+        "epoch_tok",
+        "expires_at",
+        unisql::Codec::EpochSeconds,
+    );
+    let sql = "SELECT id, expires_at FROM epoch_tok";
+    let t = unisql::translate(sql, "postgres", "sqlite", &opts).unwrap();
+    assert_eq!(t.epoch_columns, [1]);
+    // PostgreSQL returns the timestamp; its epoch is what SQLite must hold in the reported column.
+    let pg = e
+        .run_pg(
+            "SELECT id, CAST(extract(epoch FROM expires_at) AS bigint) FROM epoch_tok",
+            &[],
+            None,
+        )
+        .unwrap();
+    let lite = e.run_sqlite(&t.sql, &[], None).unwrap();
+    assert_eq!(pg.0.len(), 2);
+    assert!(
+        rows_equal(&pg.0, &lite.0, false),
+        "{:?} vs {:?}",
+        pg.0,
+        lite.0
+    );
+}
+
+/// A JSON document written through the codec and selected back is the same document, though the
+/// target keeps the text as given where PostgreSQL's `jsonb` normalises it.
+#[test]
+fn json_codec_round_trips() {
+    let mut e = Engines::open(PG, LITE)
+        .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    let mut opts =
+        unisql::Options::default().with_codec("json_tok", "body", unisql::Codec::JsonText);
+    opts.allow = unisql::Allowance::ALL.iter().copied().collect();
+    let doc = r#"{ "z": 1, "a": [true, null, "x"] }"#;
+    let write = "INSERT INTO json_tok (id, body) VALUES ($1, $2)";
+    let read = "SELECT id, body FROM json_tok";
+    let w = unisql::translate(write, "postgres", "sqlite", &opts).unwrap();
+    assert_eq!(w.param_bindings[1], unisql::ParamBinding::JsonText);
+    let r = unisql::translate(read, "postgres", "sqlite", &opts).unwrap();
+    assert_eq!(r.json_columns, [1]);
+    let params = [Param::Int(1), Param::Json(doc.to_string())];
+    let pg = e
+        .run_pg(
+            write,
+            &params,
+            Some("SELECT id, CAST(body AS text) FROM json_tok"),
+        )
+        .unwrap();
+    let got = e.run_sqlite(&w.sql, &params, Some(&r.sql)).unwrap();
+    let parse = |rows: &[Vec<Cell>]| match &rows[0][1] {
+        Cell::Text(t) => serde_json::from_str::<serde_json::Value>(t).unwrap(),
+        other => panic!("not text: {other:?}"),
+    };
+    assert_eq!(parse(&pg.1), parse(&got.1));
 }
