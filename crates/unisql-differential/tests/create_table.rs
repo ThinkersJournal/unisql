@@ -83,8 +83,8 @@ const CASES: &[Case] = &[
     },
 ];
 
-fn env(name: &str) -> String {
-    std::env::var(name).unwrap_or_else(|_| panic!("ENGINE UNAVAILABLE: set {name}"))
+fn env(name: &str, default: &str) -> String {
+    std::env::var(name).unwrap_or_else(|_| default.into())
 }
 
 /// Run `ddl` then the probes; each `bool` is "accepted", the last value the row count.
@@ -108,14 +108,17 @@ fn behaviour(
 
 #[test]
 fn create_table_behaves_alike() {
-    let pg_url = std::env::var("UNISQL_PG_URL")
-        .unwrap_or_else(|_| "postgres://postgres:unisql@127.0.0.1:55432/postgres".into());
+    let pg_url = env(
+        "UNISQL_PG_URL",
+        "postgres://postgres:unisql@127.0.0.1:55432/postgres",
+    );
     let pg = std::cell::RefCell::new(Client::connect(&pg_url, NoTls).expect("PostgreSQL"));
-    let conn = |v: &str| {
-        mysql::Conn::new(mysql::Opts::from_url(&env(v)).expect("url")).expect("MySQL/MariaDB")
+    let conn = |v: &str, port: u16| {
+        let url = env(v, &format!("mysql://root:unisql@127.0.0.1:{port}/uni"));
+        mysql::Conn::new(mysql::Opts::from_url(&url).expect("url")).expect("MySQL/MariaDB")
     };
-    let my = std::cell::RefCell::new(conn("UNISQL_MYSQL_URL"));
-    let maria = std::cell::RefCell::new(conn("UNISQL_MARIADB_URL"));
+    let my = std::cell::RefCell::new(conn("UNISQL_MYSQL_URL", 53306));
+    let maria = std::cell::RefCell::new(conn("UNISQL_MARIADB_URL", 53307));
     let lite = rusqlite::Connection::open_in_memory().expect("SQLite");
     let mut opts = Options::default();
     opts.allow
