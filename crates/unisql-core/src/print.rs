@@ -381,6 +381,7 @@ impl Printer<'_> {
             Statement::Insert(i) => self.insert(i, c),
             Statement::Update(u) => self.update(u, c),
             Statement::Delete(d) => self.delete(d, c),
+            Statement::CreateTable(t) => self.t.create_table(t, c),
         }
     }
 

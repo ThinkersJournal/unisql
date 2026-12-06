@@ -65,7 +65,13 @@ const WINDOW_FNS: &[&str] = &[
     "nth_value",
 ];
 
+mod create;
+
 impl Target for Mysql {
+    fn create_table(&self, t: &CreateTable, ctx: &mut Ctx) -> R<String> {
+        create::create_table(self, t, ctx)
+    }
+
     fn name(&self) -> &'static str {
         match self.flavor {
             Flavor::MySql => "mysql",
@@ -580,10 +586,29 @@ impl Target for Mysql {
                 "a start before 1, a negative length or a non-literal start/length behaves differently (PostgreSQL clips the length, MySQL returns '')",
                 &["use a literal start >= 1 and a literal length >= 0"],
             )),
+            // PostgreSQL concat() skips NULLs, as CONCAT_WS('', ..) does; MySQL CONCAT() does not.
+            // Only text arguments: a boolean or number is formatted differently by the two.
+            "concat"
+                if ctx.source == "postgres"
+                    && !f.args.is_empty()
+                    && f.args.iter().all(|a| match a {
+                        FunctionArg::Expr(e @ Expr::Column(_)) => ctx.scopes.is_text_column(e),
+                        FunctionArg::Expr(Expr::Literal(Literal::String(_))) => true,
+                        _ => false,
+                    }) =>
+            {
+                ctx.note(
+                    "fn:concat.text",
+                    Tier::Exact,
+                    "-> CONCAT_WS('', ..), which skips NULLs; every argument is a string literal or a column the schema says is text",
+                    None,
+                )?;
+                Ok(format!("CONCAT_WS('', {})", args.join(", ")))
+            }
             "concat" => Err(ctx.refuse(
                 "fn:concat",
-                "PostgreSQL concat() ignores NULLs; MySQL CONCAT() returns NULL if any argument is NULL",
-                &["use the || operator, which is translated"],
+                "PostgreSQL concat() ignores NULLs and formats non-text values its own way; MySQL CONCAT() returns NULL if any argument is NULL",
+                &["pass a Schema that says the columns are text, or use the || operator"],
             )),
             "make_interval" => Err(ctx.refuse(
                 "fn:make_interval.standalone",

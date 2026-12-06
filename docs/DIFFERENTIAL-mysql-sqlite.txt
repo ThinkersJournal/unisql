@@ -1,4 +1,7 @@
-mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=111
+mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=112
+PASS double_quoted_strings      same
+       -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
+line' FROM "users" WHERE "name" <> 'nobody'
 PASS ph_question                same
        -> SELECT "id", "name" FROM "users" WHERE "id" = ?1
 PASS ph_two                     same
@@ -196,7 +199,7 @@ PASS refuse_rollup              refused `group_by.rollup`: SQLite has no ROLLUP
 PASS refuse_bitxor              refused `bitwise.xor`: SQLite has no bitwise XOR operator (it would need the operands written twice)
 PASS refuse_regexp              refused `regexp`: SQLite has no built-in regular-expression matcher (REGEXP needs an application-defined function)
 
-MATRIX (construct, tier) from 85 passing translated cases:
+MATRIX (construct, tier) from 86 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional

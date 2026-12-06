@@ -70,7 +70,8 @@ is a **leaf id** and a fact a test established:
 
 Statement-level coverage of SQLite as a source (which of its statements translate, and which are not read at all) is measured in
 [`docs/SQLITE-STATEMENTS.md`](docs/SQLITE-STATEMENTS.md). PostgreSQL as a source is measured the same way in
-[`docs/POSTGRESQL-STATEMENTS.md`](docs/POSTGRESQL-STATEMENTS.md).
+[`docs/POSTGRESQL-STATEMENTS.md`](docs/POSTGRESQL-STATEMENTS.md). MySQL as a source is in
+[`docs/MYSQL-STATEMENTS.md`](docs/MYSQL-STATEMENTS.md).
 
 - `enabled=yes`: the leaf translated and matched the real engines (`tier=native|emulated` in
   `metadata`). A divergence a caller may accept is its own leaf `<construct>.<allowance>`

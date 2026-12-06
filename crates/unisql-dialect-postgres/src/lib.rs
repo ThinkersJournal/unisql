@@ -123,6 +123,32 @@ impl Target for Postgres {
                     ctx.note("fn:reverse", Tier::Exact, "", None)?;
                     return Ok(format!("REVERSE({})", args[0]));
                 }
+                "date"
+                    if ctx.source == "sqlite"
+                        && args.len() == 2
+                        && unisql_core::target::literal_day_shift(f, 1).is_some() =>
+                {
+                    let days = unisql_core::target::literal_day_shift(f, 1).unwrap_or_default();
+                    ctx.note(
+                        "fn:date.days",
+                        Tier::Conditional,
+                        "-> the date plus a whole number of days, as YYYY-MM-DD text like the source; an unparsable operand is NULL in the source and an error here",
+                        Some(Allowance::LenientCast),
+                    )?;
+                    let sign = if days < 0 { '-' } else { '+' };
+                    return Ok(format!(
+                        "TO_CHAR(CAST({} AS DATE) {sign} {}, 'YYYY-MM-DD')",
+                        args[0],
+                        days.unsigned_abs()
+                    ));
+                }
+                "date" if ctx.source == "sqlite" && args.len() > 1 => {
+                    return Err(ctx.refuse(
+                        "fn:date.modifier",
+                        "only one literal whole-day modifier ('+N days') is verified",
+                        &["use a day modifier, or do the date arithmetic in the application"],
+                    ));
+                }
                 "date" if args.len() == 1 => {
                     ctx.note(
                         "fn:date",

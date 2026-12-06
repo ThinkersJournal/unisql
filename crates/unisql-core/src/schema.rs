@@ -377,6 +377,12 @@ impl<'a> Scopes<'a> {
             .is_some_and(|c| !matches!(c.class, ColumnClass::Text | ColumnClass::Unknown))
     }
 
+    /// True when `e` is a (possibly parenthesised) column the schema says is text.
+    pub fn is_text_column(&self, e: &Expr) -> bool {
+        self.column(e)
+            .is_some_and(|c| matches!(c.class, ColumnClass::Text))
+    }
+
     /// The collation a text column states when it is **not** bytewise (`en_US`, `NOCASE`,
     /// `utf8mb4_0900_ai_ci`, ...). `None` for a column whose collation is unstated: an unstated
     /// collation is unknown, never the database default.
