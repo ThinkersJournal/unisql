@@ -1,0 +1,22 @@
+[package]
+name = "unisql-sqlx"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+# Not published yet.
+publish = false
+rust-version.workspace = true
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+description = "Run a UniSQL translation through sqlx (SQLite, PostgreSQL)."
+
+[dependencies]
+unisql.workspace = true
+serde_json = "1.0.150"
+sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "sqlite"] }
+
+[dev-dependencies]
+sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "sqlite", "runtime-tokio"] }
+tokio = { version = "1", features = ["macros", "rt"] }

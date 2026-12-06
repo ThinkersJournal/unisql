@@ -18,3 +18,8 @@ mysql = "28.0.3"
 [[bin]]
 name = "corpus"
 path = "src/bin/corpus.rs"
+
+[dev-dependencies]
+sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "runtime-tokio"] }
+tokio = { version = "1", features = ["macros", "rt"] }
+unisql-sqlx.workspace = true
