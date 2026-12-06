@@ -75,7 +75,7 @@ measurements are `docs/{POSTGRESQL,MYSQL,SQLITE}-STATEMENTS.md`.
 ## Not planned here
 
 - **Migrations and DDL beyond `CREATE TABLE`.** Schema management stays with the migration tool (D6, amended
-  2026-12-05, board 571 "571: A.": a stated `CREATE TABLE` subset is translated).
+  2026-12-05: a stated `CREATE TABLE` subset is translated).
 - **Division with PersistAnt (agreed 2026-12-05).** UniSQL translates one `CREATE TABLE` statement's text and refuses
   the rest. Nothing existing in `persistant-migrate` needs it; the only possible use is a new opt-in authoring step
   (not built, not promised) writing per-dialect `.sql` from PostgreSQL `CREATE TABLE` for the caller to review and
