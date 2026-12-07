@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Run a UniSQL translation through Diesel: SQLite so far.
 
+pub mod postgres;
+
 use std::fmt;
 
 use diesel::query_builder::{BoxedSqlQuery, SqlQuery};
