@@ -90,6 +90,22 @@ pub(super) fn create_table(s: &Sqlite, t: &CreateTable, ctx: &mut Ctx) -> R<Stri
             )?;
             def.push_str(&format!(" CHECK ({check})"));
         }
+        if !c.checks.is_empty() {
+            ctx.note(
+                "create_table.column_check",
+                Tier::Exact,
+                "the same comparisons, strings compared by code point",
+                None,
+            )?;
+            for check in &c.checks {
+                let sql = check.sql(&q, |v| match v {
+                    Literal::String(v) => s.string_literal(v),
+                    Literal::Number(n) => n.clone(),
+                    _ => unreachable!("the reader keeps only numbers and strings"),
+                });
+                def.push_str(&format!(" CHECK ({sql})"));
+            }
+        }
         parts.push(def);
     }
     let list = |cols: &[String]| {

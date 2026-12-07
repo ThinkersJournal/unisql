@@ -56,6 +56,16 @@ pub(super) fn create_table(ct: sp::CreateTable) -> R<Statement> {
                 let key = foreign_key(cols, &f.foreign_table, &f.referred_columns, &k.to_string())?;
                 t.foreign_keys.push(key);
             }
+            sp::TableConstraint::Check(c) if k.to_string() == format!("CHECK ({})", c.expr) => {
+                let written = k.to_string();
+                let Some(name) = checked_column(&c.expr) else {
+                    return no("create_table.constraint", &written);
+                };
+                let Some(col) = t.columns.iter_mut().find(|col| col.name == name) else {
+                    return no("create_table.constraint", &written);
+                };
+                column_check(col, &c.expr, &written)?;
+            }
             other => return no("create_table.constraint", &other.to_string()),
         }
     }
@@ -116,6 +126,7 @@ fn column(c: &sp::ColumnDef, t: &mut CreateTable) -> R<ColumnDef> {
         },
         default: None,
         max_bytes: None,
+        checks: Vec::new(),
     };
     for o in &c.options {
         if o.name.is_some() {
@@ -137,6 +148,9 @@ fn column(c: &sp::ColumnDef, t: &mut CreateTable) -> R<ColumnDef> {
             sp::ColumnOption::Check(k) if col.ty == SqlType::Bytes && col.max_bytes.is_none() => {
                 col.max_bytes = Some(byte_bound(c, &k.expr, &written)?);
             }
+            sp::ColumnOption::Check(k) if written == format!("CHECK ({})", k.expr) => {
+                column_check(&mut col, &k.expr, &written)?;
+            }
             sp::ColumnOption::ForeignKey(f) => {
                 let cols = vec![name.clone()];
                 let key = foreign_key(cols, &f.foreign_table, &f.referred_columns, &written)?;
@@ -149,6 +163,97 @@ fn column(c: &sp::ColumnDef, t: &mut CreateTable) -> R<ColumnDef> {
         return no("create_table.column_option", "an identity with a default");
     }
     Ok(col)
+}
+
+/// The leftmost column a `CHECK` expression compares.
+fn checked_column(e: &sp::Expr) -> Option<String> {
+    match e {
+        sp::Expr::Identifier(i) => Some(ident(i)),
+        sp::Expr::BinaryOp { left, .. } => checked_column(left),
+        sp::Expr::Nested(x) => checked_column(x),
+        sp::Expr::Between { expr, .. } | sp::Expr::InList { expr, .. } => checked_column(expr),
+        _ => None,
+    }
+}
+
+/// Add the comparisons of `e` (joined by `AND`) to `col`, or refuse the whole constraint.
+fn column_check(col: &mut ColumnDef, e: &sp::Expr, written: &str) -> R<()> {
+    use sp::BinaryOperator as B;
+    let own = |x: &sp::Expr| matches!(x, sp::Expr::Identifier(i) if ident(i) == col.name);
+    let integer = matches!(
+        col.ty,
+        SqlType::SmallInt | SqlType::Integer | SqlType::BigInt
+    );
+    let string = matches!(col.ty, SqlType::Text | SqlType::Varchar(_));
+    let value = |x: &sp::Expr| -> R<Literal> {
+        let (minus, x) = match x {
+            sp::Expr::UnaryOp {
+                op: sp::UnaryOperator::Minus,
+                expr,
+            } => ("-", expr.as_ref()),
+            _ => ("", x),
+        };
+        if let sp::Expr::Value(v) = x {
+            match &v.value {
+                sp::Value::Number(n, false) if integer => {
+                    let n = format!("{minus}{n}");
+                    if n.parse::<i64>().is_ok() {
+                        return Ok(Literal::Number(n));
+                    }
+                }
+                sp::Value::SingleQuotedString(s) if string && minus.is_empty() => {
+                    return Ok(Literal::String(s.clone()));
+                }
+                _ => {}
+            }
+        }
+        no("create_table.check", written)
+    };
+    match e {
+        sp::Expr::Nested(x) => return column_check(col, x, written),
+        sp::Expr::BinaryOp {
+            left,
+            op: B::And,
+            right,
+        } => {
+            column_check(col, left, written)?;
+            return column_check(col, right, written);
+        }
+        sp::Expr::BinaryOp { left, op, right } if own(left) => {
+            let op = match op {
+                B::Eq => "=",
+                B::NotEq => "<>",
+                B::Lt if integer => "<",
+                B::LtEq if integer => "<=",
+                B::Gt if integer => ">",
+                B::GtEq if integer => ">=",
+                _ => return no("create_table.check", written),
+            };
+            let value = value(right)?;
+            col.checks.push(ColumnCheck::Compare { op, value });
+        }
+        sp::Expr::Between {
+            expr,
+            negated: false,
+            low,
+            high,
+        } if own(expr) && integer => {
+            let (low, high) = (value(low)?, value(high)?);
+            for (op, value) in [(">=", low), ("<=", high)] {
+                col.checks.push(ColumnCheck::Compare { op, value });
+            }
+        }
+        sp::Expr::InList {
+            expr,
+            list,
+            negated: false,
+        } if own(expr) && !list.is_empty() => {
+            let values = list.iter().map(value).collect::<R<_>>()?;
+            col.checks.push(ColumnCheck::In(values));
+        }
+        _ => return no("create_table.check", written),
+    }
+    Ok(())
 }
 
 /// A foreign key written as exactly `REFERENCES table (columns)`: no `MATCH`, action or deferral.

@@ -134,6 +134,34 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
                 " CHECK (YEAR({q}) > 0 AND MONTH({q}) > 0 AND DAYOFMONTH({q}) > 0)"
             ));
         }
+        if !c.checks.is_empty() {
+            if c.identity {
+                return Err(ctx.refuse(
+                    "create_table.check_on_identity",
+                    "a CHECK cannot name an AUTO_INCREMENT column",
+                    &[],
+                ));
+            }
+            ctx.note(
+                "create_table.column_check",
+                Tier::Exact,
+                "the same comparisons, strings compared by code point",
+                None,
+            )?;
+            // One column constraint only: MariaDB rejects a second `CHECK` on a column.
+            let all: Vec<String> = c
+                .checks
+                .iter()
+                .map(|check| {
+                    check.sql(&m.quote_ident(&c.name), |v| match v {
+                        Literal::String(s) => m.string_literal(s),
+                        Literal::Number(n) => n.clone(),
+                        _ => unreachable!("the reader keeps only numbers and strings"),
+                    })
+                })
+                .collect();
+            def.push_str(&format!(" CHECK ({})", all.join(" AND ")));
+        }
         parts.push(def);
     }
     let list = |cols: &[String]| {

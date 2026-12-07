@@ -33,7 +33,7 @@ pub enum Statement {
 }
 
 /// A table definition: plain columns, `NOT NULL`, literal defaults, an identity column, one primary
-/// key, unique constraints, foreign keys without actions and a length bound on a `bytea` column. Everything else is not represented, so the reader refuses it.
+/// key, unique constraints, foreign keys without actions, a length bound on a `bytea` column and simple one-column `CHECK`s. Everything else is not represented, so the reader refuses it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CreateTable {
     pub name: String,
@@ -65,6 +65,31 @@ pub struct ColumnDef {
     pub identity: bool,
     /// The bound of a `bytea` column, from its `CHECK (octet_length(col) <= n)`.
     pub max_bytes: Option<u32>,
+    /// `CHECK`s on this column alone, all of which must hold (a `NULL` value passes).
+    pub checks: Vec<ColumnCheck>,
+}
+
+/// A `CHECK` comparing one column with literals that every target evaluates alike: any comparison
+/// of an integer column with integers, or equality and membership of a string column.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ColumnCheck {
+    /// `column op value`, `op` one of `=`, `<>`, `<`, `<=`, `>`, `>=`.
+    Compare { op: &'static str, value: Literal },
+    /// `column IN (values)`.
+    In(Vec<Literal>),
+}
+
+impl ColumnCheck {
+    /// The condition, with the target's quoted column name and literal writer.
+    pub fn sql(&self, column: &str, literal: impl Fn(&Literal) -> String) -> String {
+        match self {
+            Self::Compare { op, value } => format!("{column} {op} {}", literal(value)),
+            Self::In(values) => {
+                let values: Vec<String> = values.iter().map(literal).collect();
+                format!("{column} IN ({})", values.join(", "))
+            }
+        }
+    }
 }
 
 impl CreateTable {
