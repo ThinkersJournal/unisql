@@ -132,6 +132,10 @@ pub enum Allowance {
     /// An identity column: on the source an explicit value does not move the sequence, so a later
     /// generated value can collide with it; the target's counter continues after the explicit value.
     IdentityCounterFollowsExplicitValues,
+    /// `AUTO_INCREMENT` as an identity column: the target's counter does not move past an
+    /// explicitly inserted value, so a later generated value can collide with it, and an explicit
+    /// `0` is stored where the source generates a value.
+    IdentityCounterIgnoresExplicitValues,
     /// A SQLite foreign key is enforced only if the application runs `PRAGMA foreign_keys = ON` on
     /// every connection.
     ForeignKeysEnabledByConnection,
@@ -193,6 +197,7 @@ impl Allowance {
         Allowance::UpsertWhereAsIf,
         Allowance::EpochNowIsStatementStart,
         Allowance::IdentityCounterFollowsExplicitValues,
+        Allowance::IdentityCounterIgnoresExplicitValues,
         Allowance::ForeignKeysEnabledByConnection,
         Allowance::TimestampInputFormsDiffer,
         Allowance::UuidLowercaseTextOnly,
@@ -207,6 +212,9 @@ impl Allowance {
             Allowance::ForeignKeysEnabledByConnection => "foreign_keys_enabled_by_connection",
             Allowance::IdentityCounterFollowsExplicitValues => {
                 "identity_counter_follows_explicit_values"
+            }
+            Allowance::IdentityCounterIgnoresExplicitValues => {
+                "identity_counter_ignores_explicit_values"
             }
             Allowance::TimestampInputFormsDiffer => "timestamp_input_forms_differ",
             Allowance::UuidLowercaseTextOnly => "uuid_lowercase_text_only",

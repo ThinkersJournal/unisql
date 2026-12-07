@@ -534,6 +534,38 @@ fn create_table_from_mysql_behaves_alike() {
         run_my("DROP TABLE ct_myp").expect("drop");
         run_pg("DROP TABLE ct_myp").expect("drop");
 
+        // `AUTO_INCREMENT` needs its own allowance (the list below refuses it without).
+        let mut identity = opts.clone();
+        identity
+            .allow
+            .insert(Allowance::IdentityCounterIgnoresExplicitValues);
+        let ddl = "CREATE TABLE ct_mya (id BIGINT AUTO_INCREMENT PRIMARY KEY, v INT)";
+        let out = translate(ddl, source, "postgres", &identity)
+            .expect(ddl)
+            .sql;
+        let probes = [
+            "INSERT INTO @ (v) VALUES (1)",
+            "INSERT INTO @ (v) VALUES (2)",
+            "INSERT INTO @ (id, v) VALUES (1, 3)",
+            "INSERT INTO @ (id, v) VALUES (9, 4)",
+        ];
+        let want = behaviour("ct_mya", ddl, &probes, &mut run_my, &mut |q| {
+            my.borrow_mut().query_first(q).expect("count").expect("row")
+        });
+        let got = behaviour("ct_mya", &out, &probes, &mut run_pg, &mut |q| {
+            pg.borrow_mut().query_one(q, &[]).expect("count").get(0)
+        });
+        assert_eq!(got, want, "{source}: {out}");
+        for ddl in [
+            "CREATE TABLE t (a INT AUTO_INCREMENT UNIQUE)",
+            "CREATE TABLE t (a DOUBLE AUTO_INCREMENT PRIMARY KEY)",
+        ] {
+            assert!(
+                translate(ddl, source, "postgres", &identity).is_err(),
+                "{ddl}"
+            );
+        }
+
         for ddl in [
             "CREATE TABLE t (a VARCHAR(3))",
             "CREATE TABLE t (a VARCHAR(3) COLLATE utf8mb4_bin)",

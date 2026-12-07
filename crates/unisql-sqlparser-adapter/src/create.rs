@@ -306,8 +306,19 @@ fn mysql_column(c: &sp::ColumnDef, t: &mut CreateTable) -> R<ColumnDef> {
             {
                 binary = true;
             }
+            _ if written.eq_ignore_ascii_case("AUTO_INCREMENT")
+                && matches!(
+                    col.ty,
+                    SqlType::SmallInt | SqlType::Integer | SqlType::BigInt
+                ) =>
+            {
+                col.identity = true;
+            }
             _ => return no("create_table.column_option", &written),
         }
+    }
+    if col.identity && col.default.is_some() {
+        return no("create_table.column_option", "an identity with a default");
     }
     if matches!(col.ty, SqlType::Varchar(_)) && !binary {
         return no(
