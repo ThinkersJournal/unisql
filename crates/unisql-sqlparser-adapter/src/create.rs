@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `CREATE TABLE`, from PostgreSQL and from SQLite `STRICT` tables. Acceptance is by reconstruction: the parsed statement must
+//! `CREATE TABLE`, from PostgreSQL, MySQL / MariaDB and SQLite `STRICT` tables. Acceptance is by reconstruction: the parsed statement must
 //! equal one built from just the parts this reader keeps, so any other clause is refused.
 
 use sqlparser::ast as sp;
@@ -10,10 +10,12 @@ use super::{R, data_type_to_ir, ident, no, rules};
 
 pub(super) fn create_table(ct: sp::CreateTable) -> R<Statement> {
     let sqlite = rules().name == "sqlite";
-    if !sqlite && rules().name != "postgres" {
+    let mysql = matches!(rules().name, "mysql" | "mariadb");
+    let postgres = rules().name == "postgres";
+    if !sqlite && !mysql && !postgres {
         return no(
             "create_table.source",
-            "CREATE TABLE is read from PostgreSQL and SQLite only",
+            "no CREATE TABLE reader for this source",
         );
     }
     if sqlite && !ct.strict {
@@ -22,7 +24,16 @@ pub(super) fn create_table(ct: sp::CreateTable) -> R<Statement> {
             "a table that is not STRICT stores any value in any column",
         );
     }
+    // `ENGINE = InnoDB` is the one table option kept; it is the default.
+    let innodb = mysql
+        && (ct.table_options.to_string().replace(' ', "")).eq_ignore_ascii_case("ENGINE=InnoDB");
+    let options = if innodb {
+        ct.table_options.clone()
+    } else {
+        sp::CreateTableOptions::None
+    };
     let plain = CreateTableBuilder::new(ct.name.clone())
+        .table_options(options)
         .columns(ct.columns.clone())
         .constraints(ct.constraints.clone())
         .if_not_exists(ct.if_not_exists)
@@ -48,6 +59,8 @@ pub(super) fn create_table(ct: sp::CreateTable) -> R<Statement> {
     for c in &ct.columns {
         let col = if sqlite {
             sqlite_column(c, &mut t)?
+        } else if mysql {
+            mysql_column(c, &mut t)?
         } else {
             column(c, &mut t)?
         };
@@ -64,14 +77,14 @@ pub(super) fn create_table(ct: sp::CreateTable) -> R<Statement> {
                 t.unique.push(cols);
             }
             sp::TableConstraint::ForeignKey(f)
-                if !sqlite && f.name.is_none() && f.index_name.is_none() =>
+                if postgres && f.name.is_none() && f.index_name.is_none() =>
             {
                 let cols = f.columns.iter().map(ident).collect();
                 let key = foreign_key(cols, &f.foreign_table, &f.referred_columns, &k.to_string())?;
                 t.foreign_keys.push(key);
             }
             sp::TableConstraint::Check(c)
-                if !sqlite && k.to_string() == format!("CHECK ({})", c.expr) =>
+                if postgres && k.to_string() == format!("CHECK ({})", c.expr) =>
             {
                 let written = k.to_string();
                 let Some(name) = checked_column(&c.expr) else {
@@ -224,6 +237,82 @@ fn sqlite_column(c: &sp::ColumnDef, t: &mut CreateTable) -> R<ColumnDef> {
             sp::ColumnOption::Default(e) => col.default = Some(literal(e)?),
             _ => return no("create_table.column_option", &written),
         }
+    }
+    Ok(col)
+}
+
+/// A MySQL / MariaDB column. Strings must name a binary `NO PAD` collation: the default one
+/// ignores case, so keys and comparisons would differ.
+fn mysql_column(c: &sp::ColumnDef, t: &mut CreateTable) -> R<ColumnDef> {
+    let name = ident(&c.name);
+    let written = c
+        .data_type
+        .to_string()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    let (base, args) = match written.split_once('(') {
+        Some((base, rest)) => (base, rest.strip_suffix(')')),
+        None => (written.as_str(), None),
+    };
+    let number = |s: &str| s.parse::<u32>().ok();
+    let ty = match (base, args) {
+        ("SMALLINT", None) => Some(SqlType::SmallInt),
+        ("INT" | "INTEGER", None) => Some(SqlType::Integer),
+        ("BIGINT", None) => Some(SqlType::BigInt),
+        ("DOUBLE", None) => Some(SqlType::Double),
+        ("VARCHAR", Some(n)) => number(n).map(|n| SqlType::Varchar(Some(n))),
+        ("VARBINARY", Some(n)) if number(n).is_some_and(|n| n > 0) => Some(SqlType::Bytes),
+        ("LONGBLOB", None) => Some(SqlType::Bytes),
+        ("DECIMAL", Some(a)) => a.split_once(',').and_then(|(p, s)| {
+            Some(SqlType::Numeric {
+                precision: Some(number(p)?),
+                scale: Some(number(s)?),
+            })
+        }),
+        _ => None,
+    };
+    let Some(ty) = ty else {
+        return no("data_type", &written);
+    };
+    let mut col = ColumnDef {
+        name: name.clone(),
+        identity: false,
+        not_null: false,
+        max_bytes: args.filter(|_| base == "VARBINARY").and_then(number),
+        ty,
+        default: None,
+        checks: Vec::new(),
+    };
+    let mut binary = false;
+    for o in &c.options {
+        if o.name.is_some() {
+            return no("create_table.constraint", "a named constraint");
+        }
+        let written = o.option.to_string();
+        match &o.option {
+            sp::ColumnOption::Null => {}
+            sp::ColumnOption::NotNull => col.not_null = true,
+            sp::ColumnOption::PrimaryKey(_) if written == "PRIMARY KEY" => {
+                set_primary_key(t, vec![name.clone()])?;
+            }
+            sp::ColumnOption::Unique(_) if written == "UNIQUE" => t.unique.push(vec![name.clone()]),
+            sp::ColumnOption::Default(e) => col.default = Some(literal(e)?),
+            sp::ColumnOption::CharacterSet(s) if s.to_string().eq_ignore_ascii_case("utf8mb4") => {}
+            sp::ColumnOption::Collation(s)
+                if ["utf8mb4_0900_bin", "utf8mb4_nopad_bin"]
+                    .iter()
+                    .any(|n| s.to_string().eq_ignore_ascii_case(n)) =>
+            {
+                binary = true;
+            }
+            _ => return no("create_table.column_option", &written),
+        }
+    }
+    if matches!(col.ty, SqlType::Varchar(_)) && !binary {
+        return no(
+            "create_table.collation",
+            "a string column needs COLLATE utf8mb4_0900_bin or utf8mb4_nopad_bin",
+        );
     }
     Ok(col)
 }

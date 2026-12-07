@@ -436,6 +436,83 @@ fn create_table_from_sqlite_behaves_alike() {
     assert!(translate("CREATE TABLE t (a TEXT) STRICT", "sqlite", "mysql", &opts).is_err());
 }
 
+/// MySQL / MariaDB tables to PostgreSQL, on probes outside the allowance's stated differences.
+#[test]
+fn create_table_from_mysql_behaves_alike() {
+    let pg_url = env(
+        "UNISQL_PG_URL",
+        "postgres://postgres:unisql@127.0.0.1:55432/postgres",
+    );
+    let pg = std::cell::RefCell::new(Client::connect(&pg_url, NoTls).expect("PostgreSQL"));
+    let mut opts = Options::default();
+    opts.allow.insert(Allowance::MysqlColumnCoercionsDiffer);
+    let probes: &[&str] = &[
+        "INSERT INTO @ (id, code) VALUES (1, 'ab')",
+        "INSERT INTO @ (id, code) VALUES (2, 'AB')",
+        "INSERT INTO @ (id, code) VALUES (3, 'ab ')",
+        "INSERT INTO @ (id, code) VALUES (1, 'z')",
+        "INSERT INTO @ (id, code) VALUES (4, 'abcd')",
+        "INSERT INTO @ (id, code) VALUES (5, NULL)",
+        "INSERT INTO @ (id, s) VALUES (6, 32767)",
+        "INSERT INTO @ (id, s) VALUES (7, 32768)",
+        "INSERT INTO @ (id, d) VALUES (8, 999.994)",
+        "INSERT INTO @ (id, d) VALUES (9, 999.995)",
+        "INSERT INTO @ (id, k) VALUES (10, 'ab')",
+        "INSERT INTO @ (id, k) VALUES (11, 'abc')",
+        "INSERT INTO @ (id, k) VALUES (12, 'ab')",
+        "INSERT INTO @ (id, f, big) VALUES (13, 1.5, 9223372036854775807)",
+        "INSERT INTO @ (id) VALUES (NULL)",
+    ];
+    for (source, var, port, collation) in [
+        ("mysql", "UNISQL_MYSQL_URL", 53306, "utf8mb4_0900_bin"),
+        ("mariadb", "UNISQL_MARIADB_URL", 53307, "utf8mb4_nopad_bin"),
+    ] {
+        let url = env(var, &format!("mysql://root:unisql@127.0.0.1:{port}/uni"));
+        let my = std::cell::RefCell::new(
+            mysql::Conn::new(mysql::Opts::from_url(&url).expect("url")).expect(source),
+        );
+        let ddl = format!(
+            "CREATE TABLE ct_my (id INT PRIMARY KEY, s SMALLINT, big BIGINT, f DOUBLE, d DECIMAL(5, 2), \
+             code VARCHAR(3) CHARACTER SET utf8mb4 COLLATE {collation} UNIQUE DEFAULT 'q', \
+             k VARBINARY(2), r LONGBLOB, UNIQUE (k)) ENGINE = InnoDB"
+        );
+        let out = translate(&ddl, source, "postgres", &opts).expect(&ddl).sql;
+        let want = behaviour(
+            "ct_my",
+            &ddl,
+            probes,
+            &mut |q| my.borrow_mut().query_drop(q).map_err(|e| e.to_string()),
+            &mut |q| my.borrow_mut().query_first(q).expect("count").expect("row"),
+        );
+        let got = behaviour(
+            "ct_my",
+            &out,
+            probes,
+            &mut |q| pg.borrow_mut().batch_execute(q).map_err(|e| e.to_string()),
+            &mut |q| pg.borrow_mut().query_one(q, &[]).expect("count").get(0),
+        );
+        assert_eq!(got, want, "{source}: {out}");
+        for ddl in [
+            "CREATE TABLE t (a VARCHAR(3))",
+            "CREATE TABLE t (a VARCHAR(3) COLLATE utf8mb4_bin)",
+            "CREATE TABLE t (a INT UNSIGNED)",
+            "CREATE TABLE t (a BOOLEAN)",
+            "CREATE TABLE t (a DECIMAL)",
+            "CREATE TABLE t (a INT AUTO_INCREMENT PRIMARY KEY)",
+            "CREATE TABLE t (a INT REFERENCES u (id))",
+            "CREATE TABLE t (a INT, FOREIGN KEY (a) REFERENCES u (id))",
+            "CREATE TABLE t (a INT CHECK (a > 0))",
+            "CREATE TABLE t (a INT, KEY (a))",
+            "CREATE TABLE t (a INT) ENGINE = MyISAM",
+        ] {
+            assert!(
+                translate(ddl, source, "postgres", &opts).is_err(),
+                "{source}: {ddl}"
+            );
+        }
+    }
+}
+
 #[test]
 fn create_table_refuses_what_it_does_not_keep() {
     for sql in [
