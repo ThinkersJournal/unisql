@@ -42,6 +42,15 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
             SqlType::Varchar(Some(n)) => format!("VARCHAR({n}) {text}"),
             SqlType::Boolean => "BOOLEAN".to_string(),
             SqlType::Date => "DATE".to_string(),
+            SqlType::Timestamp { with_tz: false } => {
+                ctx.note(
+                    "create_table.timestamp",
+                    Tier::Conditional,
+                    "-> DATETIME(6): extra fraction digits and time-zone offsets in input are read differently",
+                    Some(Allowance::TimestampInputFormsDiffer),
+                )?;
+                "DATETIME(6)".to_string()
+            }
             SqlType::Bytes => match c.max_bytes {
                 Some(n) => format!("VARBINARY({n})"),
                 None => "LONGBLOB".to_string(),
@@ -111,6 +120,19 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
                 None,
             )?;
             def.push_str(&format!(" CHECK ({} IN (0, 1))", m.quote_ident(&c.name)));
+        }
+        if matches!(c.ty, SqlType::Date | SqlType::Timestamp { .. }) {
+            ctx.note(
+                "create_table.check",
+                Tier::Emulated,
+                "a CHECK keeps the column to the values the source type allows",
+                None,
+            )?;
+            // MariaDB's default sql_mode stores zero dates and zero parts, which the source rejects.
+            let q = m.quote_ident(&c.name);
+            def.push_str(&format!(
+                " CHECK (YEAR({q}) > 0 AND MONTH({q}) > 0 AND DAYOFMONTH({q}) > 0)"
+            ));
         }
         parts.push(def);
     }

@@ -76,6 +76,24 @@ const CASES: &[Case] = &[
             "INSERT INTO @ VALUES ('2024-02-29', 999.99)",
             "INSERT INTO @ VALUES ('2023-02-29', 1)",
             "INSERT INTO @ VALUES (NULL, 1000)",
+            "INSERT INTO @ VALUES ('0000-00-00', 1)",
+            "INSERT INTO @ VALUES ('2024-00-10', 1)",
+            "INSERT INTO @ VALUES ('2024-10-00', 1)",
+            "INSERT INTO @ VALUES ('0000-01-01', 1)",
+        ],
+        targets: &["mysql", "mariadb"],
+    },
+    Case {
+        ddl: "CREATE TABLE ct_ts (t timestamp PRIMARY KEY, u timestamp without time zone)",
+        probes: &[
+            "INSERT INTO @ VALUES ('2024-02-29 23:59:59.000001', NULL)",
+            "INSERT INTO @ VALUES ('2024-02-29 23:59:59.000002', '9999-12-31 00:00:00')",
+            "INSERT INTO @ VALUES ('2024-02-29 23:59:59.000001', NULL)",
+            "INSERT INTO @ VALUES ('2023-02-29 00:00:00', NULL)",
+            "INSERT INTO @ VALUES ('2024-01-01 24:00:01', NULL)",
+            "INSERT INTO @ VALUES ('0000-00-00 00:00:00', NULL)",
+            "INSERT INTO @ VALUES ('2024-00-10 00:00:00', NULL)",
+            "INSERT INTO @ VALUES ('0001-01-01 00:00:00', '0000-01-01 00:00:00')",
         ],
         targets: &["mysql", "mariadb"],
     },
@@ -158,6 +176,7 @@ fn create_table_behaves_alike() {
     opts.allow
         .insert(Allowance::IdentityCounterFollowsExplicitValues);
     opts.allow.insert(Allowance::ForeignKeysEnabledByConnection);
+    opts.allow.insert(Allowance::TimestampInputFormsDiffer);
     lite.execute_batch("PRAGMA foreign_keys = ON")
         .expect("pragma");
     // Parents of `ct_child`, left in place for the whole run (child dropped first on a rerun).
@@ -272,6 +291,7 @@ fn create_table_refuses_what_it_does_not_keep() {
         "CREATE TABLE t (a integer, FOREIGN KEY (a) REFERENCES u (id) MATCH FULL)",
         "CREATE TABLE t (a integer, FOREIGN KEY (b) REFERENCES u (id))",
         "CREATE TABLE t (a timestamptz)",
+        "CREATE TABLE t (a timestamp(3))",
         "CREATE TABLE t (a bytea CHECK (octet_length(a) < 4))",
         "CREATE TABLE t (a bytea CHECK (octet_length(a) <= 0))",
         "CREATE TABLE t (a bytea, b bytea CHECK (octet_length(a) <= 4))",

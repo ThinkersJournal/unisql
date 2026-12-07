@@ -48,7 +48,7 @@ measurements are `docs/{POSTGRESQL,MYSQL,SQLITE}-STATEMENTS.md`.
    `CHECK (octet_length(k) <= n)`, which becomes `VARBINARY(n)` (PersistAnt's key/value tables use `VARBINARY(1024)`). *Verified by:* `tests/create_table.rs`, extended to compare stored values.
 2. **Column codecs** as PersistAnt's `embed` applies them (their work; ours is what they find missing).
 3. **Parameter and result types from a schema**, without sqlx offline records; `schema_from_ddl` is the start.
-4. **`CREATE TABLE` from MySQL, MariaDB and SQLite**, and to PostgreSQL; timestamps, UUID, JSON, `CHECK` (foreign keys without actions: done from PostgreSQL).
+4. **`CREATE TABLE` from MySQL, MariaDB and SQLite**, and to PostgreSQL; timestamps (`timestamp` to MySQL/MariaDB done; `timestamptz` and SQLite open), UUID, JSON, `CHECK` (foreign keys without actions: done from PostgreSQL).
 5. **Targets that are thin:** SQLite as a target for `concat()` and date arithmetic; MySQL/MariaDB and SQLite as sources
    for functions (SQLite date modifiers beyond whole days to PostgreSQL, and any of them to MySQL); upsert from MySQL.
 6. **Unread data statements and clauses:** multi-table `UPDATE`/`DELETE`, index hints, `STRAIGHT_JOIN`, `JSON_TABLE`,

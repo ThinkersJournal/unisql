@@ -362,7 +362,7 @@ MATRIX (construct, tier) from 141 passing translated cases:
   extract.week                 conditional
   extract.year                 conditional
   filter_clause                exact
-  fn:avg                       exact
+  fn:avg                       emulated
   fn:btrim                     emulated
   fn:char_length               emulated
   fn:coalesce                  exact

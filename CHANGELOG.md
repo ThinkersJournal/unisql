@@ -6,6 +6,9 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 - **A bounded binary column in `CREATE TABLE`:** `bytea CHECK (octet_length(col) <= n)` becomes `VARBINARY(n)` on MySQL and MariaDB, so it can be a key, and a `BLOB` with a `CHECK` on SQLite. **Breaking:** `ColumnDef` has a new field `max_bytes`.
 - **Foreign keys in `CREATE TABLE`:** `REFERENCES table (columns)` and `FOREIGN KEY (..) REFERENCES ..` with no action, `MATCH` or deferral. SQLite needs the new allowance `foreign_keys_enabled_by_connection`; a self-referencing key is refused on MySQL and MariaDB. **Breaking:** `CreateTable` has a new field `foreign_keys`, and `Allowance` a new variant.
+- **`timestamp` columns in `CREATE TABLE`** to MySQL and MariaDB as `DATETIME(6)`, behind the new allowance `timestamp_input_forms_differ`.
+- **Correction:** a `date` column in `CREATE TABLE` for MySQL and MariaDB now carries a `CHECK` on its year, month and day; without it the column was not equivalent to PostgreSQL's under every `sql_mode`, although reported Exact. Affects 0.29.0 to 0.29.2 (0.29.0 and 0.29.1 checked by running them, 0.29.2 by reading the source). Tables already created from those versions need the `CHECK` added.
+- **Correction:** `avg()` to SQLite is now reported Emulated (double precision), not Exact. Every published version from 0.16.3 to 0.29.1 reports Exact (0.16.3, 0.29.0 and 0.29.1 checked by running them, the others by reading the source history). The SQL is unchanged.
 
 ## 0.29.2 - 2026-12-07 (allocated by pm-assist)
 
@@ -14,7 +17,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 ## 0.29.1 - 2026-12-07 (allocated by pm-assist)
 
 - New crate `unisql-diesel` (not published): the same for SQLite through `diesel::sql_query`.
-- **Correction:** `avg()` was marked Exact in every published version from 0.16.3 to 0.28.0 (checked by running 0.16.3 and 0.28.0; the versions between were checked by reading the source). The mapping is fixed in 0.28.2 and no longer claims Exactness.
+- **Correction:** `avg()` was marked Exact in every published version from 0.16.3 to 0.28.0 (checked by running 0.16.3 and 0.28.0; the versions between were checked by reading the source). The MySQL and MariaDB mapping is fixed in 0.28.2 and no longer claims Exactness; SQLite is corrected in the release after 0.29.2.
 
 ## 0.29.0 - 2026-12-06 (allocated by pm-assist; **Breaking**)
 
