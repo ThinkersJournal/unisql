@@ -138,6 +138,9 @@ pub enum Allowance {
     /// A `timestamp` column is a `DATETIME(6)`: input with more than six fraction digits or with a
     /// time-zone offset is rounded, truncated, converted or rejected differently from PostgreSQL.
     TimestampInputFormsDiffer,
+    /// A `uuid` column is text that holds only the lowercase hyphenated form: other spellings
+    /// PostgreSQL reads as the same value are rejected when stored and match nothing in a comparison.
+    UuidLowercaseTextOnly,
 }
 
 impl Allowance {
@@ -177,6 +180,7 @@ impl Allowance {
         Allowance::IdentityCounterFollowsExplicitValues,
         Allowance::ForeignKeysEnabledByConnection,
         Allowance::TimestampInputFormsDiffer,
+        Allowance::UuidLowercaseTextOnly,
     ];
 
     pub fn name(self) -> &'static str {
@@ -186,6 +190,7 @@ impl Allowance {
                 "identity_counter_follows_explicit_values"
             }
             Allowance::TimestampInputFormsDiffer => "timestamp_input_forms_differ",
+            Allowance::UuidLowercaseTextOnly => "uuid_lowercase_text_only",
             Allowance::NowAsText => "now_as_text",
             Allowance::TimestampAsText => "timestamp_as_text",
             Allowance::EpochWholeSeconds => "epoch_whole_seconds",

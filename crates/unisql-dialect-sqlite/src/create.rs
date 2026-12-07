@@ -27,6 +27,20 @@ pub(super) fn create_table(s: &Sqlite, t: &CreateTable, ctx: &mut Ctx) -> R<Stri
             SqlType::Varchar(Some(n)) => ("TEXT", Some(format!("length({q}) <= {n}"))),
             SqlType::Boolean => ("INTEGER", Some(format!("{q} IN (0, 1)"))),
             SqlType::Bytes => ("BLOB", c.max_bytes.map(|n| format!("length({q}) <= {n}"))),
+            SqlType::Uuid => {
+                ctx.note(
+                    "create_table.uuid",
+                    Tier::Conditional,
+                    "-> text holding only the lowercase hyphenated form; compare with that form",
+                    Some(Allowance::UuidLowercaseTextOnly),
+                )?;
+                let glob = [8, 4, 4, 4, 12].map(|n| "[0-9a-f]".repeat(n)).join("-");
+                // GLOB matches the whole value; the length guards text after a NUL.
+                (
+                    "TEXT",
+                    Some(format!("length({q}) = 36 AND {q} GLOB '{glob}'")),
+                )
+            }
             other => {
                 return Err(ctx.refuse(
                     &format!("create_table.type.{}", other.leaf()),

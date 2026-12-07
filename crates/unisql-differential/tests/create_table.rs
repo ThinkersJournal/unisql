@@ -130,6 +130,28 @@ const CASES: &[Case] = &[
         ],
         targets: ALL,
     },
+    Case {
+        ddl: "CREATE TABLE ct_uuid (v uuid UNIQUE)",
+        probes: &[
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11 ')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11  ')",
+            "INSERT INTO @ (v) VALUES (' a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a1')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11a')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a1g')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
+')",
+            "INSERT INTO @ (v) VALUES ('')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99_9c0b_4ef8_bb6d_6bb9bd380a11')",
+            "INSERT INTO @ (v) VALUES ('A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11')",
+            "INSERT INTO @ (v) VALUES ('a0eebc999c0b4ef8bb6d6bb9bd380a11')",
+            "INSERT INTO @ (v) VALUES ('{a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11}')",
+            "INSERT INTO @ (v) VALUES (NULL)",
+        ],
+        targets: ALL,
+    },
     // The parent `ct_parent` is created from `PARENT` first.
     Case {
         ddl: "CREATE TABLE ct_child (id integer PRIMARY KEY, p integer REFERENCES ct_parent (id), a varchar(3), b bytea CHECK (octet_length(b) <= 2), FOREIGN KEY (a, b) REFERENCES ct_parent (a, b))",
@@ -193,6 +215,7 @@ fn create_table_behaves_alike() {
         .insert(Allowance::IdentityCounterFollowsExplicitValues);
     opts.allow.insert(Allowance::ForeignKeysEnabledByConnection);
     opts.allow.insert(Allowance::TimestampInputFormsDiffer);
+    opts.allow.insert(Allowance::UuidLowercaseTextOnly);
     lite.execute_batch("PRAGMA foreign_keys = ON")
         .expect("pragma");
     // Parents of `ct_child`, left in place for the whole run (child dropped first on a rerun).

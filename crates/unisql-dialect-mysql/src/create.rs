@@ -42,6 +42,16 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
             SqlType::Varchar(Some(n)) => format!("VARCHAR({n}) {text}"),
             SqlType::Boolean => "BOOLEAN".to_string(),
             SqlType::Date => "DATE".to_string(),
+            // 37, not 36: an excess trailing space is cut with only a note, so leave room to see it.
+            SqlType::Uuid => {
+                ctx.note(
+                    "create_table.uuid",
+                    Tier::Conditional,
+                    "-> text holding only the lowercase hyphenated form; compare with that form",
+                    Some(Allowance::UuidLowercaseTextOnly),
+                )?;
+                format!("VARCHAR(37) {text}")
+            }
             SqlType::Timestamp { with_tz: false } => {
                 ctx.note(
                     "create_table.timestamp",
@@ -132,6 +142,18 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
             let q = m.quote_ident(&c.name);
             def.push_str(&format!(
                 " CHECK (YEAR({q}) > 0 AND MONTH({q}) > 0 AND DAYOFMONTH({q}) > 0)"
+            ));
+        }
+        if c.ty == SqlType::Uuid {
+            ctx.note(
+                "create_table.check",
+                Tier::Emulated,
+                "a CHECK keeps the column to the values the source type allows",
+                None,
+            )?;
+            let q = m.quote_ident(&c.name);
+            def.push_str(&format!(
+                " CHECK (CHAR_LENGTH({q}) = 36 AND {q} REGEXP '^[0-9a-f]{{8}}-([0-9a-f]{{4}}-){{3}}[0-9a-f]{{12}}')"
             ));
         }
         if !c.checks.is_empty() {
