@@ -26,7 +26,7 @@ pub(super) fn create_table(s: &Sqlite, t: &CreateTable, ctx: &mut Ctx) -> R<Stri
             SqlType::Text | SqlType::Varchar(None) => ("TEXT", None),
             SqlType::Varchar(Some(n)) => ("TEXT", Some(format!("length({q}) <= {n}"))),
             SqlType::Boolean => ("INTEGER", Some(format!("{q} IN (0, 1)"))),
-            SqlType::Bytes => ("BLOB", None),
+            SqlType::Bytes => ("BLOB", c.max_bytes.map(|n| format!("length({q}) <= {n}"))),
             other => {
                 return Err(ctx.refuse(
                     &format!("create_table.type.{}", other.leaf()),

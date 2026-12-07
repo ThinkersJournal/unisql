@@ -56,6 +56,21 @@ const CASES: &[Case] = &[
         targets: ALL,
     },
     Case {
+        ddl: "CREATE TABLE ct_bin (k bytea PRIMARY KEY CHECK (octet_length(k) <= 4), v bytea CHECK (OCTET_LENGTH(v) <= 2))",
+        probes: &[
+            "INSERT INTO @ VALUES (<abcd>, <ab>)",
+            "INSERT INTO @ VALUES (<abcde>, <a>)",
+            "INSERT INTO @ VALUES (<abcd >, <a>)",
+            "INSERT INTO @ VALUES (<abcd>, <a>)",
+            "INSERT INTO @ VALUES (<ABCD>, NULL)",
+            "INSERT INTO @ VALUES (<ab>, <abc>)",
+            "INSERT INTO @ VALUES (<ab>, <a>)",
+            "INSERT INTO @ VALUES (<ab >, <a>)",
+            "INSERT INTO @ VALUES (NULL, <a>)",
+        ],
+        targets: ALL,
+    },
+    Case {
         ddl: "CREATE TABLE ct_exact (d date, n numeric(5, 2))",
         probes: &[
             "INSERT INTO @ VALUES ('2024-02-29', 999.99)",
@@ -91,7 +106,7 @@ fn env(name: &str, default: &str) -> String {
 fn behaviour(
     table: &str,
     ddl: &str,
-    probes: &[&str],
+    probes: &[impl AsRef<str>],
     run: &mut dyn FnMut(&str) -> Result<(), String>,
     count: &mut dyn FnMut(&str) -> i64,
 ) -> (Vec<bool>, i64) {
@@ -99,7 +114,7 @@ fn behaviour(
     run(ddl).unwrap_or_else(|e| panic!("{ddl}: {e}"));
     let accepted = probes
         .iter()
-        .map(|p| run(&p.replace('@', table)).is_ok())
+        .map(|p| run(&p.as_ref().replace('@', table)).is_ok())
         .collect();
     let rows = count(&format!("SELECT COUNT(*) FROM {table}"));
     run(&format!("DROP TABLE {table}")).expect("drop");
@@ -126,10 +141,24 @@ fn create_table_behaves_alike() {
     let mut failures = Vec::new();
     for case in CASES {
         let table = case.ddl.split_whitespace().nth(2).expect("name");
+        // `<x>` is a binary value: a plain string, except on a SQLite `STRICT` table.
+        let probes = |open: &str, close: &str| -> Vec<String> {
+            case.probes
+                .iter()
+                .map(|p| {
+                    if p.contains("(<") || p.contains(" <") {
+                        p.replace('<', open).replace('>', close)
+                    } else {
+                        p.to_string()
+                    }
+                })
+                .collect()
+        };
+        let (plain, blob) = (probes("'", "'"), probes("CAST('", "' AS BLOB)"));
         let source = behaviour(
             table,
             case.ddl,
-            case.probes,
+            &plain,
             &mut |q| pg.borrow_mut().batch_execute(q).map_err(|e| e.to_string()),
             &mut |q| pg.borrow_mut().query_one(q, &[]).expect("count").get(0),
         );
@@ -145,7 +174,7 @@ fn create_table_behaves_alike() {
                 behaviour(
                     table,
                     &out,
-                    case.probes,
+                    &blob,
                     &mut |q| lite.execute_batch(q).map_err(|e| e.to_string()),
                     &mut |q| lite.query_row(q, [], |r| r.get(0)).expect("count"),
                 )
@@ -154,7 +183,7 @@ fn create_table_behaves_alike() {
                 behaviour(
                     table,
                     &out,
-                    case.probes,
+                    &plain,
                     &mut |q| c.borrow_mut().query_drop(q).map_err(|e| e.to_string()),
                     &mut |q| c.borrow_mut().query_first(q).expect("count").expect("row"),
                 )
@@ -176,6 +205,10 @@ fn create_table_refuses_what_it_does_not_keep() {
         "CREATE TABLE t (a integer CHECK (a > 0))",
         "CREATE TABLE t (a integer, FOREIGN KEY (a) REFERENCES u (id))",
         "CREATE TABLE t (a timestamptz)",
+        "CREATE TABLE t (a bytea CHECK (octet_length(a) < 4))",
+        "CREATE TABLE t (a bytea CHECK (octet_length(a) <= 0))",
+        "CREATE TABLE t (a bytea, b bytea CHECK (octet_length(a) <= 4))",
+        "CREATE TABLE t (a text CHECK (octet_length(a) <= 4))",
         "CREATE TABLE t (a integer DEFAULT 1 + 1)",
         "CREATE TABLE t (a bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY)",
         "CREATE TABLE t AS SELECT 1",

@@ -44,9 +44,8 @@ and a CHANGELOG entry; a form with no verified mapping is refused, never guessed
 Ordered 2026-12-05 by what PersistAnt needs first, then by how much of each dialect is unread. The statement-by-statement
 measurements are `docs/{POSTGRESQL,MYSQL,SQLITE}-STATEMENTS.md`.
 
-1. **Release the `CREATE TABLE` subset, with types stated per dialect.** Known gap: a `bytea` key is refused on MySQL and
-   MariaDB (we write `LONGBLOB`), and PersistAnt's key/value tables use `VARBINARY(1024)`; a bounded binary key type has to
-   come from somewhere before they can use it. *Verified by:* `tests/create_table.rs`, extended to compare stored values.
+1. **Release the `CREATE TABLE` subset, with types stated per dialect.** A `bytea` key needs a bound stated in the source,
+   `CHECK (octet_length(k) <= n)`, which becomes `VARBINARY(n)` (PersistAnt's key/value tables use `VARBINARY(1024)`). *Verified by:* `tests/create_table.rs`, extended to compare stored values.
 2. **Column codecs** as PersistAnt's `embed` applies them (their work; ours is what they find missing).
 3. **Parameter and result types from a schema**, without sqlx offline records; `schema_from_ddl` is the start.
 4. **`CREATE TABLE` from MySQL, MariaDB and SQLite**, and to PostgreSQL; timestamps, UUID, JSON, foreign keys, `CHECK`.

@@ -107,6 +107,7 @@ fn column(c: &sp::ColumnDef, t: &mut CreateTable) -> R<ColumnDef> {
             None => data_type_to_ir(&c.data_type)?,
         },
         default: None,
+        max_bytes: None,
     };
     for o in &c.options {
         if o.name.is_some() {
@@ -125,6 +126,9 @@ fn column(c: &sp::ColumnDef, t: &mut CreateTable) -> R<ColumnDef> {
                 col.identity = true;
                 col.not_null = true;
             }
+            sp::ColumnOption::Check(k) if col.ty == SqlType::Bytes && col.max_bytes.is_none() => {
+                col.max_bytes = Some(byte_bound(c, &k.expr, &written)?);
+            }
             _ => return no("create_table.column_option", &written),
         }
     }
@@ -132,6 +136,28 @@ fn column(c: &sp::ColumnDef, t: &mut CreateTable) -> R<ColumnDef> {
         return no("create_table.column_option", "an identity with a default");
     }
     Ok(col)
+}
+
+/// `n` in exactly `CHECK (octet_length(<this column>) <= n)`, `n` at least 1.
+fn byte_bound(c: &sp::ColumnDef, e: &sp::Expr, written: &str) -> R<u32> {
+    if let sp::Expr::BinaryOp {
+        left,
+        op: sp::BinaryOperator::LtEq,
+        right,
+    } = e
+    {
+        let (call, bound) = (left.to_string(), right.to_string());
+        let named = call.split_once('(').is_some_and(|(f, arg)| {
+            f.eq_ignore_ascii_case("octet_length") && arg == format!("{})", c.name)
+        });
+        if named
+            && written == format!("CHECK ({call} <= {bound})")
+            && let Ok(n @ 1..) = bound.parse::<u32>()
+        {
+            return Ok(n);
+        }
+    }
+    no("create_table.column_option", written)
 }
 
 fn literal(e: &sp::Expr) -> R<Literal> {

@@ -22,15 +22,13 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
     };
     let mut parts = Vec::new();
     for c in &t.columns {
-        let long = matches!(
-            c.ty,
-            SqlType::Text | SqlType::Varchar(None) | SqlType::Bytes
-        );
+        let long = matches!(c.ty, SqlType::Text | SqlType::Varchar(None))
+            || (c.ty == SqlType::Bytes && c.max_bytes.is_none());
         if long && (t.is_key_column(&c.name) || c.default.is_some()) {
             return Err(ctx.refuse(
                 "create_table.long_column_key_or_default",
                 "LONGTEXT and LONGBLOB cannot be a whole key or take a literal default",
-                &["use varchar(n)"],
+                &["use varchar(n), or bytea CHECK (octet_length(col) <= n)"],
             ));
         }
         let text = format!("CHARACTER SET utf8mb4 COLLATE {collation}");
@@ -43,7 +41,10 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
             SqlType::Varchar(Some(n)) => format!("VARCHAR({n}) {text}"),
             SqlType::Boolean => "BOOLEAN".to_string(),
             SqlType::Date => "DATE".to_string(),
-            SqlType::Bytes => "LONGBLOB".to_string(),
+            SqlType::Bytes => match c.max_bytes {
+                Some(n) => format!("VARBINARY({n})"),
+                None => "LONGBLOB".to_string(),
+            },
             SqlType::Numeric {
                 precision: Some(p),
                 scale,
