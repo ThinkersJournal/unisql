@@ -492,6 +492,48 @@ fn create_table_from_mysql_behaves_alike() {
             &mut |q| pg.borrow_mut().query_one(q, &[]).expect("count").get(0),
         );
         assert_eq!(got, want, "{source}: {out}");
+
+        let parent = "CREATE TABLE ct_myp (id INT PRIMARY KEY, day DATE UNIQUE)";
+        let child = "CREATE TABLE ct_myc (id INT PRIMARY KEY, p INT, day DATE,                      FOREIGN KEY (p) REFERENCES ct_myp (id), FOREIGN KEY (day) REFERENCES ct_myp (day))";
+        let [parent_pg, child_pg] =
+            [parent, child].map(|d| translate(d, source, "postgres", &opts).expect(d).sql);
+        let probes = [
+            "INSERT INTO ct_myp VALUES (1, '2024-02-29')",
+            "INSERT INTO ct_myp VALUES (2, '2023-02-29')",
+            "INSERT INTO ct_myp VALUES (3, '2024-13-01')",
+            "INSERT INTO @ VALUES (1, 1, '2024-02-29')",
+            "INSERT INTO @ VALUES (2, 9, NULL)",
+            "INSERT INTO @ VALUES (3, NULL, '2000-01-01')",
+            "INSERT INTO @ VALUES (4, NULL, NULL)",
+            "DELETE FROM ct_myp WHERE id = 1",
+            "UPDATE ct_myp SET id = 5 WHERE id = 1",
+        ];
+        let mut run_my = |q: &str| my.borrow_mut().query_drop(q).map_err(|e| e.to_string());
+        let mut run_pg = |q: &str| pg.borrow_mut().batch_execute(q).map_err(|e| e.to_string());
+        for run in [
+            &mut run_my as &mut dyn FnMut(&str) -> Result<(), String>,
+            &mut run_pg,
+        ] {
+            run("DROP TABLE IF EXISTS ct_myc").expect("drop");
+            run("DROP TABLE IF EXISTS ct_myp").expect("drop");
+        }
+        run_my(parent).expect(parent);
+        run_pg(&parent_pg).expect(&parent_pg);
+        let want = behaviour("ct_myc", child, &probes, &mut run_my, &mut |q| {
+            my.borrow_mut().query_first(q).expect("count").expect("row")
+        });
+        let got = behaviour("ct_myc", &child_pg, &probes, &mut run_pg, &mut |q| {
+            pg.borrow_mut().query_one(q, &[]).expect("count").get(0)
+        });
+        assert_eq!(got, want, "{source}: {child_pg}");
+        assert_eq!(
+            want.0,
+            [true, false, false, true, false, false, true, false, false],
+            "{source}"
+        );
+        run_my("DROP TABLE ct_myp").expect("drop");
+        run_pg("DROP TABLE ct_myp").expect("drop");
+
         for ddl in [
             "CREATE TABLE t (a VARCHAR(3))",
             "CREATE TABLE t (a VARCHAR(3) COLLATE utf8mb4_bin)",
@@ -500,7 +542,8 @@ fn create_table_from_mysql_behaves_alike() {
             "CREATE TABLE t (a DECIMAL)",
             "CREATE TABLE t (a INT AUTO_INCREMENT PRIMARY KEY)",
             "CREATE TABLE t (a INT REFERENCES u (id))",
-            "CREATE TABLE t (a INT, FOREIGN KEY (a) REFERENCES u (id))",
+            "CREATE TABLE t (a INT, FOREIGN KEY (a) REFERENCES u (id) ON DELETE CASCADE)",
+            "CREATE TABLE t (a INT, FOREIGN KEY (a) REFERENCES t (a))",
             "CREATE TABLE t (a INT CHECK (a > 0))",
             "CREATE TABLE t (a INT, KEY (a))",
             "CREATE TABLE t (a INT) ENGINE = MyISAM",

@@ -77,7 +77,7 @@ pub(super) fn create_table(ct: sp::CreateTable) -> R<Statement> {
                 t.unique.push(cols);
             }
             sp::TableConstraint::ForeignKey(f)
-                if postgres && f.name.is_none() && f.index_name.is_none() =>
+                if (postgres || mysql) && f.name.is_none() && f.index_name.is_none() =>
             {
                 let cols = f.columns.iter().map(ident).collect();
                 let key = foreign_key(cols, &f.foreign_table, &f.referred_columns, &k.to_string())?;
@@ -260,6 +260,7 @@ fn mysql_column(c: &sp::ColumnDef, t: &mut CreateTable) -> R<ColumnDef> {
         ("INT" | "INTEGER", None) => Some(SqlType::Integer),
         ("BIGINT", None) => Some(SqlType::BigInt),
         ("DOUBLE", None) => Some(SqlType::Double),
+        ("DATE", None) => Some(SqlType::Date),
         ("VARCHAR", Some(n)) => number(n).map(|n| SqlType::Varchar(Some(n))),
         ("VARBINARY", Some(n)) if number(n).is_some_and(|n| n > 0) => Some(SqlType::Bytes),
         ("LONGBLOB", None) => Some(SqlType::Bytes),

@@ -42,6 +42,7 @@ pub(super) fn create_table(p: &Postgres, t: &CreateTable, ctx: &mut Ctx) -> R<St
                 scale: Some(s),
             } => format!("numeric({p}, {s})"),
             SqlType::Bytes => "bytea".to_string(),
+            SqlType::Date => "date".to_string(),
             _ => unreachable!("the MySQL and SQLite readers keep only these"),
         };
         let mut def = format!("{} {ty}", p.quote_ident(&c.name));
@@ -85,6 +86,21 @@ pub(super) fn create_table(p: &Postgres, t: &CreateTable, ctx: &mut Ctx) -> R<St
     }
     for u in &t.unique {
         parts.push(format!("UNIQUE ({})", list(u)));
+    }
+    for f in &t.foreign_keys {
+        if f.table == t.name {
+            return Err(ctx.refuse(
+                "create_table.foreign_key.self",
+                "InnoDB checks each row as it is written, PostgreSQL at the end of the statement",
+                &[],
+            ));
+        }
+        parts.push(format!(
+            "FOREIGN KEY ({}) REFERENCES {} ({})",
+            list(&f.columns),
+            p.quote_ident(&f.table),
+            list(&f.references)
+        ));
     }
     let guard = if t.if_not_exists {
         "IF NOT EXISTS "
