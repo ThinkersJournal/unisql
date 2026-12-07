@@ -2,6 +2,10 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## Unreleased
+
+- `unisql-diesel` (not published): a `postgres` module builds the query for PostgreSQL (no C client library; no connection).
+
 ## 0.29.1 - 2026-12-07 (allocated by pm-assist)
 
 - New crate `unisql-diesel` (not published): the same for SQLite through `diesel::sql_query`.

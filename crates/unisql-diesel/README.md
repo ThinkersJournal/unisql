@@ -1,8 +1,10 @@
 # unisql-diesel
 
 Run a [UniSQL](https://github.com/ThinkersJournal/unisql) translation through Diesel. SQLite only so
-far, and not published. Diesel's PostgreSQL and MySQL backends link the C client libraries, and are
-not wired up.
+far, plus a `postgres` module that builds the query for PostgreSQL, and not published. The
+PostgreSQL module uses Diesel's pure-Rust `postgres_backend` feature, so it builds the query but links no
+connection: run it on any Diesel PostgreSQL connection (for example `diesel-async`). Diesel's own
+connections for PostgreSQL and MySQL link C client libraries and are not wired up; MySQL is not started.
 
 `translate` turns one statement written in a source dialect into a `Statement`; `Statement::query`
 binds the values, given in source order (`$1` first), onto `diesel::sql_query`, and refuses a value

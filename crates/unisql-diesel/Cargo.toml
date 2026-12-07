@@ -15,7 +15,7 @@ description = "Run a UniSQL translation through Diesel (SQLite)."
 [dependencies]
 unisql.workspace = true
 serde_json = "1.0.150"
-diesel = { version = "2.4.1", default-features = false, features = ["sqlite", "std"] }
+diesel = { version = "2.4.1", default-features = false, features = ["sqlite", "postgres_backend", "std"] }
 
 [dev-dependencies]
 libsqlite3-sys = { version = "0.40", features = ["bundled"] }
