@@ -148,6 +148,12 @@ fn:typeof	typeof(x) names the storage class of x. Refused: no verified mapping.
 fn:to_timestamp	to_timestamp(seconds) is the timestamp that many seconds after 1970-01-01 00:00:00 UTC.
 fn:date	DATE(x) is the date part of the date or timestamp x. Refused where no mapping is verified.
 fn:datediff	DATEDIFF(a, b) is the number of whole days from the date part of b to the date part of a.
+fn:day	DAY(d) from MySQL or MariaDB is the integer day of the month of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL.
+fn:dayofmonth	DAYOFMONTH(d) from MySQL or MariaDB is the integer day of the month of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL.
+fn:dayofyear	DAYOFYEAR(d) from MySQL or MariaDB is the integer day of the year of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL.
+fn:month	MONTH(d) from MySQL or MariaDB is the integer month of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL.
+fn:quarter	QUARTER(d) from MySQL or MariaDB is the integer quarter of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL.
+fn:year	YEAR(d) from MySQL or MariaDB is the integer year of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL.
 fn:utc_date	UTC_DATE() is the current date in UTC.
 fn:utc_timestamp	UTC_TIMESTAMP() is the current UTC time as a timestamp without time zone, whole seconds; UTC_TIMESTAMP(6) keeps the fraction.
 fn:utc_timestamp.precision	UTC_TIMESTAMP(p) for p other than 0 and 6 is refused: only those two precisions are verified.

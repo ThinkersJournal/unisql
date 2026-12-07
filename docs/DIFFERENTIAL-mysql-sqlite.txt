@@ -194,6 +194,7 @@ PASS refuse_left_column         refused `fn:left.length`: LEFT(s, n) is mapped o
 PASS refuse_utc_timestamp_precision refused `fn:utc_timestamp.precision`: only UTC_TIMESTAMP() and UTC_TIMESTAMP(6) are verified
 PASS refuse_date_format         refused `fn:date_format`: no verified mapping for this function on SQLite yet
 PASS delete_join                refused `delete_using`: this target has no multi-table DELETE
+PASS refuse_year                refused `fn:year`: no verified mapping for this function on SQLite yet
 PASS refuse_ceil                refused `fn:ceil`: SQLite's ceil/floor exist only when it is built with its math functions
 PASS refuse_floor               refused `fn:floor`: SQLite's ceil/floor exist only when it is built with its math functions
 PASS refuse_rollup              refused `group_by.rollup`: SQLite has no ROLLUP

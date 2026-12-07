@@ -674,6 +674,10 @@ line" FROM users WHERE name <> "nobody""#,
     }
     if matches!(dir, Dir::MysqlToSqlite) {
         v.push(exp(
+            c("refuse_year", "SELECT YEAR('2024-05-06')"),
+            Expect::Refused("fn:year"),
+        ));
+        v.push(exp(
             c("refuse_ceil", "SELECT CEIL(score) FROM users"),
             Expect::Refused("fn:ceil"),
         ));
@@ -710,6 +714,14 @@ line" FROM users WHERE name <> "nobody""#,
         v.push(c(
             "reverse_text",
             "SELECT id, REVERSE(name) FROM users ORDER BY id",
+        ));
+        v.push(c(
+            "date_fields",
+            "SELECT YEAR('2024-05-06 07:08:09'), MONTH('2024-05-06'), DAY('2024-02-29'), DAYOFMONTH('2024-12-31'), QUARTER('2024-10-01'), DAYOFYEAR('2024-12-31')",
+        ));
+        v.push(c(
+            "date_fields_column",
+            "SELECT id, YEAR(at), MONTH(at), DAY(at) FROM events ORDER BY id",
         ));
         v.push(c("bitxor", "SELECT id, id ^ 1 FROM users ORDER BY id"));
         v.push(c(

@@ -68,6 +68,28 @@ impl Target for Postgres {
                     )?;
                     return Ok(body.to_string());
                 }
+                "year" | "month" | "day" | "dayofmonth" | "quarter" | "dayofyear"
+                    if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>
+                {
+                    let field = match n {
+                        "dayofmonth" => "DAY",
+                        "dayofyear" => "DOY",
+                        "year" => "YEAR",
+                        "month" => "MONTH",
+                        "quarter" => "QUARTER",
+                        _ => "DAY",
+                    };
+                    ctx.note(
+                        format!("fn:{n}"),
+                        Tier::Conditional,
+                        "a field of the date part; an unparsable operand is NULL in the source and an error here",
+                        Some(Allowance::LenientCast),
+                    )?;
+                    return Ok(format!(
+                        "CAST(EXTRACT({field} FROM CAST({} AS DATE)) AS INTEGER)",
+                        args[0]
+                    ));
+                }
                 "utc_date" if args.is_empty() => {
                     ctx.note("fn:utc_date", Tier::Exact, "the UTC date", None)?;
                     return Ok("CAST(NOW() AT TIME ZONE 'UTC' AS DATE)".to_string());
