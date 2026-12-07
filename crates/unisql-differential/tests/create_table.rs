@@ -152,6 +152,23 @@ const CASES: &[Case] = &[
         ],
         targets: ALL,
     },
+    Case {
+        ddl: "CREATE TABLE ct_json (j json)",
+        probes: &[
+            "INSERT INTO @ VALUES ('{\"a\": [1, 2.5e+2, null]}')",
+            "INSERT INTO @ VALUES (' true ')",
+            "INSERT INTO @ VALUES ('\"x\"')",
+            "INSERT INTO @ VALUES ('01')",
+            "INSERT INTO @ VALUES ('1.')",
+            "INSERT INTO @ VALUES ('[1,]')",
+            "INSERT INTO @ VALUES ('{a:1}')",
+            "INSERT INTO @ VALUES ('')",
+            "INSERT INTO @ VALUES ('1 2')",
+            "INSERT INTO @ VALUES ('NaN')",
+            "INSERT INTO @ VALUES (NULL)",
+        ],
+        targets: &["mysql", "sqlite"],
+    },
     // The parent `ct_parent` is created from `PARENT` first.
     Case {
         ddl: "CREATE TABLE ct_child (id integer PRIMARY KEY, p integer REFERENCES ct_parent (id), a varchar(3), b bytea CHECK (octet_length(b) <= 2), FOREIGN KEY (a, b) REFERENCES ct_parent (a, b))",
@@ -216,6 +233,7 @@ fn create_table_behaves_alike() {
     opts.allow.insert(Allowance::ForeignKeysEnabledByConnection);
     opts.allow.insert(Allowance::TimestampInputFormsDiffer);
     opts.allow.insert(Allowance::UuidLowercaseTextOnly);
+    opts.allow.insert(Allowance::JsonInputLimitsDiffer);
     lite.execute_batch("PRAGMA foreign_keys = ON")
         .expect("pragma");
     // Parents of `ct_child`, left in place for the whole run (child dropped first on a rerun).
@@ -335,6 +353,10 @@ fn create_table_refuses_what_it_does_not_keep() {
         "CREATE TABLE t (a integer, FOREIGN KEY (a) REFERENCES u (id) MATCH FULL)",
         "CREATE TABLE t (a integer, FOREIGN KEY (b) REFERENCES u (id))",
         "CREATE TABLE t (a timestamptz)",
+        "CREATE TABLE t (a jsonb)",
+        "CREATE TABLE t (a json PRIMARY KEY)",
+        "CREATE TABLE t (a json UNIQUE)",
+        "CREATE TABLE t (a json DEFAULT '1')",
         "CREATE TABLE t (a timestamp(3))",
         "CREATE TABLE t (a bytea CHECK (octet_length(a) < 4))",
         "CREATE TABLE t (a bytea CHECK (octet_length(a) <= 0))",
@@ -352,6 +374,10 @@ fn create_table_refuses_what_it_does_not_keep() {
             );
         }
     }
+    let mut json = Options::default();
+    json.allow.insert(Allowance::JsonInputLimitsDiffer);
+    // MariaDB's `JSON_VALID` accepts text that is not JSON.
+    assert!(translate("CREATE TABLE t (a json)", "postgres", "mariadb", &json).is_err());
     assert!(
         translate(
             "CREATE TABLE t (a integer)",

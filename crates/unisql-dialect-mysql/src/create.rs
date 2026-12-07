@@ -22,7 +22,14 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
     };
     let mut parts = Vec::new();
     for c in &t.columns {
-        let long = matches!(c.ty, SqlType::Text | SqlType::Varchar(None))
+        if c.ty == SqlType::Json && t.is_key_column(&c.name) {
+            return Err(ctx.refuse(
+                "create_table.json_key",
+                "the source type has no equality, so it cannot be a key",
+                &[],
+            ));
+        }
+        let long = matches!(c.ty, SqlType::Text | SqlType::Varchar(None) | SqlType::Json)
             || (c.ty == SqlType::Bytes && c.max_bytes.is_none());
         let referencing = t.foreign_keys.iter().any(|f| f.columns.contains(&c.name));
         if long && (t.is_key_column(&c.name) || referencing || c.default.is_some()) {
@@ -42,6 +49,15 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
             SqlType::Varchar(Some(n)) => format!("VARCHAR({n}) {text}"),
             SqlType::Boolean => "BOOLEAN".to_string(),
             SqlType::Date => "DATE".to_string(),
+            SqlType::Json if m.flavor == Flavor::MySql => {
+                ctx.note(
+                    "create_table.json",
+                    Tier::Conditional,
+                    "-> text checked as JSON; some very deep or unusual documents are rejected",
+                    Some(Allowance::JsonInputLimitsDiffer),
+                )?;
+                format!("LONGTEXT {text}")
+            }
             // 37, not 36: an excess trailing space is cut with only a note, so leave room to see it.
             SqlType::Uuid => {
                 ctx.note(
@@ -143,6 +159,15 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
             def.push_str(&format!(
                 " CHECK (YEAR({q}) > 0 AND MONTH({q}) > 0 AND DAYOFMONTH({q}) > 0)"
             ));
+        }
+        if c.ty == SqlType::Json {
+            ctx.note(
+                "create_table.check",
+                Tier::Emulated,
+                "a CHECK keeps the column to the values the source type allows",
+                None,
+            )?;
+            def.push_str(&format!(" CHECK (JSON_VALID({}))", m.quote_ident(&c.name)));
         }
         if c.ty == SqlType::Uuid {
             ctx.note(

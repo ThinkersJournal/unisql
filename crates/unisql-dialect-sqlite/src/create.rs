@@ -27,6 +27,15 @@ pub(super) fn create_table(s: &Sqlite, t: &CreateTable, ctx: &mut Ctx) -> R<Stri
             SqlType::Varchar(Some(n)) => ("TEXT", Some(format!("length({q}) <= {n}"))),
             SqlType::Boolean => ("INTEGER", Some(format!("{q} IN (0, 1)"))),
             SqlType::Bytes => ("BLOB", c.max_bytes.map(|n| format!("length({q}) <= {n}"))),
+            SqlType::Json if !t.is_key_column(&c.name) => {
+                ctx.note(
+                    "create_table.json",
+                    Tier::Conditional,
+                    "-> text checked as JSON; some very deep or unusual documents are rejected",
+                    Some(Allowance::JsonInputLimitsDiffer),
+                )?;
+                ("TEXT", Some(format!("json_valid({q})")))
+            }
             SqlType::Uuid => {
                 ctx.note(
                     "create_table.uuid",

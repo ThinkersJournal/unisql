@@ -141,6 +141,10 @@ pub enum Allowance {
     /// A `uuid` column is text that holds only the lowercase hyphenated form: other spellings
     /// PostgreSQL reads as the same value are rejected when stored and match nothing in a comparison.
     UuidLowercaseTextOnly,
+    /// A `json` column is text checked by the target's validator, which rejects some documents
+    /// PostgreSQL stores: nesting past 100 levels, a lone surrogate or a number past the `double`
+    /// range on MySQL, and nesting past 1000 levels on SQLite.
+    JsonInputLimitsDiffer,
 }
 
 impl Allowance {
@@ -181,6 +185,7 @@ impl Allowance {
         Allowance::ForeignKeysEnabledByConnection,
         Allowance::TimestampInputFormsDiffer,
         Allowance::UuidLowercaseTextOnly,
+        Allowance::JsonInputLimitsDiffer,
     ];
 
     pub fn name(self) -> &'static str {
@@ -191,6 +196,7 @@ impl Allowance {
             }
             Allowance::TimestampInputFormsDiffer => "timestamp_input_forms_differ",
             Allowance::UuidLowercaseTextOnly => "uuid_lowercase_text_only",
+            Allowance::JsonInputLimitsDiffer => "json_input_limits_differ",
             Allowance::NowAsText => "now_as_text",
             Allowance::TimestampAsText => "timestamp_as_text",
             Allowance::EpochWholeSeconds => "epoch_whole_seconds",
