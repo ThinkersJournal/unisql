@@ -105,10 +105,15 @@ fn cases() -> Vec<Case> {
             "SELECT id, date('2024-01-31', '+1 month'), date('2023-01-31', '+1 months'), date('2024-03-31', '-1 month'), date('2024-02-29', '+1 year'), date('2024-02-29', '-4 years'), date('2023-11-30 23:59:59', '+3 months'), date('2024-05-15', '-17 months') FROM users",
             &[A::LenientCast],
         ),
+        c(
+            "date_start_of_modifier",
+            "SELECT id, date('2024-02-29', 'start of month'), date('2024-02-29 23:59:59', 'start of year'), date('2023-01-01', 'start of month') FROM users",
+            &[A::LenientCast],
+        ),
         exp(
             c(
-                "refuse_date_start_modifier",
-                "SELECT date('2024-01-31', 'start of month') FROM users",
+                "refuse_date_weekday_modifier",
+                "SELECT date('2024-01-31', 'weekday 0') FROM users",
                 &[A::LenientCast],
             ),
             Expect::Refused("fn:date.modifier"),

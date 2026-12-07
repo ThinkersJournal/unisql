@@ -187,10 +187,27 @@ impl Target for Postgres {
                         "TO_CHAR(CAST(DATE_TRUNC('month', CAST({d} AS TIMESTAMP)) + MAKE_INTERVAL(months => {months}) AS DATE) + (CAST(EXTRACT(DAY FROM {d}) AS INTEGER) - 1), 'YYYY-MM-DD')"
                     ));
                 }
+                "date"
+                    if ctx.source == "sqlite"
+                        && args.len() == 2
+                        && unisql_core::target::literal_start_of(f, 1).is_some() =>
+                {
+                    let unit = unisql_core::target::literal_start_of(f, 1).unwrap_or_default();
+                    ctx.note(
+                        "fn:date.start_of",
+                        Tier::Conditional,
+                        "-> the date truncated to the month or year, as YYYY-MM-DD text like the source; an unparsable operand is NULL in the source and an error here",
+                        Some(Allowance::LenientCast),
+                    )?;
+                    return Ok(format!(
+                        "TO_CHAR(DATE_TRUNC('{unit}', CAST(CAST({} AS DATE) AS TIMESTAMP)), 'YYYY-MM-DD')",
+                        args[0]
+                    ));
+                }
                 "date" if ctx.source == "sqlite" && args.len() > 1 => {
                     return Err(ctx.refuse(
                         "fn:date.modifier",
-                        "only one literal modifier of whole days, months or years ('+N days') is verified",
+                        "only one literal modifier ('+N days', months or years, 'start of month' or 'start of year') is verified",
                         &["use one such modifier, or do the date arithmetic in the application"],
                     ));
                 }
