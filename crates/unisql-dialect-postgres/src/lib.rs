@@ -8,6 +8,8 @@ use unisql_core::{Read, ReadError, Target};
 
 type R<T> = Result<T, Untranslatable>;
 
+mod create;
+
 /// Functions PostgreSQL has with the meaning a foreign source's reader gives them.
 const FROM_OTHER: &[&str] = &[
     "string_agg",
@@ -35,6 +37,10 @@ pub struct Postgres;
 impl Target for Postgres {
     fn name(&self) -> &'static str {
         "postgres"
+    }
+
+    fn create_table(&self, t: &CreateTable, ctx: &mut Ctx) -> R<String> {
+        create::create_table(self, t, ctx)
     }
 
     fn function(&self, f: &Function, args: &[String], ctx: &mut Ctx) -> R<String> {

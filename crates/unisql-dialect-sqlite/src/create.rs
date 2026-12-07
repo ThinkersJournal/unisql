@@ -10,6 +10,13 @@ use unisql_core::target::Ctx;
 use super::{R, Sqlite};
 
 pub(super) fn create_table(s: &Sqlite, t: &CreateTable, ctx: &mut Ctx) -> R<String> {
+    if ctx.source != "postgres" {
+        return Err(ctx.refuse(
+            "create_table",
+            "no verified CREATE TABLE translation from this source",
+            &[],
+        ));
+    }
     ctx.note("create_table", Tier::Exact, "a STRICT table", None)?;
     let mut parts = Vec::new();
     let mut inline_key = false;

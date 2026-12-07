@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `CREATE TABLE`, PostgreSQL source only. Acceptance is by reconstruction: the parsed statement must
+//! `CREATE TABLE`, from PostgreSQL and from SQLite `STRICT` tables. Acceptance is by reconstruction: the parsed statement must
 //! equal one built from just the parts this reader keeps, so any other clause is refused.
 
 use sqlparser::ast as sp;
@@ -9,16 +9,24 @@ use unisql_core::ast::*;
 use super::{R, data_type_to_ir, ident, no, rules};
 
 pub(super) fn create_table(ct: sp::CreateTable) -> R<Statement> {
-    if rules().name != "postgres" {
+    let sqlite = rules().name == "sqlite";
+    if !sqlite && rules().name != "postgres" {
         return no(
             "create_table.source",
-            "CREATE TABLE is read from PostgreSQL only",
+            "CREATE TABLE is read from PostgreSQL and SQLite only",
+        );
+    }
+    if sqlite && !ct.strict {
+        return no(
+            "create_table.not_strict",
+            "a table that is not STRICT stores any value in any column",
         );
     }
     let plain = CreateTableBuilder::new(ct.name.clone())
         .columns(ct.columns.clone())
         .constraints(ct.constraints.clone())
         .if_not_exists(ct.if_not_exists)
+        .strict(sqlite)
         .build();
     if plain != ct {
         return no("create_table.clause", "a table option or clause");
@@ -38,7 +46,11 @@ pub(super) fn create_table(ct: sp::CreateTable) -> R<Statement> {
         foreign_keys: Vec::new(),
     };
     for c in &ct.columns {
-        let col = column(c, &mut t)?;
+        let col = if sqlite {
+            sqlite_column(c, &mut t)?
+        } else {
+            column(c, &mut t)?
+        };
         t.columns.push(col);
     }
     for k in &ct.constraints {
@@ -51,12 +63,16 @@ pub(super) fn create_table(ct: sp::CreateTable) -> R<Statement> {
                 let cols = key_columns(&u.columns, "UNIQUE", &k.to_string())?;
                 t.unique.push(cols);
             }
-            sp::TableConstraint::ForeignKey(f) if f.name.is_none() && f.index_name.is_none() => {
+            sp::TableConstraint::ForeignKey(f)
+                if !sqlite && f.name.is_none() && f.index_name.is_none() =>
+            {
                 let cols = f.columns.iter().map(ident).collect();
                 let key = foreign_key(cols, &f.foreign_table, &f.referred_columns, &k.to_string())?;
                 t.foreign_keys.push(key);
             }
-            sp::TableConstraint::Check(c) if k.to_string() == format!("CHECK ({})", c.expr) => {
+            sp::TableConstraint::Check(c)
+                if !sqlite && k.to_string() == format!("CHECK ({})", c.expr) =>
+            {
                 let written = k.to_string();
                 let Some(name) = checked_column(&c.expr) else {
                     return no("create_table.constraint", &written);
@@ -76,6 +92,15 @@ pub(super) fn create_table(ct: sp::CreateTable) -> R<Statement> {
         if !t.columns.iter().any(|c| &c.name == k) {
             return no("create_table.constraint", "a key names no column");
         }
+    }
+    // A single `INTEGER PRIMARY KEY` is the rowid: it assigns itself when omitted or `NULL`.
+    if sqlite
+        && let [key] = t.primary_key.as_slice()
+        && (ct.columns.iter()).any(|c| {
+            &ident(&c.name) == key && c.data_type.to_string().eq_ignore_ascii_case("INTEGER")
+        })
+    {
+        return no("create_table.rowid", "an INTEGER PRIMARY KEY (the rowid)");
     }
     let pk = t.primary_key.clone();
     for c in &mut t.columns {
@@ -161,6 +186,44 @@ fn column(c: &sp::ColumnDef, t: &mut CreateTable) -> R<ColumnDef> {
     }
     if col.identity && col.default.is_some() {
         return no("create_table.column_option", "an identity with a default");
+    }
+    Ok(col)
+}
+
+/// A column of a SQLite `STRICT` table. `INT` and `INTEGER` are 64-bit there.
+fn sqlite_column(c: &sp::ColumnDef, t: &mut CreateTable) -> R<ColumnDef> {
+    let name = ident(&c.name);
+    let ty = match c.data_type.to_string().to_ascii_uppercase().as_str() {
+        "INT" | "INTEGER" => SqlType::BigInt,
+        "REAL" => SqlType::Double,
+        "TEXT" => SqlType::Text,
+        "BLOB" => SqlType::Bytes,
+        other => return no("data_type", other),
+    };
+    let mut col = ColumnDef {
+        name: name.clone(),
+        identity: false,
+        not_null: false,
+        ty,
+        default: None,
+        max_bytes: None,
+        checks: Vec::new(),
+    };
+    for o in &c.options {
+        if o.name.is_some() {
+            return no("create_table.constraint", "a named constraint");
+        }
+        let written = o.option.to_string();
+        match &o.option {
+            sp::ColumnOption::Null => {}
+            sp::ColumnOption::NotNull => col.not_null = true,
+            sp::ColumnOption::PrimaryKey(_) if written == "PRIMARY KEY" => {
+                set_primary_key(t, vec![name.clone()])?;
+            }
+            sp::ColumnOption::Unique(_) if written == "UNIQUE" => t.unique.push(vec![name.clone()]),
+            sp::ColumnOption::Default(e) => col.default = Some(literal(e)?),
+            _ => return no("create_table.column_option", &written),
+        }
     }
     Ok(col)
 }

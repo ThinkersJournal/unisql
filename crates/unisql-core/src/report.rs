@@ -145,6 +145,9 @@ pub enum Allowance {
     /// `YYYY-MM-DD HH:MM:SS` (years 0001 to 9999): other forms PostgreSQL reads, fractions of a second
     /// included, are rejected when stored and compare as text.
     DateTimeCanonicalTextOnly,
+    /// PostgreSQL rounds a fraction into an integer column and reads text into a `bytea` one, which
+    /// a SQLite `STRICT` table rejects, and rejects some values it accepts (`'5.0'` as an integer).
+    StrictTableCoercionsDiffer,
     /// A `json` column is text checked by the target's validator, which rejects some documents
     /// PostgreSQL stores: nesting past 100 levels, a lone surrogate or a number past the `double`
     /// range on MySQL, and nesting past 1000 levels on SQLite.
@@ -191,6 +194,7 @@ impl Allowance {
         Allowance::UuidLowercaseTextOnly,
         Allowance::DateTimeCanonicalTextOnly,
         Allowance::JsonInputLimitsDiffer,
+        Allowance::StrictTableCoercionsDiffer,
     ];
 
     pub fn name(self) -> &'static str {
@@ -203,6 +207,7 @@ impl Allowance {
             Allowance::UuidLowercaseTextOnly => "uuid_lowercase_text_only",
             Allowance::DateTimeCanonicalTextOnly => "date_time_canonical_text_only",
             Allowance::JsonInputLimitsDiffer => "json_input_limits_differ",
+            Allowance::StrictTableCoercionsDiffer => "strict_table_coercions_differ",
             Allowance::NowAsText => "now_as_text",
             Allowance::TimestampAsText => "timestamp_as_text",
             Allowance::EpochWholeSeconds => "epoch_whole_seconds",

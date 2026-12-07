@@ -354,6 +354,88 @@ fn create_table_behaves_alike() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// SQLite `STRICT` tables to PostgreSQL, on probes outside the allowance's stated differences.
+#[test]
+fn create_table_from_sqlite_behaves_alike() {
+    let pg_url = env(
+        "UNISQL_PG_URL",
+        "postgres://postgres:unisql@127.0.0.1:55432/postgres",
+    );
+    let pg = std::cell::RefCell::new(Client::connect(&pg_url, NoTls).expect("PostgreSQL"));
+    let lite = rusqlite::Connection::open_in_memory().expect("SQLite");
+    let mut opts = Options::default();
+    opts.allow.insert(Allowance::StrictTableCoercionsDiffer);
+    let cases: &[(&str, &[&str])] = &[
+        (
+            "CREATE TABLE ct_lite (a INT, b INTEGER NOT NULL DEFAULT 7, f REAL, t TEXT UNIQUE DEFAULT 'x''y', r BLOB) STRICT",
+            &[
+                "INSERT INTO @ (a) VALUES (9223372036854775807)",
+                "INSERT INTO @ (a) VALUES (9223372036854775808.5)",
+                "INSERT INTO @ (a, t) VALUES (1, 'X''Y')",
+                "INSERT INTO @ (a, t) VALUES (2, 'x''y ')",
+                "INSERT INTO @ (a) VALUES (3)",
+                "INSERT INTO @ (b, t) VALUES (NULL, 'n')",
+                "INSERT INTO @ (a, t) VALUES ('abc', 'q')",
+                "INSERT INTO @ (f, t) VALUES (1.5, NULL)",
+                "INSERT INTO @ (f, t) VALUES ('abc', NULL)",
+            ],
+        ),
+        (
+            "CREATE TABLE ct_lkey (k TEXT, n INTEGER, v BLOB, PRIMARY KEY (k, n)) STRICT",
+            &[
+                "INSERT INTO @ (k, n) VALUES ('a', 1)",
+                "INSERT INTO @ (k, n) VALUES ('A', 1)",
+                "INSERT INTO @ (k, n) VALUES ('a', 1)",
+                "INSERT INTO @ (k, n) VALUES (NULL, 2)",
+                "INSERT INTO @ (k, n) VALUES ('b', NULL)",
+            ],
+        ),
+        (
+            "CREATE TABLE ct_ltext (k TEXT PRIMARY KEY) STRICT",
+            &[
+                "INSERT INTO @ VALUES ('a')",
+                "INSERT INTO @ VALUES ('a')",
+                "INSERT INTO @ VALUES (NULL)",
+            ],
+        ),
+    ];
+    for (ddl, probes) in cases {
+        let table = ddl.split_whitespace().nth(2).expect("name");
+        let out = translate(ddl, "sqlite", "postgres", &opts).expect(ddl).sql;
+        let source = behaviour(
+            table,
+            ddl,
+            probes,
+            &mut |q| lite.execute_batch(q).map_err(|e| e.to_string()),
+            &mut |q| lite.query_row(q, [], |r| r.get(0)).expect("count"),
+        );
+        let got = behaviour(
+            table,
+            &out,
+            probes,
+            &mut |q| pg.borrow_mut().batch_execute(q).map_err(|e| e.to_string()),
+            &mut |q| pg.borrow_mut().query_one(q, &[]).expect("count").get(0),
+        );
+        assert_eq!(got, source, "{out}");
+    }
+    for ddl in [
+        "CREATE TABLE t (a INTEGER)",
+        "CREATE TABLE t (a ANY) STRICT",
+        "CREATE TABLE t (a INTEGER PRIMARY KEY) STRICT",
+        "CREATE TABLE t (a INTEGER, PRIMARY KEY (a)) STRICT",
+        "CREATE TABLE t (a TEXT) STRICT, WITHOUT ROWID",
+        "CREATE TABLE t (a TEXT REFERENCES u (id)) STRICT",
+        "CREATE TABLE t (a INTEGER CHECK (a > 0)) STRICT",
+        "CREATE TABLE t (a TEXT COLLATE NOCASE) STRICT",
+    ] {
+        assert!(
+            translate(ddl, "sqlite", "postgres", &opts).is_err(),
+            "{ddl}"
+        );
+    }
+    assert!(translate("CREATE TABLE t (a TEXT) STRICT", "sqlite", "mysql", &opts).is_err());
+}
+
 #[test]
 fn create_table_refuses_what_it_does_not_keep() {
     for sql in [
