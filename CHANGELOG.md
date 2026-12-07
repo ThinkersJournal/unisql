@@ -5,6 +5,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 ## Unreleased
 
 - New crate `unisql-diesel` (not published): the same for SQLite through `diesel::sql_query`.
+- **Correction:** `avg()` was marked Exact in every published version from 0.16.3 to 0.28.0 (checked by running 0.16.3 and 0.28.0; the versions between were checked by reading the source). The mapping is fixed in 0.28.2 and no longer claims Exactness.
 
 ## 0.29.0 - 2026-12-06 (allocated by pm-assist; **Breaking**)
 
