@@ -110,5 +110,5 @@ fn every_published_crate_carries_the_root_licence_texts() {
         }
         assert!(dir.join("README.md").exists(), "{name} has no README.md");
     }
-    assert_eq!(checked, 20, "ten crates, two licence files each");
+    assert_eq!(checked, 22, "eleven crates, two licence files each");
 }
