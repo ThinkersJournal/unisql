@@ -1353,7 +1353,6 @@ fn insert(i: sp::Insert) -> R<Statement> {
         || !after_columns.is_empty()
         || output.is_some()
         || priority.is_some()
-        || insert_alias.is_some()
         || settings.is_some()
         || format_clause.is_some()
         || multi_table_insert_type.is_some()
@@ -1366,6 +1365,25 @@ fn insert(i: sp::Insert) -> R<Statement> {
             "an INSERT form other than INSERT INTO t [(cols)] VALUES|query",
         );
     }
+    // MySQL 8's row alias (`.. AS new ON DUPLICATE KEY UPDATE v = new.v`) names the proposed row.
+    let row_alias = match insert_alias {
+        None => None,
+        Some(sp::InsertAliases {
+            row_alias,
+            col_aliases,
+        }) if rules().name == "mysql"
+            && col_aliases.as_ref().is_none_or(|c| c.is_empty())
+            && matches!(on, Some(sp::OnInsert::DuplicateKeyUpdate(_))) =>
+        {
+            Some(object_name(&row_alias)?.last().to_string())
+        }
+        Some(_) => {
+            return no(
+                "insert_option",
+                "a row alias other than `AS name` before ON DUPLICATE KEY UPDATE",
+            );
+        }
+    };
     let table = match table {
         sp::TableObject::TableName(n) => object_name(&n)?,
         other => return no("insert_target", &head(&other)),
@@ -1447,11 +1465,17 @@ fn insert(i: sp::Insert) -> R<Statement> {
             // No conflict target: MySQL fires on ANY unique key. `VALUES(c)` is `excluded.c`.
             let set = assignments(a, None)?
                 .into_iter()
-                .map(|asg| Assignment {
-                    column: asg.column,
-                    value: excluded_refs(asg.value),
+                .map(|asg| {
+                    let value = excluded_refs(asg.value);
+                    Ok(Assignment {
+                        column: asg.column,
+                        value: match &row_alias {
+                            Some(alias) => row_alias_refs(value, alias)?,
+                            None => value,
+                        },
+                    })
                 })
-                .collect();
+                .collect::<R<Vec<_>>>()?;
             Some(OnConflict {
                 target: vec![],
                 action: ConflictAction::DoUpdate { set, where_: None },
@@ -2196,6 +2220,51 @@ fn excluded_refs(e: Expr) -> Expr {
         },
         other => other,
     }
+}
+
+/// `<row alias>.col` is `excluded.col`. Only the expression shapes walked here are accepted with a
+/// row alias, so a reference to it cannot be left behind inside any other shape.
+fn row_alias_refs(e: Expr, alias: &str) -> R<Expr> {
+    let go = |x: Box<Expr>| -> R<Box<Expr>> { Ok(Box::new(row_alias_refs(*x, alias)?)) };
+    Ok(match e {
+        Expr::Column(n) if n.0.len() == 2 && n.0[0] == alias => {
+            Expr::Column(Name(vec!["excluded".to_string(), n.last().to_string()]))
+        }
+        e @ (Expr::Column(_) | Expr::Literal(_) | Expr::Param(_)) => e,
+        Expr::Unary { op, expr } => Expr::Unary {
+            op,
+            expr: go(expr)?,
+        },
+        Expr::Binary { op, left, right } => Expr::Binary {
+            op,
+            left: go(left)?,
+            right: go(right)?,
+        },
+        Expr::Nested(x) => Expr::Nested(go(x)?),
+        Expr::IsNull { expr, negated } => Expr::IsNull {
+            expr: go(expr)?,
+            negated,
+        },
+        Expr::Function(mut f)
+            if f.filter.is_none() && f.over.is_none() && f.order_by.is_empty() =>
+        {
+            f.args = f
+                .args
+                .into_iter()
+                .map(|a| match a {
+                    FunctionArg::Expr(x) => Ok(FunctionArg::Expr(row_alias_refs(x, alias)?)),
+                    _ => no("insert_option", "a named argument beside a row alias"),
+                })
+                .collect::<R<Vec<_>>>()?;
+            Expr::Function(f)
+        }
+        _ => {
+            return no(
+                "insert_option",
+                "this expression in ON DUPLICATE KEY UPDATE with a row alias",
+            );
+        }
+    })
 }
 
 fn like_expr(

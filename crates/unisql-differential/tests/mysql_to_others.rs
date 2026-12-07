@@ -663,6 +663,17 @@ line" FROM users WHERE name <> "nobody""#,
             Expect::Refused("fn:date_format"),
         ),
     ];
+    // MariaDB has no row alias, so the source statement only runs on MySQL.
+    if !matches!(dir, Dir::MariadbToPg) {
+        v.push(Case {
+            schema: Some(unisql::Schema::new().with_unique_key("kv", &["k"])),
+            after: Some("SELECT * FROM kv ORDER BY 1"),
+            ..c(
+                "odku_row_alias",
+                "INSERT INTO kv (k, v, n) VALUES ('a', 'al', 7) AS new ON DUPLICATE KEY UPDATE v = COALESCE(new.v, kv.v), n = kv.n + new.n",
+            )
+        });
+    }
     let delete_join = c(
         "delete_join",
         "DELETE o FROM orders o JOIN users u ON u.id = o.user_id WHERE u.active = 0",

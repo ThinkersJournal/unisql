@@ -225,7 +225,7 @@ Statements listed: 117. Example forms: 160.
 | INSERT | IGNORE | `INSERT IGNORE INTO t (a) VALUES (1)` | refused | refused | refused |
 | INSERT | priority modifier | `INSERT LOW_PRIORITY INTO t (a) VALUES (1)` | not read | not read | not read |
 | INSERT | ON DUPLICATE KEY UPDATE | `INSERT INTO t (a, b) VALUES (1, 'x') ON DUPLICATE KEY UPDATE b = 'y'` | refused | refused | refused |
-| INSERT | row alias | `INSERT INTO t (a, b) VALUES (1, 'x') AS n ON DUPLICATE KEY UPDATE b = n.b` | not read | not read | not read |
+| INSERT | row alias | `INSERT INTO t (a, b) VALUES (1, 'x') AS n ON DUPLICATE KEY UPDATE b = n.b` | refused | refused | refused |
 | INSTALL COMPONENT | basic | `INSTALL COMPONENT 'file://c'` | not read | not read | not read |
 | INSTALL PLUGIN | basic | `INSTALL PLUGIN p SONAME 'p.so'` | not read | not read | not read |
 | KILL | basic | `KILL 1` | not read | not read | not read |
