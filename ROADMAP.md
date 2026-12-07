@@ -49,7 +49,7 @@ measurements are `docs/{POSTGRESQL,MYSQL,SQLITE}-STATEMENTS.md`.
 2. **Column codecs** as PersistAnt's `embed` applies them (their work; ours is what they find missing).
 3. **Parameter and result types from a schema**, without sqlx offline records; `schema_from_ddl` is the start.
 4. **`CREATE TABLE` from MySQL, MariaDB and SQLite**, and to PostgreSQL (a first MySQL/MariaDB subset done; their `DATE`, table-level foreign keys and `AUTO_INCREMENT` done; booleans stay refused: `BOOLEAN` is an integer type that takes `TRUE` and other values, and no PostgreSQL column keeps both, so a mapping would change which inserts work; revisit when a consumer asks); timestamps (`timestamp` to MySQL/MariaDB done; SQLite `date` and `timestamp` as canonical text done; `timestamptz` open; `uuid` from PostgreSQL done; SQLite `STRICT` tables to PostgreSQL done, rowid keys included), JSON (`json` to MySQL and SQLite done; `jsonb` open), `CHECK` (foreign keys without actions and one-column comparisons in `CHECK`: done from PostgreSQL).
-5. **Targets that are thin:** SQLite as a target for `concat()` and date arithmetic; MySQL/MariaDB and SQLite as sources
+5. **Targets that are thin:** SQLite as a target for date arithmetic (`concat()` of text done); MySQL/MariaDB and SQLite as sources
    for functions (SQLite date modifiers beyond whole days to PostgreSQL, and any of them to MySQL); upsert from MySQL.
 6. **Unread data statements and clauses:** multi-table `UPDATE`/`DELETE`, index hints, `STRAIGHT_JOIN`, `JSON_TABLE`,
    `WINDOW`, `LOCK IN SHARE MODE`, `TABLE`, `VALUES`.

@@ -4,6 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## 0.30.0 - 2026-12-08 (allocated by pm-assist; **Breaking**)
 
+- **`concat()` from PostgreSQL to SQLite** (3.44 or later), as `concat_ws('', ..)`, when every argument is a string literal or a column the schema says is text.
 - **A bounded binary column in `CREATE TABLE`:** `bytea CHECK (octet_length(col) <= n)` becomes `VARBINARY(n)` on MySQL and MariaDB, so it can be a key, and a `BLOB` with a `CHECK` on SQLite. **Breaking:** `ColumnDef` has a new field `max_bytes`.
 - **Foreign keys in `CREATE TABLE`:** `REFERENCES table (columns)` and `FOREIGN KEY (..) REFERENCES ..` with no action, `MATCH` or deferral. SQLite needs the new allowance `foreign_keys_enabled_by_connection`; a self-referencing key is refused on MySQL and MariaDB. **Breaking:** `CreateTable` has a new field `foreign_keys`, and `Allowance` a new variant.
 - **`timestamp` columns in `CREATE TABLE`** to MySQL and MariaDB as `DATETIME(6)`, behind the new allowance `timestamp_input_forms_differ`.

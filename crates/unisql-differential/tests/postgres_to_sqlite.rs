@@ -693,6 +693,28 @@ fn cases() -> Vec<Case> {
             ),
             Expect::Identity,
         ),
+        // concat() of text columns and literals skips NULLs on both sides.
+        Case {
+            schema: Some(
+                users_schema()
+                    .with_column("users", "email", unisql::Column::text())
+                    .with_column("users", "city", unisql::Column::text()),
+            ),
+            ..c(
+                "concat_text_columns",
+                "SELECT id, concat(name, '-', email, city), concat(email), concat(email, city) FROM users",
+                &[],
+            )
+        },
+        Case {
+            schema: Some(users_schema()),
+            expect: Expect::Refused("fn:concat"),
+            ..c(
+                "refuse_concat_numeric",
+                "SELECT concat(name, id) FROM users",
+                &[],
+            )
+        },
         // ---- a Schema removes the text-collation assumption from comparisons on non-text columns
         Case {
             schema: Some(users_schema()),

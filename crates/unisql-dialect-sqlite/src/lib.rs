@@ -332,6 +332,32 @@ impl Target for Sqlite {
                 ctx.note("fn:concat_ws", Tier::Exact, "requires SQLite >= 3.44", None)?;
                 return Ok(format!("concat_ws({})", args.join(", ")));
             }
+            // PostgreSQL concat() skips NULLs, as concat_ws('', ..) does. Only text arguments: a
+            // boolean or number is formatted differently by the two.
+            "concat"
+                if ctx.source == "postgres"
+                    && !f.args.is_empty()
+                    && f.args.iter().all(|a| match a {
+                        FunctionArg::Expr(e @ Expr::Column(_)) => ctx.scopes.is_text_column(e),
+                        FunctionArg::Expr(Expr::Literal(Literal::String(_))) => true,
+                        _ => false,
+                    }) =>
+            {
+                ctx.note(
+                    "fn:concat.text",
+                    Tier::Exact,
+                    "-> concat_ws('', ..), which skips NULLs; every argument is a string literal or a column the schema says is text; requires SQLite >= 3.44",
+                    None,
+                )?;
+                return Ok(format!("concat_ws('', {})", args.join(", ")));
+            }
+            "concat" if ctx.source == "postgres" => {
+                return Err(ctx.refuse(
+                    "fn:concat",
+                    "PostgreSQL concat() formats non-text values its own way",
+                    &["pass a Schema that says the columns are text"],
+                ));
+            }
             "left" if args.len() == 2 && unisql_core::target::literal_count(f, 1).is_some() => {
                 ctx.note("fn:left", Tier::Exact, "-> substr(s, 1, n)", None)?;
                 return Ok(format!("substr({}, 1, {})", args[0], args[1]));
