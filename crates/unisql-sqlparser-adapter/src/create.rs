@@ -113,7 +113,13 @@ pub(super) fn create_table(ct: sp::CreateTable) -> R<Statement> {
             &ident(&c.name) == key && c.data_type.to_string().eq_ignore_ascii_case("INTEGER")
         })
     {
-        return no("create_table.rowid", "an INTEGER PRIMARY KEY (the rowid)");
+        let key = key.clone();
+        for c in t.columns.iter_mut().filter(|c| c.name == key) {
+            if c.default.is_some() {
+                return no("create_table.column_option", "a rowid with a default");
+            }
+            c.identity = true;
+        }
     }
     let pk = t.primary_key.clone();
     for c in &mut t.columns {

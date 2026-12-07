@@ -418,11 +418,46 @@ fn create_table_from_sqlite_behaves_alike() {
         );
         assert_eq!(got, source, "{out}");
     }
+    // A rowid key needs its own allowance (the list below refuses it without).
+    let mut identity = opts.clone();
+    identity
+        .allow
+        .insert(Allowance::IdentityCounterIgnoresExplicitValues);
+    for ddl in [
+        "CREATE TABLE ct_lrow (id INTEGER PRIMARY KEY, v INTEGER) STRICT",
+        "CREATE TABLE ct_lrow (id INTEGER, v INTEGER, PRIMARY KEY (id)) STRICT",
+    ] {
+        let out = translate(ddl, "sqlite", "postgres", &identity)
+            .expect(ddl)
+            .sql;
+        let probes = [
+            "INSERT INTO @ (v) VALUES (1)",
+            "INSERT INTO @ (v) VALUES (2)",
+            "INSERT INTO @ (id, v) VALUES (1, 3)",
+            "INSERT INTO @ (id, v) VALUES (9, 4)",
+        ];
+        let source = behaviour(
+            "ct_lrow",
+            ddl,
+            &probes,
+            &mut |q| lite.execute_batch(q).map_err(|e| e.to_string()),
+            &mut |q| lite.query_row(q, [], |r| r.get(0)).expect("count"),
+        );
+        let got = behaviour(
+            "ct_lrow",
+            &out,
+            &probes,
+            &mut |q| pg.borrow_mut().batch_execute(q).map_err(|e| e.to_string()),
+            &mut |q| pg.borrow_mut().query_one(q, &[]).expect("count").get(0),
+        );
+        assert_eq!(got, source, "{out}");
+    }
     for ddl in [
         "CREATE TABLE t (a INTEGER)",
         "CREATE TABLE t (a ANY) STRICT",
         "CREATE TABLE t (a INTEGER PRIMARY KEY) STRICT",
         "CREATE TABLE t (a INTEGER, PRIMARY KEY (a)) STRICT",
+        "CREATE TABLE t (a INTEGER PRIMARY KEY AUTOINCREMENT) STRICT",
         "CREATE TABLE t (a TEXT) STRICT, WITHOUT ROWID",
         "CREATE TABLE t (a TEXT REFERENCES u (id)) STRICT",
         "CREATE TABLE t (a INTEGER CHECK (a > 0)) STRICT",

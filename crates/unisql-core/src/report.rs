@@ -132,9 +132,10 @@ pub enum Allowance {
     /// An identity column: on the source an explicit value does not move the sequence, so a later
     /// generated value can collide with it; the target's counter continues after the explicit value.
     IdentityCounterFollowsExplicitValues,
-    /// `AUTO_INCREMENT` as an identity column: the target's counter does not move past an
-    /// explicitly inserted value, so a later generated value can collide with it, and an explicit
-    /// `0` is stored where the source generates a value.
+    /// `AUTO_INCREMENT` or a SQLite rowid key as an identity column: the target's counter does not
+    /// move past an explicitly inserted value, so a later generated value can collide with it; an
+    /// explicit `NULL` is rejected where the source generates a value; an explicit `0` is stored
+    /// where `AUTO_INCREMENT` generates one; and a deleted highest rowid is not used again.
     IdentityCounterIgnoresExplicitValues,
     /// A SQLite foreign key is enforced only if the application runs `PRAGMA foreign_keys = ON` on
     /// every connection.
