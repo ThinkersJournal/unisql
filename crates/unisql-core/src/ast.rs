@@ -33,7 +33,7 @@ pub enum Statement {
 }
 
 /// A table definition: plain columns, `NOT NULL`, literal defaults, an identity column, one primary
-/// key, unique constraints and a length bound on a `bytea` column. Everything else is not represented, so the reader refuses it.
+/// key, unique constraints, foreign keys without actions and a length bound on a `bytea` column. Everything else is not represented, so the reader refuses it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CreateTable {
     pub name: String,
@@ -42,6 +42,15 @@ pub struct CreateTable {
     /// Column names; empty when the table has no primary key.
     pub primary_key: Vec<String>,
     pub unique: Vec<Vec<String>>,
+    pub foreign_keys: Vec<ForeignKey>,
+}
+
+/// `FOREIGN KEY (columns) REFERENCES table (references)`, with the default `NO ACTION`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ForeignKey {
+    pub columns: Vec<String>,
+    pub table: String,
+    pub references: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

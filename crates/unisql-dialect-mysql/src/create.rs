@@ -24,7 +24,8 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
     for c in &t.columns {
         let long = matches!(c.ty, SqlType::Text | SqlType::Varchar(None))
             || (c.ty == SqlType::Bytes && c.max_bytes.is_none());
-        if long && (t.is_key_column(&c.name) || c.default.is_some()) {
+        let referencing = t.foreign_keys.iter().any(|f| f.columns.contains(&c.name));
+        if long && (t.is_key_column(&c.name) || referencing || c.default.is_some()) {
             return Err(ctx.refuse(
                 "create_table.long_column_key_or_default",
                 "LONGTEXT and LONGBLOB cannot be a whole key or take a literal default",
@@ -124,6 +125,27 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
     }
     for u in &t.unique {
         parts.push(format!("UNIQUE ({})", list(u)));
+    }
+    for f in &t.foreign_keys {
+        if f.table == t.name {
+            return Err(ctx.refuse(
+                "create_table.foreign_key.self",
+                "InnoDB checks each row as it is written, the source at the end of the statement",
+                &[],
+            ));
+        }
+        ctx.note(
+            "create_table.foreign_key",
+            Tier::Exact,
+            "the referenced table must exist, with column types translated the same way",
+            None,
+        )?;
+        parts.push(format!(
+            "FOREIGN KEY ({}) REFERENCES {} ({})",
+            list(&f.columns),
+            m.quote_ident(&f.table),
+            list(&f.references)
+        ));
     }
     let guard = if t.if_not_exists {
         "IF NOT EXISTS "

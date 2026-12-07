@@ -132,6 +132,9 @@ pub enum Allowance {
     /// An identity column: on the source an explicit value does not move the sequence, so a later
     /// generated value can collide with it; the target's counter continues after the explicit value.
     IdentityCounterFollowsExplicitValues,
+    /// A SQLite foreign key is enforced only if the application runs `PRAGMA foreign_keys = ON` on
+    /// every connection.
+    ForeignKeysEnabledByConnection,
 }
 
 impl Allowance {
@@ -169,10 +172,12 @@ impl Allowance {
         Allowance::UpsertWhereAsIf,
         Allowance::EpochNowIsStatementStart,
         Allowance::IdentityCounterFollowsExplicitValues,
+        Allowance::ForeignKeysEnabledByConnection,
     ];
 
     pub fn name(self) -> &'static str {
         match self {
+            Allowance::ForeignKeysEnabledByConnection => "foreign_keys_enabled_by_connection",
             Allowance::IdentityCounterFollowsExplicitValues => {
                 "identity_counter_follows_explicit_values"
             }

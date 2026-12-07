@@ -96,7 +96,26 @@ const CASES: &[Case] = &[
         ],
         targets: ALL,
     },
+    // The parent `ct_parent` is created from `PARENT` first.
+    Case {
+        ddl: "CREATE TABLE ct_child (id integer PRIMARY KEY, p integer REFERENCES ct_parent (id), a varchar(3), b bytea CHECK (octet_length(b) <= 2), FOREIGN KEY (a, b) REFERENCES ct_parent (a, b))",
+        probes: &[
+            "INSERT INTO @ (id, p) VALUES (1, 1)",
+            "INSERT INTO @ (id, p) VALUES (2, 9)",
+            "INSERT INTO @ (id, p) VALUES (3, NULL)",
+            "INSERT INTO @ VALUES (4, 1, 'k', <v>)",
+            "INSERT INTO @ VALUES (5, 1, 'K', <v>)",
+            "INSERT INTO @ VALUES (6, 1, 'k', <w>)",
+            "INSERT INTO @ VALUES (7, 1, 'z', NULL)",
+            "DELETE FROM ct_parent WHERE id = 1",
+            "UPDATE ct_parent SET id = 5 WHERE id = 1",
+            "DELETE FROM ct_parent WHERE id = 2",
+        ],
+        targets: ALL,
+    },
 ];
+
+const PARENT: &str = "CREATE TABLE ct_parent (id integer PRIMARY KEY, a varchar(3), b bytea CHECK (octet_length(b) <= 2), UNIQUE (a, b))";
 
 fn env(name: &str, default: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| default.into())
@@ -138,6 +157,49 @@ fn create_table_behaves_alike() {
     let mut opts = Options::default();
     opts.allow
         .insert(Allowance::IdentityCounterFollowsExplicitValues);
+    opts.allow.insert(Allowance::ForeignKeysEnabledByConnection);
+    lite.execute_batch("PRAGMA foreign_keys = ON")
+        .expect("pragma");
+    // Parents of `ct_child`, left in place for the whole run (child dropped first on a rerun).
+    let setup = |target: &str, run: &mut dyn FnMut(&str) -> Result<(), String>, row: &str| {
+        let parent = translate(PARENT, "postgres", target, &opts)
+            .map_or_else(|_| PARENT.to_string(), |o| o.sql);
+        let parent = if target == "postgres" {
+            PARENT
+        } else {
+            &parent
+        };
+        for q in [
+            "DROP TABLE IF EXISTS ct_child",
+            "DROP TABLE IF EXISTS ct_parent",
+            parent,
+            row,
+            "INSERT INTO ct_parent (id) VALUES (2)",
+        ] {
+            run(q).unwrap_or_else(|e| panic!("{target} {q}: {e}"));
+        }
+    };
+    let row = "INSERT INTO ct_parent VALUES (1, 'k', 'v')";
+    setup(
+        "postgres",
+        &mut |q| pg.borrow_mut().batch_execute(q).map_err(|e| e.to_string()),
+        row,
+    );
+    setup(
+        "mysql",
+        &mut |q| my.borrow_mut().query_drop(q).map_err(|e| e.to_string()),
+        row,
+    );
+    setup(
+        "mariadb",
+        &mut |q| maria.borrow_mut().query_drop(q).map_err(|e| e.to_string()),
+        row,
+    );
+    setup(
+        "sqlite",
+        &mut |q| lite.execute_batch(q).map_err(|e| e.to_string()),
+        "INSERT INTO ct_parent VALUES (1, 'k', CAST('v' AS BLOB))",
+    );
     let mut failures = Vec::new();
     for case in CASES {
         let table = case.ddl.split_whitespace().nth(2).expect("name");
@@ -201,9 +263,14 @@ fn create_table_behaves_alike() {
 fn create_table_refuses_what_it_does_not_keep() {
     for sql in [
         "CREATE TEMPORARY TABLE t (a integer)",
-        "CREATE TABLE t (a integer REFERENCES u (id))",
+        "CREATE TABLE t (a integer REFERENCES u)",
+        "CREATE TABLE t (a integer REFERENCES u (id) ON DELETE CASCADE)",
+        "CREATE TABLE t (a integer REFERENCES s.u (id))",
         "CREATE TABLE t (a integer CHECK (a > 0))",
-        "CREATE TABLE t (a integer, FOREIGN KEY (a) REFERENCES u (id))",
+        "CREATE TABLE t (a integer, FOREIGN KEY (a) REFERENCES u (id) ON UPDATE SET NULL)",
+        "CREATE TABLE t (a integer, FOREIGN KEY (a) REFERENCES u (id) DEFERRABLE)",
+        "CREATE TABLE t (a integer, FOREIGN KEY (a) REFERENCES u (id) MATCH FULL)",
+        "CREATE TABLE t (a integer, FOREIGN KEY (b) REFERENCES u (id))",
         "CREATE TABLE t (a timestamptz)",
         "CREATE TABLE t (a bytea CHECK (octet_length(a) < 4))",
         "CREATE TABLE t (a bytea CHECK (octet_length(a) <= 0))",

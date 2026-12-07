@@ -104,6 +104,20 @@ pub(super) fn create_table(s: &Sqlite, t: &CreateTable, ctx: &mut Ctx) -> R<Stri
     for u in &t.unique {
         parts.push(format!("UNIQUE ({})", list(u)));
     }
+    for f in &t.foreign_keys {
+        ctx.note(
+            "create_table.foreign_key",
+            Tier::Conditional,
+            "enforced only on a connection that ran PRAGMA foreign_keys = ON",
+            Some(Allowance::ForeignKeysEnabledByConnection),
+        )?;
+        parts.push(format!(
+            "FOREIGN KEY ({}) REFERENCES {} ({})",
+            list(&f.columns),
+            s.quote_ident(&f.table),
+            list(&f.references)
+        ));
+    }
     let guard = if t.if_not_exists {
         "IF NOT EXISTS "
     } else {

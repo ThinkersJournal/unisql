@@ -5,6 +5,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 ## Unreleased (**Breaking**)
 
 - **A bounded binary column in `CREATE TABLE`:** `bytea CHECK (octet_length(col) <= n)` becomes `VARBINARY(n)` on MySQL and MariaDB, so it can be a key, and a `BLOB` with a `CHECK` on SQLite. **Breaking:** `ColumnDef` has a new field `max_bytes`.
+- **Foreign keys in `CREATE TABLE`:** `REFERENCES table (columns)` and `FOREIGN KEY (..) REFERENCES ..` with no action, `MATCH` or deferral. SQLite needs the new allowance `foreign_keys_enabled_by_connection`; a self-referencing key is refused on MySQL and MariaDB. **Breaking:** `CreateTable` has a new field `foreign_keys`, and `Allowance` a new variant.
 
 ## 0.29.2 - 2026-12-07 (allocated by pm-assist)
 
