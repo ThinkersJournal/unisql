@@ -36,6 +36,24 @@ pub(super) fn create_table(s: &Sqlite, t: &CreateTable, ctx: &mut Ctx) -> R<Stri
                 )?;
                 ("TEXT", Some(format!("json_valid({q})")))
             }
+            SqlType::Date | SqlType::Timestamp { with_tz: false } => {
+                ctx.note(
+                    "create_table.date_time",
+                    Tier::Conditional,
+                    "-> text holding only the canonical form; compare with that form",
+                    Some(Allowance::DateTimeCanonicalTextOnly),
+                )?;
+                let (f, unit) = if c.ty == SqlType::Date {
+                    ("date", "days")
+                } else {
+                    ("datetime", "seconds")
+                };
+                // The modifier makes SQLite normalize a day such as 02-30, which then differs.
+                (
+                    "TEXT",
+                    Some(format!("{q} IS {f}({q}, '+0 {unit}') AND {q} >= '0001'")),
+                )
+            }
             SqlType::Uuid => {
                 ctx.note(
                     "create_table.uuid",

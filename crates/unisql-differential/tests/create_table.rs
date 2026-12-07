@@ -71,6 +71,24 @@ const CASES: &[Case] = &[
         targets: ALL,
     },
     Case {
+        ddl: "CREATE TABLE ct_dt (d date PRIMARY KEY, t timestamp)",
+        probes: &[
+            "INSERT INTO @ VALUES ('2024-02-29', '2026-12-31 23:59:59')",
+            "INSERT INTO @ VALUES ('0001-01-01', '9999-12-31 00:00:00')",
+            "INSERT INTO @ VALUES ('2026-02-29', NULL)",
+            "INSERT INTO @ VALUES ('2026-04-31', NULL)",
+            "INSERT INTO @ VALUES ('2026-13-01', NULL)",
+            "INSERT INTO @ VALUES ('0000-01-01', NULL)",
+            "INSERT INTO @ VALUES ('now ', '2026-01-01 25:00:00')",
+            "INSERT INTO @ VALUES ('2026-01-01', '2026-02-30 00:00:00')",
+            "INSERT INTO @ VALUES ('2026-01-02', 'abc')",
+            "INSERT INTO @ VALUES ('2460000', NULL)",
+            "INSERT INTO @ VALUES ('2024-02-29', NULL)",
+            "INSERT INTO @ VALUES ('2026-01-03', NULL)",
+        ],
+        targets: &["sqlite"],
+    },
+    Case {
         ddl: "CREATE TABLE ct_exact (d date, n numeric(5, 2))",
         probes: &[
             "INSERT INTO @ VALUES ('2024-02-29', 999.99)",
@@ -233,6 +251,7 @@ fn create_table_behaves_alike() {
     opts.allow.insert(Allowance::ForeignKeysEnabledByConnection);
     opts.allow.insert(Allowance::TimestampInputFormsDiffer);
     opts.allow.insert(Allowance::UuidLowercaseTextOnly);
+    opts.allow.insert(Allowance::DateTimeCanonicalTextOnly);
     opts.allow.insert(Allowance::JsonInputLimitsDiffer);
     lite.execute_batch("PRAGMA foreign_keys = ON")
         .expect("pragma");
