@@ -1365,6 +1365,10 @@ fn cases() -> Vec<Case> {
             Expect::Refused("lateral"),
         ),
         exp(
+            c("refuse_temporal_arithmetic", "SELECT CURRENT_DATE - 1", &[]),
+            Expect::Refused("temporal_arithmetic"),
+        ),
+        exp(
             c("refuse_current_schema", "SELECT current_schema()", &[]),
             Expect::Refused("fn:current_schema"),
         ),

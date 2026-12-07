@@ -541,6 +541,10 @@ line" FROM users WHERE name <> "nobody""#,
             "SELECT id FROM events WHERE at > SUBDATE(NOW(), 3)",
         ),
         exp(
+            c("refuse_temporal_arithmetic", "SELECT CURRENT_DATE - 1"),
+            Expect::Refused("temporal_arithmetic"),
+        ),
+        exp(
             c(
                 "refuse_date_add_month",
                 "SELECT DATE_ADD(NOW(), INTERVAL 1 MONTH)",

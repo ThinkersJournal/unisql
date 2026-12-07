@@ -451,6 +451,14 @@ fn cases() -> Vec<Case> {
         ),
         // ---- refusals: SQLite-only functions have no verified PostgreSQL mapping
         exp(
+            c(
+                "refuse_temporal_arithmetic",
+                "SELECT CURRENT_DATE - 1",
+                &[A::DateAsText],
+            ),
+            Expect::Refused("temporal_arithmetic"),
+        ),
+        exp(
             c("refuse_random", "SELECT random()", &[]),
             Expect::Refused("fn:random"),
         ),

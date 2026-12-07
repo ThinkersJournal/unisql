@@ -1,4 +1,4 @@
-postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mariadb 11.4.13-MariaDB-ubu2404; cases=207
+postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mariadb 11.4.13-MariaDB-ubu2404; cases=208
 PASS select_param                 same
        -> SELECT `id`, `name` FROM `users` WHERE `id` = ?
 PASS param_reuse_reorder          same
@@ -254,6 +254,7 @@ PASS interval_literal_hours       same
        -> SELECT `id` FROM `events` WHERE `at` > ((NOW() - INTERVAL (2) HOUR))
 PASS interval_literal_plus_days   same
        -> SELECT `id` FROM `events` WHERE `at` < ((NOW() + INTERVAL (7) DAY))
+PASS refuse_temporal_arithmetic   refused `temporal_arithmetic`: + and - on a date or time mean different things in the two engines
 PASS refuse_interval_literal_month refused `fn:make_interval.month_year`: make_interval(months => ..): month/year arithmetic differs between the engines
 PASS ir_interval_compound         not in IR `interval`: only a single `<number> <unit>` interval is in the IR
 PASS any_int_array                same

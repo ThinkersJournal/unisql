@@ -154,6 +154,7 @@ construct	row_lock.share	sqlite	3.54.1	schema=none	no	missing	suite=postgres-to-
 construct	table_function.generate_series	sqlite	3.54.1	schema=none	yes		tier=emulated;suite=postgres-to-sqlite;test=postgres-to-sqlite::table_function_series_down_step		postgres
 construct	table_function.generate_series.alias	sqlite	3.54.1	schema=none	no	missing	suite=postgres-to-sqlite;test=postgres-to-sqlite::table_function_series_alias_refused	generate_series() without an alias names its column generate_series	postgres
 construct	table_function.generate_series.args	sqlite	3.54.1	schema=none	no	missing	suite=postgres-to-sqlite;test=postgres-to-sqlite::table_function_series_args_refused	generate_series() is mapped only for two or three integer literal arguments, step not 0	postgres
+construct	temporal_arithmetic	sqlite	3.54.1	schema=none	no	missing	suite=postgres-to-sqlite;test=postgres-to-sqlite::refuse_temporal_arithmetic	+ and - on a date or time mean different things in the two engines	postgres
 construct	text_comparison	sqlite	3.54.1	schema=none	yes		tier=native;suite=postgres-to-sqlite;test=postgres-to-sqlite::agg_filter		postgres
 construct	trim	sqlite	3.54.1	schema=none	yes		tier=native;suite=postgres-to-sqlite;test=postgres-to-sqlite::trim_both_chars		postgres
 construct	update_from	sqlite	3.54.1	schema=none	yes		tier=native;suite=postgres-to-sqlite;test=postgres-to-sqlite::update_from		postgres
