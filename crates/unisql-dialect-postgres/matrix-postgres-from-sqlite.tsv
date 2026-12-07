@@ -16,7 +16,9 @@ construct	fn:current_date.date_as_text	postgres	16.15	lc_collate=C;schema=none	y
 construct	fn:date	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::date_day_modifier		sqlite
 construct	fn:date.days	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=sqlite-to-postgres;test=sqlite-to-postgres::date_day_modifier	diverges from the strict contract unless accepted: allowance=lenient_cast	sqlite
 construct	fn:date.days.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=sqlite-to-postgres;test=sqlite-to-postgres::date_day_modifier	allowance=lenient_cast	sqlite
-construct	fn:date.modifier	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=sqlite-to-postgres;test=sqlite-to-postgres::refuse_date_month_modifier	only one literal whole-day modifier ('+N days') is verified	sqlite
+construct	fn:date.modifier	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=sqlite-to-postgres;test=sqlite-to-postgres::refuse_date_start_modifier	only one literal modifier of whole days, months or years ('+N days') is verified	sqlite
+construct	fn:date.months	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=sqlite-to-postgres;test=sqlite-to-postgres::date_month_modifier	diverges from the strict contract unless accepted: allowance=lenient_cast	sqlite
+construct	fn:date.months.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=sqlite-to-postgres;test=sqlite-to-postgres::date_month_modifier	allowance=lenient_cast	sqlite
 construct	fn:length	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::string_funcs		sqlite
 construct	fn:lower	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::string_funcs		sqlite
 construct	fn:ltrim	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::string_funcs		sqlite

@@ -170,11 +170,28 @@ impl Target for Postgres {
                         days.unsigned_abs()
                     ));
                 }
+                "date"
+                    if ctx.source == "sqlite"
+                        && args.len() == 2
+                        && unisql_core::target::literal_month_shift(f, 1).is_some() =>
+                {
+                    let months = unisql_core::target::literal_month_shift(f, 1).unwrap_or_default();
+                    ctx.note(
+                        "fn:date.months",
+                        Tier::Conditional,
+                        "-> the month moved from its first day, then the day of month added back, so a day past the end overflows as in the source; an unparsable operand is NULL in the source and an error here",
+                        Some(Allowance::LenientCast),
+                    )?;
+                    let d = format!("CAST({} AS DATE)", args[0]);
+                    return Ok(format!(
+                        "TO_CHAR(CAST(DATE_TRUNC('month', CAST({d} AS TIMESTAMP)) + MAKE_INTERVAL(months => {months}) AS DATE) + (CAST(EXTRACT(DAY FROM {d}) AS INTEGER) - 1), 'YYYY-MM-DD')"
+                    ));
+                }
                 "date" if ctx.source == "sqlite" && args.len() > 1 => {
                     return Err(ctx.refuse(
                         "fn:date.modifier",
-                        "only one literal whole-day modifier ('+N days') is verified",
-                        &["use a day modifier, or do the date arithmetic in the application"],
+                        "only one literal modifier of whole days, months or years ('+N days') is verified",
+                        &["use one such modifier, or do the date arithmetic in the application"],
                     ));
                 }
                 "date" if args.len() == 1 => {
