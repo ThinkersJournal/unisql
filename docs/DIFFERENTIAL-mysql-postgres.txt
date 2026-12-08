@@ -1,4 +1,4 @@
-mysql 8.4.11 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=126
+mysql 8.4.11 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=127
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -197,6 +197,8 @@ PASS odku_row_alias             same
        -> INSERT INTO "kv" ("k", "v", "n") VALUES ('a', 'al', 7) ON CONFLICT ("k") DO UPDATE SET "v" = COALESCE(EXCLUDED."v", "kv"."v"), "n" = "kv"."n" + EXCLUDED."n"
 PASS delete_join                same
        -> DELETE FROM "orders" AS "o" USING "users" AS "u" WHERE ("u"."id" = "o"."user_id") AND ("u"."active" = 0)
+PASS insert_default             same
+       -> INSERT INTO "users" ("id", "name", "active", "city") VALUES (9, 'gus', 1, DEFAULT)
 PASS diverge_div_zero           diverges: mysql returns [[Null]]; postgres errors (query: db error)
        -> SELECT CAST(1 AS DOUBLE PRECISION) / 0
 PASS lpad_rpad_literal          same
@@ -230,7 +232,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 103 passing translated cases:
+MATRIX (construct, tier) from 104 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -279,6 +281,7 @@ MATRIX (construct, tier) from 103 passing translated cases:
   fn:utc_timestamp             exact
   fn:year                      conditional
   group_by.rollup              exact
+  insert.default_value         exact
   insert_ignore                conditional
   interval_arithmetic          exact
   join.natural                 exact

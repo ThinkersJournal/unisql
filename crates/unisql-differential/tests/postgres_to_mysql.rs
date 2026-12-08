@@ -615,6 +615,13 @@ fn cases(maria: bool) -> Vec<Case> {
         ),
         // ---- DML
         after(
+            c(
+                "insert_default",
+                "INSERT INTO users (id, name, active, city) VALUES (9, 'gus', TRUE, DEFAULT)",
+            ),
+            "SELECT id, name, city FROM users WHERE id = 9",
+        ),
+        after(
             p(
                 c(
                     "insert_values",

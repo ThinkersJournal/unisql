@@ -92,6 +92,7 @@ fn:current_schema	current_schema() names the session's current schema. Refused w
 fn:date_format	date_format(ts, fmt) formats a timestamp by a MySQL format string. Refused: no verified mapping.
 fn:ceil	ceil(x) (MySQL CEIL/CEILING) is the smallest integer value not less than x, NULL for NULL. Refused on SQLite, whose math functions are a compile-time option.
 fn:floor	floor(x) is the largest integer value not greater than x, NULL for NULL. Refused on SQLite, whose math functions are a compile-time option.
+insert.default_value	DEFAULT as a whole value of an INSERT .. VALUES row stores the column's declared default, NULL when it declares none. Refused on SQLite, which has no such keyword.
 fn:strpos	strpos(s, t) (MySQL INSTR(s, t) / LOCATE(t, s), POSITION(t IN s), SQLite instr(s, t)) is the 1-based position of the first occurrence of t in s, 0 if t is absent, 1 if t is empty, NULL if either is NULL. Sound for a case-sensitive comparison: MySQL and MariaDB follow the column collation.
 fn:starts_with	starts_with(s, p) (MySQL INSTR(s, p) = 1) is true when s begins with p, true for an empty p, false otherwise, NULL if either is NULL. Sound for a case-sensitive comparison: MySQL and MariaDB follow the column collation.
 fn:ascii	ascii(s) is the Unicode code point of the first character of s, 0 for the empty string, NULL for NULL (MySQL and MariaDB ASCII() and ORD() read bytes, so it is written through UTF-32).

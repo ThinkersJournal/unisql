@@ -125,6 +125,7 @@ construct	fn:upper.ascii_only_case_folding	sqlite	3.54.1	schema=none	yes		tier=c
 construct	ilike	sqlite	3.54.1	schema=none	no	wrong	suite=postgres-to-sqlite;test=postgres-to-sqlite::ilike	diverges from the strict contract unless accepted: allowance=ascii_only_case_folding,like_case_sensitivity_is_connection_setting	postgres
 construct	ilike.ascii_only_case_folding	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=postgres-to-sqlite;test=postgres-to-sqlite::ilike	allowance=ascii_only_case_folding	postgres
 construct	ilike.like_case_sensitivity_is_connection_setting	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=postgres-to-sqlite;test=postgres-to-sqlite::ilike	allowance=like_case_sensitivity_is_connection_setting	postgres
+construct	insert.default_value	sqlite	3.54.1	schema=none	no	missing	suite=postgres-to-sqlite;test=postgres-to-sqlite::refuse_insert_default	SQLite has no DEFAULT keyword in VALUES	postgres
 construct	interval_arithmetic	sqlite	3.54.1	schema=none	no	wrong	suite=postgres-to-sqlite;test=postgres-to-sqlite::interval_literal_hours	diverges from the strict contract unless accepted: allowance=timestamp_arithmetic_as_text	postgres
 construct	interval_arithmetic.timestamp_arithmetic_as_text	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=postgres-to-sqlite;test=postgres-to-sqlite::interval_literal_hours	allowance=timestamp_arithmetic_as_text	postgres
 construct	join:inner_join	sqlite	3.54.1	schema=none	yes		tier=native;suite=postgres-to-sqlite;test=postgres-to-sqlite::cte		postgres

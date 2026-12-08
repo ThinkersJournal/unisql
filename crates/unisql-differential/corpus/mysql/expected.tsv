@@ -11,7 +11,7 @@ insert_set	insert	curated	ok	ok	translated	translated	translated
 replace_into	upsert	curated	ok	ok	conditional:replace_is_upsert	translated	translated
 insert_select	insert	curated	ok	ok	translated	translated	translated
 insert_multi	insert	curated	ok	ok	translated	translated	translated
-insert_default	insert	curated	ok	ok	not_in_ir:default_value	not_in_ir:default_value	not_in_ir:default_value
+insert_default	insert	curated	ok	ok	translated	refused:insert.default_value	translated
 update_limit	update	curated	ok	ok	translated	translated	translated
 update_join	update	curated	ok	ok	conditional:text_collation	conditional:text_collation	conditional:text_collation
 update_low_priority	update	curated	ok	ok	not_in_ir:update_option	not_in_ir:update_option	not_in_ir:update_option

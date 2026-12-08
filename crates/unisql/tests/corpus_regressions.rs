@@ -45,8 +45,16 @@ fn default_in_values_is_not_a_column_named_default() {
         ("mysql", "INSERT INTO kv (k, v) VALUES (?, DEFAULT)"),
         ("postgres", "INSERT INTO kv (k, v) VALUES ($1, DEFAULT)"),
     ] {
-        not_in_ir(sql, source, "default_value");
+        let t = translate(sql, source, "postgres", &all()).unwrap();
+        assert!(t.sql.ends_with(", DEFAULT)"), "{}", t.sql);
     }
+    // Anywhere but a whole item of an inserted row it is still not read.
+    not_in_ir("UPDATE kv SET v = DEFAULT", "mysql", "default_value");
+    not_in_ir(
+        "INSERT INTO kv (k, v) VALUES (?, COALESCE(DEFAULT, 1))",
+        "mysql",
+        "default_value",
+    );
 }
 
 #[test]

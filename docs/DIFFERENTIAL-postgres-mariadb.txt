@@ -1,4 +1,4 @@
-postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mariadb 11.4.13-MariaDB-ubu2404; cases=215
+postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mariadb 11.4.13-MariaDB-ubu2404; cases=216
 PASS select_param                 same
        -> SELECT `id`, `name` FROM `users` WHERE `id` = ?
 PASS param_reuse_reorder          same
@@ -197,6 +197,8 @@ PASS ilike                        same
        -> SELECT `id` FROM `users` WHERE LOWER(`email`) LIKE LOWER(?)
 PASS ilike_non_ascii              diverges: postgres [[Int(0)]] vs mariadb [[Int(1)]]
        -> SELECT LOWER('É') LIKE LOWER('é')
+PASS insert_default               same
+       -> INSERT INTO `users` (`id`, `name`, `active`, `city`) VALUES (9, 'gus', TRUE, DEFAULT)
 PASS insert_values                same
        -> INSERT INTO `users` (`id`, `name`, `active`) VALUES (?, ?, TRUE)
 PASS upsert_do_update             same
@@ -371,7 +373,7 @@ PASS lock_share_skip_locked       same
        -> SELECT `id` FROM `users` WHERE `id` = 4 LOCK IN SHARE MODE SKIP LOCKED
 PASS lock_of_table                refused `row_lock.of`: MariaDB has no OF <table> in a locking clause
 
-MATRIX (construct, tier) from 155 passing translated cases:
+MATRIX (construct, tier) from 156 passing translated cases:
   array_param                  conditional
   bitwise                      conditional
   boolean_literal              conditional
@@ -468,6 +470,7 @@ MATRIX (construct, tier) from 155 passing translated cases:
   fn:var_samp                  emulated
   fn:variance                  emulated
   ilike                        conditional
+  insert.default_value         exact
   interval_arithmetic          conditional
   join:inner_join              exact
   join:left_join               exact

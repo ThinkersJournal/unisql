@@ -68,6 +68,7 @@ construct	fn:utc_timestamp.precision	postgres	16.15	lc_collate=C;schema=none	no	
 construct	fn:year	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
 construct	fn:year.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	allowance=lenient_cast	mariadb
 construct	group_by.rollup	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::rollup		mariadb
+construct	insert.default_value	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::insert_default		mariadb
 construct	insert_ignore	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::insert_ignore_duplicate	diverges from the strict contract unless accepted: allowance=ignore_covers_only_unique_conflicts	mariadb
 construct	insert_ignore.ignore_covers_only_unique_conflicts	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::insert_ignore_duplicate	allowance=ignore_covers_only_unique_conflicts	mariadb
 construct	interval_arithmetic	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::adddate_days		mariadb

@@ -1216,6 +1216,7 @@ impl Printer<'_> {
                 )
             }
             Expr::Column(n) => self.name(n),
+            Expr::DefaultValue => self.t.default_value(c)?,
             Expr::Literal(l) => match l {
                 Literal::Null => "NULL".to_string(),
                 Literal::Bool(b) => self.t.bool_literal(*b, c)?,

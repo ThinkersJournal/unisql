@@ -1,4 +1,4 @@
-postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mysql 8.4.11; cases=213
+postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mysql 8.4.11; cases=214
 PASS select_param                 same
        -> SELECT `id`, `name` FROM `users` WHERE `id` = ?
 PASS param_reuse_reorder          same
@@ -197,6 +197,8 @@ PASS ilike                        same
        -> SELECT `id` FROM `users` WHERE LOWER(`email`) LIKE LOWER(?)
 PASS ilike_non_ascii              diverges: postgres [[Int(0)]] vs mysql [[Int(1)]]
        -> SELECT LOWER('É') LIKE LOWER('é')
+PASS insert_default               same
+       -> INSERT INTO `users` (`id`, `name`, `active`, `city`) VALUES (9, 'gus', TRUE, DEFAULT)
 PASS insert_values                same
        -> INSERT INTO `users` (`id`, `name`, `active`) VALUES (?, ?, TRUE)
 PASS upsert_do_update             same
@@ -371,7 +373,7 @@ PASS lock_share_skip_locked       same
 PASS lock_of_table                same
        -> SELECT `u`.`id` FROM `users` AS `u` INNER JOIN `orders` AS `o` ON `o`.`user_id` = `u`.`id` WHERE `o`.`id` = 1 FOR UPDATE OF `u`
 
-MATRIX (construct, tier) from 157 passing translated cases:
+MATRIX (construct, tier) from 158 passing translated cases:
   array_param                  conditional
   bitwise                      conditional
   boolean_literal              conditional
@@ -468,6 +470,7 @@ MATRIX (construct, tier) from 157 passing translated cases:
   fn:var_samp                  emulated
   fn:variance                  emulated
   ilike                        conditional
+  insert.default_value         exact
   interval_arithmetic          conditional
   join:inner_join              exact
   join:left_join               exact

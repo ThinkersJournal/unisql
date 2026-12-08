@@ -358,6 +358,7 @@ impl Walk<'_> {
     fn expr(&mut self, e: &Expr) {
         match e {
             Expr::Column(_) | Expr::Param(_) => {}
+            Expr::DefaultValue => self.add("insert.default_value"),
             Expr::Literal(l) => {
                 if matches!(l, Literal::Bool(_)) {
                     self.add("boolean_literal");

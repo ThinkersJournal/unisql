@@ -199,6 +199,12 @@ pub trait Target {
         format!("${n}")
     }
 
+    /// `DEFAULT` as an inserted value.
+    fn default_value(&self, ctx: &mut Ctx) -> R<String> {
+        ctx.note("insert.default_value", Tier::Exact, "", None)?;
+        Ok("DEFAULT".to_string())
+    }
+
     fn bool_literal(&self, b: bool, _ctx: &mut Ctx) -> R<String> {
         Ok(if b { "TRUE" } else { "FALSE" }.to_string())
     }

@@ -441,6 +441,14 @@ fn cases() -> Vec<Case> {
             ),
             "SELECT id, name, active FROM users WHERE id = 7",
         ),
+        exp(
+            c(
+                "refuse_insert_default",
+                "INSERT INTO users (id, name, city) VALUES (9, 'gus', DEFAULT)",
+                &[],
+            ),
+            Expect::Refused("insert.default_value"),
+        ),
         c(
             "insert_returning",
             "INSERT INTO kv (key, value, n) VALUES ('d', 'w', 9) RETURNING key, n",

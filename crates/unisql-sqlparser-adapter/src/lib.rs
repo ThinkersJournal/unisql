@@ -1574,7 +1574,12 @@ fn insert(i: sp::Insert) -> R<Statement> {
                     }
                     let mut out = Vec::new();
                     for r in rows {
-                        out.push(r.content.into_iter().map(expr).collect::<R<Vec<_>>>()?);
+                        out.push(
+                            r.content
+                                .into_iter()
+                                .map(insert_value)
+                                .collect::<R<Vec<_>>>()?,
+                        );
                     }
                     InsertSource::Values(out)
                 }
@@ -1874,12 +1879,24 @@ fn is_bool(x: sp::Expr, value: bool, negated: bool) -> R<Expr> {
     })
 }
 
+/// A whole item of an `INSERT .. VALUES` row, the one place `DEFAULT` is read.
+fn insert_value(e: sp::Expr) -> R<Expr> {
+    match e {
+        sp::Expr::Identifier(i) if is_default_keyword(&i) => Ok(Expr::DefaultValue),
+        e => expr(e),
+    }
+}
+
+fn is_default_keyword(i: &sp::Ident) -> bool {
+    i.quote_style.is_none() && i.value.eq_ignore_ascii_case("default")
+}
+
 fn expr(e: sp::Expr) -> R<Expr> {
     use sp::Expr as E;
     Ok(match e {
         // `DEFAULT` in VALUES / SET is parsed as an identifier; as a column it would be written
         // quoted and mean something else (PostgreSQL rejects it, MySQL would read a column).
-        E::Identifier(i) if i.quote_style.is_none() && i.value.eq_ignore_ascii_case("default") => {
+        E::Identifier(i) if is_default_keyword(&i) => {
             return no("default_value", "DEFAULT as a value is not in the IR");
         }
         E::Identifier(i) => Expr::Column(Name::simple(ident(&i))),

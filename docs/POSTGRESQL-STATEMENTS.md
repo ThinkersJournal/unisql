@@ -19,8 +19,8 @@ Statements listed: 185. Example forms: 246.
 | target | statements with at least one form translated | forms translated |
 |---|---|---|
 | sqlite | 6 of 185 | 37 of 246 |
-| mysql | 6 of 185 | 30 of 246 |
-| mariadb | 6 of 185 | 29 of 246 |
+| mysql | 6 of 185 | 31 of 246 |
+| mariadb | 6 of 185 | 30 of 246 |
 
 ## By statement (forms translated / forms listed)
 
@@ -175,7 +175,7 @@ Statements listed: 185. Example forms: 246.
 | FETCH | 0/1 | 0/1 | 0/1 |
 | GRANT | 0/1 | 0/1 | 0/1 |
 | IMPORT FOREIGN SCHEMA | 0/1 | 0/1 | 0/1 |
-| INSERT | 7/11 | 3/11 | 4/11 |
+| INSERT | 7/11 | 4/11 | 5/11 |
 | LISTEN | 0/1 | 0/1 | 0/1 |
 | LOAD | 0/1 | 0/1 | 0/1 |
 | LOCK | 0/1 | 0/1 | 0/1 |
@@ -372,7 +372,7 @@ Statements listed: 185. Example forms: 246.
 | GRANT | basic | `GRANT SELECT ON t TO r` | not read | not read | not read |
 | IMPORT FOREIGN SCHEMA | basic | `IMPORT FOREIGN SCHEMA s FROM SERVER srv INTO public` | not read | not read | not read |
 | INSERT | VALUES | `INSERT INTO t (a, b) VALUES (1, 'x'), (2, 'y')` | yes | yes | yes |
-| INSERT | DEFAULT keyword | `INSERT INTO t (a, b) VALUES (1, DEFAULT)` | not read | not read | not read |
+| INSERT | DEFAULT keyword | `INSERT INTO t (a, b) VALUES (1, DEFAULT)` | refused | yes | yes |
 | INSERT | query | `INSERT INTO t (a, b) SELECT a, b FROM u` | yes | yes | yes |
 | INSERT | DEFAULT VALUES | `INSERT INTO t DEFAULT VALUES` | yes | yes | yes |
 | INSERT | OVERRIDING | `INSERT INTO t (a) OVERRIDING SYSTEM VALUE VALUES (1)` | not read | not read | not read |

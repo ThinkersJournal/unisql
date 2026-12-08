@@ -330,6 +330,8 @@ pub enum Expr {
     /// `a`, `t.a`, `s.t.a`
     Column(Name),
     Literal(Literal),
+    /// `DEFAULT` as a whole value of an `INSERT .. VALUES` row: the column's declared default.
+    DefaultValue,
     /// Positional parameter, **1-based** and dialect-neutral. A writer chooses `$n` or `?n`.
     Param(u32),
     Unary {
