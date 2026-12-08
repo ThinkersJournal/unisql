@@ -1,4 +1,4 @@
-postgres 16.15 (Debian 16.15-1.pgdg13+2) -> sqlite 3.54.1; cases=198
+postgres 16.16 (Debian 16.16-1.pgdg13+1) -> sqlite 3.54.1; cases=203
 PASS select_param                 same
        -> SELECT "id", "name" FROM "users" WHERE "id" = ?1
 PASS select_equals_text           same
@@ -74,6 +74,16 @@ PASS intersect                    same
        -> SELECT "id" FROM "users" INTERSECT SELECT "user_id" FROM "orders"
 PASS except                       same
        -> SELECT "id" FROM "users" EXCEPT SELECT "user_id" FROM "orders"
+PASS values_query                 same
+       -> VALUES (1, 'a'), (2, 'b'), (3, NULL)
+PASS values_cte                   same
+       -> WITH "v" ("n", "label") AS (VALUES (1, 'one'), (2, 'two')) SELECT "u"."name", "v"."label" FROM "users" AS "u" INNER JOIN "v" ON "v"."n" = "u"."id"
+PASS values_union                 same
+       -> SELECT "id" FROM "users" WHERE "id" = 1 UNION ALL VALUES (7), (8)
+PASS values_in                    same
+       -> SELECT "id" FROM "users" WHERE "id" IN (VALUES (1), (3))
+PASS values_recursive_anchor      same
+       -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 PASS cte                          same
        -> WITH "big" AS (SELECT "user_id", SUM("amount") AS "total" FROM "orders" GROUP BY "user_id") SELECT "u"."name", "big"."total" FROM "users" AS "u" INNER JOIN "big" ON "big"."user_id" = "u"."id"
 PASS order_asc_nulls              same
@@ -342,7 +352,7 @@ PASS refuse_to_regclass           refused `fn:to_regclass`: PostgreSQL catalog/s
 PASS refuse_sha256                refused `fn:convert_to`: SQLite has no built-in hashing/encoding functions; the result would depend on a host-registered function or extension, which UniSQL cannot assume
 PASS refuse_regexp_replace        refused `fn:regexp_replace`: no built-in regular-expression or split function in SQLite
 
-MATRIX (construct, tier) from 143 passing translated cases:
+MATRIX (construct, tier) from 148 passing translated cases:
   array_param                  conditional
   bitwise                      conditional
   boolean_literal              conditional
@@ -427,6 +437,7 @@ MATRIX (construct, tier) from 143 passing translated cases:
   update_from                  exact
   upsert                       exact
   upsert_where                 exact
+  values_query                 exact
   window_function              exact
   with.delete                  exact
   with.insert                  exact

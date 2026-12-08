@@ -767,6 +767,54 @@ line" FROM users WHERE name <> "nobody""#,
             Expect::Refused("replace_into"),
         ));
     }
+    // MariaDB writes a row of a VALUES query without ROW, MySQL with it.
+    if matches!(dir, Dir::MariadbToPg) {
+        v.extend([
+            c(
+            "values_query",
+            "VALUES (1, 'a'), (2, 'b'), (3, NULL)",
+        ),
+            c(
+            "values_cte",
+            "WITH v(n, label) AS (VALUES (1, 'one'), (2, 'two')) SELECT u.name, v.label FROM users u JOIN v ON v.n = u.id",
+        ),
+            c(
+            "values_union",
+            "SELECT id FROM users WHERE id = 1 UNION ALL VALUES (7), (8)",
+        ),
+            c(
+            "values_in",
+            "SELECT id FROM users WHERE id IN (VALUES (1), (3))",
+        ),
+            c(
+            "values_recursive_anchor",
+            "WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM t WHERE n < 5) SELECT n FROM t",
+        ),
+        ]);
+    } else {
+        v.extend([
+            c(
+            "values_query",
+            "VALUES ROW(1, 'a'), ROW(2, 'b'), ROW(3, NULL)",
+        ),
+            c(
+            "values_cte",
+            "WITH v(n, label) AS (VALUES ROW(1, 'one'), ROW(2, 'two')) SELECT u.name, v.label FROM users u JOIN v ON v.n = u.id",
+        ),
+            c(
+            "values_union",
+            "SELECT id FROM users WHERE id = 1 UNION ALL VALUES ROW(7), ROW(8)",
+        ),
+            c(
+            "values_in",
+            "SELECT id FROM users WHERE id IN (VALUES ROW(1), ROW(3))",
+        ),
+            c(
+            "values_recursive_anchor",
+            "WITH RECURSIVE t(n) AS (VALUES ROW(1) UNION ALL SELECT n + 1 FROM t WHERE n < 5) SELECT n FROM t",
+        ),
+        ]);
+    }
     v
 }
 

@@ -17,9 +17,9 @@ Statements listed: 29. Example forms: 135.
 
 | target | statements with at least one form translated | forms translated |
 |---|---|---|
-| postgres | 5 of 29 | 37 of 135 |
-| mysql | 6 of 29 | 28 of 135 |
-| mariadb | 6 of 29 | 30 of 135 |
+| postgres | 6 of 29 | 39 of 135 |
+| mysql | 7 of 29 | 29 of 135 |
+| mariadb | 7 of 29 | 31 of 135 |
 
 ## By statement (forms translated / forms listed)
 
@@ -42,7 +42,7 @@ Statements listed: 29. Example forms: 135.
 | DROP TRIGGER | 0/2 | 0/2 | 0/2 |
 | DROP VIEW | 0/2 | 0/2 | 0/2 |
 | EXPLAIN | 0/2 | 0/2 | 0/2 |
-| INSERT | 8/14 | 5/14 | 6/14 |
+| INSERT | 9/14 | 5/14 | 6/14 |
 | PRAGMA | 0/3 | 0/3 | 0/3 |
 | REINDEX | 0/3 | 0/3 | 0/3 |
 | RELEASE | 0/2 | 0/2 | 0/2 |
@@ -52,7 +52,7 @@ Statements listed: 29. Example forms: 135.
 | SELECT | 18/23 | 14/23 | 14/23 |
 | UPDATE | 4/10 | 2/10 | 2/10 |
 | VACUUM | 0/3 | 0/3 | 0/3 |
-| VALUES | 0/1 | 0/1 | 0/1 |
+| VALUES | 1/1 | 1/1 | 1/1 |
 | WITH | 3/4 | 3/4 | 3/4 |
 
 ## Every form
@@ -135,7 +135,7 @@ Statements listed: 29. Example forms: 135.
 | INSERT | OR ROLLBACK | `INSERT OR ROLLBACK INTO t(a,b) VALUES(1,'x')` | yes | not read | not read | not read |
 | INSERT | OR ABORT | `INSERT OR ABORT INTO t(a,b) VALUES(1,'x')` | yes | not read | not read | not read |
 | INSERT | OR FAIL | `INSERT OR FAIL INTO t(a,b) VALUES(1,'x')` | yes | not read | not read | not read |
-| INSERT | WITH | `WITH c(x) AS (VALUES(1)) INSERT INTO t(a) SELECT x FROM c` | yes | not read | not read | not read |
+| INSERT | WITH | `WITH c(x) AS (VALUES(1)) INSERT INTO t(a) SELECT x FROM c` | yes | yes | refused | refused |
 | INSERT | ON CONFLICT DO NOTHING | `INSERT INTO t(a) VALUES(1) ON CONFLICT(a) DO NOTHING` | yes | yes | refused | refused |
 | INSERT | ON CONFLICT DO UPDATE | `INSERT INTO t(a,b) VALUES(1,'x') ON CONFLICT(a) DO UPDATE SET b=excluded.b` | yes | yes | refused | refused |
 | INSERT | DO UPDATE WHERE | `INSERT INTO t(a,b) VALUES(1,'x') ON CONFLICT(a) DO UPDATE SET b='y' WHERE t.b<>'y'` | yes | yes | refused | refused |
@@ -189,7 +189,7 @@ Statements listed: 29. Example forms: 135.
 | VACUUM | all | `VACUUM` | yes | not read | not read | not read |
 | VACUUM | schema | `VACUUM main` | yes | not read | not read | not read |
 | VACUUM | INTO | `VACUUM INTO 'copy.db'` | yes | not read | not read | not read |
-| VALUES | rows | `VALUES (1,'a'), (2,'b')` | yes | not read | not read | not read |
+| VALUES | rows | `VALUES (1,'a'), (2,'b')` | yes | yes | yes | yes |
 | WITH | CTE | `WITH c AS (SELECT 1 AS x) SELECT x FROM c` | yes | yes | yes | yes |
 | WITH | column list, several | `WITH c(x) AS (SELECT 1), d(y) AS (SELECT 2) SELECT x, y FROM c, d` | yes | yes | yes | yes |
 | WITH | RECURSIVE | `WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c WHERE x<3) SELECT x FROM c` | yes | yes | yes | yes |

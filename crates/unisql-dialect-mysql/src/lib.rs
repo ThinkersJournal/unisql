@@ -1122,6 +1122,13 @@ impl Target for Mysql {
         ctx.note(unisql_core::target::with_leaf(kind), Tier::Exact, "", None)
     }
 
+    fn values_row_keyword(&self) -> &'static str {
+        match self.flavor {
+            Flavor::MySql => "ROW",
+            Flavor::MariaDb => "",
+        }
+    }
+
     fn shared_lock_clause(&self) -> &'static str {
         if self.flavor == Flavor::MariaDb {
             " LOCK IN SHARE MODE"

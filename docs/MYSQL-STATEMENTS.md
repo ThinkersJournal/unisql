@@ -18,9 +18,9 @@ Statements listed: 117. Example forms: 160.
 
 | target | statements with at least one form translated | forms translated |
 |---|---|---|
-| postgres | 4 of 117 | 22 of 160 |
-| sqlite | 5 of 117 | 21 of 160 |
-| mariadb | 5 of 117 | 21 of 160 |
+| postgres | 5 of 117 | 23 of 160 |
+| sqlite | 6 of 117 | 22 of 160 |
+| mariadb | 6 of 117 | 22 of 160 |
 
 ## By statement (forms translated / forms listed)
 
@@ -141,7 +141,7 @@ Statements listed: 117. Example forms: 160.
 | UNLOCK TABLES | 0/1 | 0/1 | 0/1 |
 | UPDATE | 2/6 | 2/6 | 1/6 |
 | USE | 0/1 | 0/1 | 0/1 |
-| VALUES | 0/1 | 0/1 | 0/1 |
+| VALUES | 1/1 | 1/1 | 1/1 |
 | XA | 0/1 | 0/1 | 0/1 |
 
 ## Every form
@@ -306,5 +306,5 @@ Statements listed: 117. Example forms: 160.
 | UPDATE | IGNORE | `UPDATE IGNORE t SET a = 1` | not read | not read | not read |
 | UPDATE | WITH | `WITH c AS (SELECT 1 AS x) UPDATE t SET b = 'x' WHERE a IN (SELECT x FROM c)` | yes | yes | refused |
 | USE | basic | `USE d` | not read | not read | not read |
-| VALUES | rows | `VALUES ROW(1, 'a'), ROW(2, 'b')` | not read | not read | not read |
+| VALUES | rows | `VALUES ROW(1, 'a'), ROW(2, 'b')` | yes | yes | yes |
 | XA | basic | `XA START 'x'` | not read | not read | not read |

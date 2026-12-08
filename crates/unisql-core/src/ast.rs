@@ -138,6 +138,9 @@ pub enum CteBody {
 #[derive(Clone, Debug, PartialEq)]
 pub enum SetExpr {
     Select(Box<Select>),
+    /// A `VALUES (..), (..)` query. Its column names differ between engines, so a reader must not
+    /// build one where they can be referred to.
+    Values(Vec<Vec<Expr>>),
     SetOp {
         op: SetOp,
         all: bool,

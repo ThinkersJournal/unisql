@@ -239,6 +239,27 @@ fn cases() -> Vec<Case> {
             "SELECT name FROM users WHERE id IN (SELECT user_id FROM orders WHERE amount > 100)",
             COLL,
         ),
+        c("values_query", "VALUES (1, 'a'), (2, 'b'), (3, NULL)", &[]),
+        c(
+            "values_cte",
+            "WITH v(n, label) AS (VALUES (1, 'one'), (2, 'two')) SELECT u.name, v.label FROM users u JOIN v ON v.n = u.id",
+            &[],
+        ),
+        c(
+            "values_union",
+            "SELECT id FROM users WHERE id = 1 UNION ALL VALUES (7), (8)",
+            &[],
+        ),
+        c(
+            "values_in",
+            "SELECT id FROM users WHERE id IN (VALUES (1), (3))",
+            &[],
+        ),
+        c(
+            "values_recursive_anchor",
+            "WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM t WHERE n < 5) SELECT n FROM t",
+            &[],
+        ),
         c(
             "cte",
             "WITH big AS (SELECT user_id, sum(amount) AS t FROM orders GROUP BY user_id) SELECT u.name, big.t FROM users u JOIN big ON big.user_id = u.id",

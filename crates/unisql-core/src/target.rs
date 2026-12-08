@@ -363,6 +363,11 @@ pub trait Target {
     /// A row-locking clause. The default (PostgreSQL) gives every form; each form is its own leaf:
     /// `row_lock` (FOR UPDATE), `row_lock.share`, `row_lock.of`, `row_lock.nowait`,
     /// `row_lock.skip_locked`.
+    /// What precedes each row of a `VALUES` query (not of `INSERT .. VALUES`).
+    fn values_row_keyword(&self) -> &'static str {
+        ""
+    }
+
     /// The clause, with its leading space, that takes a shared row lock.
     fn shared_lock_clause(&self) -> &'static str {
         " FOR SHARE"

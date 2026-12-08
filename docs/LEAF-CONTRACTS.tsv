@@ -237,3 +237,4 @@ fn:trim_chars	ltrim/rtrim/btrim(s, chars) with anything but one literal characte
 fn:rtrim	rtrim(s) removes trailing spaces.
 fn:date.modifier	Other SQLite date() modifiers are refused.
 temporal_arithmetic	`+` or `-` applied directly to a date, time or timestamp (not adding or subtracting an interval literal). Refused across engines: the operator is accepted everywhere and means something different.
+values_query	A VALUES query gives the listed rows, each value as written, in no guaranteed order; its column names are the engine's own.

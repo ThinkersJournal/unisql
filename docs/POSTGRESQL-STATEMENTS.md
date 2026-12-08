@@ -18,9 +18,9 @@ Statements listed: 185. Example forms: 246.
 
 | target | statements with at least one form translated | forms translated |
 |---|---|---|
-| sqlite | 5 of 185 | 36 of 246 |
-| mysql | 5 of 185 | 29 of 246 |
-| mariadb | 5 of 185 | 28 of 246 |
+| sqlite | 6 of 185 | 37 of 246 |
+| mysql | 6 of 185 | 30 of 246 |
+| mariadb | 6 of 185 | 29 of 246 |
 
 ## By statement (forms translated / forms listed)
 
@@ -209,7 +209,7 @@ Statements listed: 185. Example forms: 246.
 | UNLISTEN | 0/1 | 0/1 | 0/1 |
 | UPDATE | 5/8 | 3/8 | 2/8 |
 | VACUUM | 0/1 | 0/1 | 0/1 |
-| VALUES | 0/2 | 0/2 | 0/2 |
+| VALUES | 1/2 | 1/2 | 1/2 |
 | WAIT | 0/1 | 0/1 | 0/1 |
 
 ## Every form
@@ -459,6 +459,6 @@ Statements listed: 185. Example forms: 246.
 | UPDATE | WHERE CURRENT OF | `UPDATE t SET b = 'x' WHERE CURRENT OF cur` | not read | not read | not read |
 | UPDATE | RETURNING | `UPDATE t SET b = 'x' RETURNING a` | yes | refused | refused |
 | VACUUM | basic | `VACUUM t` | not read | not read | not read |
-| VALUES | rows | `VALUES (1, 'a'), (2, 'b')` | not read | not read | not read |
+| VALUES | rows | `VALUES (1, 'a'), (2, 'b')` | yes | yes | yes |
 | VALUES | ORDER BY LIMIT | `VALUES (2), (1) ORDER BY 1 LIMIT 1` | not read | not read | not read |
 | WAIT | basic | `WAIT FOR LSN '0/0'` | not read | not read | not read |

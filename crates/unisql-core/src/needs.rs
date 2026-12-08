@@ -207,7 +207,7 @@ impl Walk<'_> {
             // The ORDER BY of a plain SELECT sees that SELECT's FROM tables, as the printer does.
             let from = match &q.body {
                 SetExpr::Select(sel) => Some(&sel.from),
-                SetExpr::SetOp { .. } => None,
+                SetExpr::SetOp { .. } | SetExpr::Values(_) => None,
             };
             if let Some(f) = from {
                 self.scopes.push_from(f);
@@ -232,6 +232,10 @@ impl Walk<'_> {
     fn set_expr(&mut self, s: &SetExpr) {
         match s {
             SetExpr::Select(sel) => self.select(sel),
+            SetExpr::Values(rows) => {
+                self.add("values_query");
+                rows.iter().flatten().for_each(|e| self.expr(e));
+            }
             SetExpr::SetOp { left, right, .. } => {
                 self.set_expr(left);
                 self.set_expr(right);

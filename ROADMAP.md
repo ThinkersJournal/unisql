@@ -52,7 +52,7 @@ measurements are `docs/{POSTGRESQL,MYSQL,SQLITE}-STATEMENTS.md`.
 5. **Targets that are thin:** SQLite as a target for date arithmetic (`concat()` of text done); MySQL/MariaDB and SQLite as sources
    for functions (SQLite date modifiers: whole days, months, years and start of day, month or year and `weekday N`, chained up to three, to PostgreSQL done; other modifiers, and any of them to MySQL, open); upsert from MySQL.
 6. **Unread data statements and clauses:** multi-table `UPDATE`/`DELETE`, index hints, `STRAIGHT_JOIN`, `JSON_TABLE`,
-   `WINDOW` (done for column keys in the select list), `LOCK IN SHARE MODE`, `TABLE`, `VALUES`.
+   `WINDOW` (done for column keys in the select list), `LOCK IN SHARE MODE`, `TABLE`, `VALUES` (done where its column names cannot be referred to, without `ORDER BY`/`LIMIT`).
 7. **Other statements** (`ALTER`, `DROP`, `CREATE INDEX`, views, transaction control): not planned while D6 keeps
    migrations with the caller; listed so the measured gap is not read as an oversight.
 

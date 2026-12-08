@@ -851,7 +851,14 @@ fn read_ctes(w: sp::With) -> R<(Vec<Cte>, bool)> {
                 _ => unreachable!(),
             }
         } else {
-            CteBody::Query(Box::new(query(*cq)?))
+            let q = query(*cq)?;
+            if columns.is_empty() && named_by_values(&q.body) {
+                return no(
+                    "values_column_names",
+                    "a VALUES common table expression without a column list",
+                );
+            }
+            CteBody::Query(Box::new(q))
         };
         ctes.push(Cte {
             name: ident(&alias.name),
@@ -977,6 +984,12 @@ fn query(q: sp::Query) -> R<Query> {
             limit = Some(expr(l)?);
         }
     }
+    if has_values(&body) && (!order.is_empty() || limit.is_some() || offset.is_some()) {
+        return no(
+            "values_order_limit",
+            "ORDER BY, LIMIT or OFFSET on a query with a VALUES list",
+        );
+    }
     Ok(Query {
         with: ctes,
         recursive,
@@ -1049,8 +1062,63 @@ fn set_expr(s: sp::SetExpr) -> R<SetExpr> {
             }
             Ok(q.body)
         }
-        sp::SetExpr::Values(_) => no("values_query", "a bare VALUES query outside INSERT"),
+        sp::SetExpr::Values(v) => values_query(v),
         other => no("set_expr", &head(&other)),
+    }
+}
+
+fn values_query(v: sp::Values) -> R<SetExpr> {
+    let sp::Values {
+        explicit_row,
+        value_keyword,
+        rows,
+    } = v;
+    if value_keyword {
+        return no("values_keyword", "VALUE for VALUES");
+    }
+    // `ROW(..)` is MySQL's spelling of a row; elsewhere it is one composite value.
+    if explicit_row && rules().name != "mysql" {
+        return no("explicit_row", "ROW(..) in VALUES");
+    }
+    let mut out: Vec<Vec<Expr>> = Vec::new();
+    for r in rows {
+        let row = r.content.into_iter().map(expr).collect::<R<Vec<_>>>()?;
+        if out.first().is_some_and(|first| first.len() != row.len()) {
+            return no("values_row_length", "VALUES rows of different lengths");
+        }
+        out.push(row);
+    }
+    // The engines convert a column of mixed types differently.
+    for column in 0..out.first().map_or(0, Vec::len) {
+        let mut kinds = out.iter().filter_map(|row| match &row[column] {
+            Expr::Literal(Literal::Number(_)) => Some(0),
+            Expr::Literal(Literal::String(_)) => Some(1),
+            Expr::Literal(Literal::Bool(_)) => Some(2),
+            _ => None,
+        });
+        if let Some(first) = kinds.next()
+            && kinds.any(|k| k != first)
+        {
+            return no("values_mixed_types", "a VALUES column mixing literal types");
+        }
+    }
+    Ok(SetExpr::Values(out))
+}
+
+/// Whether the column names of this query body would come from a `VALUES` list.
+fn named_by_values(s: &SetExpr) -> bool {
+    match s {
+        SetExpr::Select(_) => false,
+        SetExpr::Values(_) => true,
+        SetExpr::SetOp { left, .. } => named_by_values(left),
+    }
+}
+
+fn has_values(s: &SetExpr) -> bool {
+    match s {
+        SetExpr::Select(_) => false,
+        SetExpr::Values(_) => true,
+        SetExpr::SetOp { left, right, .. } => has_values(left) || has_values(right),
     }
 }
 
@@ -1294,8 +1362,12 @@ fn table_factor(t: sp::TableFactor) -> R<TableRef> {
                 construct: "unaliased_subquery".into(),
                 detail: "PostgreSQL requires an alias on a FROM subquery".into(),
             })?;
+            let q = query(*subquery)?;
+            if named_by_values(&q.body) {
+                return no("values_column_names", "VALUES as a FROM subquery");
+            }
             Ok(TableRef::Subquery {
-                query: Box::new(query(*subquery)?),
+                query: Box::new(q),
                 alias,
                 lateral,
             })
