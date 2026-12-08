@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased
+## 0.31.0 - 2026-12-08 (allocated by pm-assist; **Breaking**)
 
 - **SQLite `date(x, 'N months')` and `'N years'`, `'start of month'` and `'start of year'` to PostgreSQL**, behind the allowance `lenient_cast`; a day past the end of the month carries over as in SQLite.
 - **Up to three chained SQLite date modifiers of those kinds to PostgreSQL**, applied left to right (for example `'start of month', '+1 month', '-1 day'`).
