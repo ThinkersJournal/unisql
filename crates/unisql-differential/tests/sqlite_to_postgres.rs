@@ -110,6 +110,11 @@ fn cases() -> Vec<Case> {
             "SELECT id, date('2024-02-29', 'start of month'), date('2024-02-29 23:59:59', 'start of year'), date('2023-01-01', 'start of month') FROM users",
             &[A::LenientCast],
         ),
+        c(
+            "date_chained_modifiers",
+            "SELECT id, date('2024-02-15', 'start of month', '+1 month', '-1 day'), date('2024-01-31', '+1 month', '+1 month'), date('2024-01-31', '+1 day', '+1 month'), date('2024-03-31', '-1 month', 'start of month'), date('2023-12-31 23:59:59', '+1 year', 'start of year', '-1 days') FROM users",
+            &[A::LenientCast],
+        ),
         exp(
             c(
                 "refuse_date_weekday_modifier",
