@@ -135,8 +135,8 @@ impl Target for Postgres {
                     };
                     ctx.note(
                         "fn:utc_timestamp",
-                        Tier::Exact,
-                        "NOW() AT TIME ZONE 'UTC'",
+                        Tier::Emulated,
+                        "a timestamp without time zone holding UTC; compared with a timestamptz it is read in the session time zone",
                         None,
                     )?;
                     return Ok(body.to_string());

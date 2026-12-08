@@ -67,6 +67,18 @@ const WINDOW_FNS: &[&str] = &[
 
 mod create;
 
+const UTC_SESSION: &str =
+    "a timestamptz operand gives the same result only if the PostgreSQL session time zone is UTC";
+
+/// The tier of a form whose result depends on the time zone of a PostgreSQL source's session.
+fn zoned(ctx: &Ctx, exact: &'static str, from_postgres: &'static str) -> (Tier, &'static str) {
+    if ctx.source == "postgres" {
+        (Tier::Emulated, from_postgres)
+    } else {
+        (Tier::Exact, exact)
+    }
+}
+
 impl Target for Mysql {
     fn create_table(&self, t: &CreateTable, ctx: &mut Ctx) -> R<String> {
         create::create_table(self, t, ctx)
@@ -287,7 +299,8 @@ impl Target for Mysql {
             // fraction of a fractional argument is kept. The two-argument (text, format) form is
             // PostgreSQL's formatter and is not mapped.
             "to_timestamp" if args.len() == 1 => {
-                ctx.note("fn:to_timestamp", Tier::Exact, "FROM_UNIXTIME", None)?;
+                let (tier, note) = zoned(ctx, "FROM_UNIXTIME", "FROM_UNIXTIME, in the session time zone: use the same zone on both engines");
+                ctx.note("fn:to_timestamp", tier, note, None)?;
                 Ok(format!("FROM_UNIXTIME({})", args[0]))
             }
             // age(a, b) is an interval of years, months and days (calendar-relative); the target has
@@ -301,7 +314,8 @@ impl Target for Mysql {
             "to_char" if unisql_core::target::to_char_format(f, ["%Y", "%m", "%d", "%H", "%i", "%s"]).is_some() => {
                 let fmt = unisql_core::target::to_char_format(f, ["%Y", "%m", "%d", "%H", "%i", "%s"])
                     .unwrap_or_default();
-                ctx.note("fn:to_char", Tier::Exact, "DATE_FORMAT", None)?;
+                let (tier, note) = zoned(ctx, "DATE_FORMAT", UTC_SESSION);
+                ctx.note("fn:to_char", tier, note, None)?;
                 Ok(format!("DATE_FORMAT({}, '{fmt}')", args[0]))
             }
             "to_char" => Err(ctx.refuse(
@@ -328,12 +342,8 @@ impl Target for Mysql {
                         ));
                     }
                 };
-                ctx.note(
-                    format!("fn:date_trunc.{field}"),
-                    Tier::Exact,
-                    "DATE_FORMAT then CAST AS DATETIME",
-                    None,
-                )?;
+                let (tier, note) = zoned(ctx, "DATE_FORMAT then CAST AS DATETIME", UTC_SESSION);
+                ctx.note(format!("fn:date_trunc.{field}"), tier, note, None)?;
                 let ts = &args[1];
                 // The week and quarter forms write the timestamp more than once; a positional `?` is
                 // bound once, so a parameter there would leave a placeholder unbound.
@@ -1033,12 +1043,14 @@ impl Target for Mysql {
         let leaf = unisql_core::target::extract_leaf(field, interval);
         match field {
             "year" | "month" | "day" | "hour" | "minute" => {
-                ctx.note(leaf, Tier::Exact, "", None)?;
+                let (tier, note) = zoned(ctx, "", UTC_SESSION);
+                ctx.note(leaf, tier, note, None)?;
                 Ok(format!("EXTRACT({} FROM {expr})", field.to_uppercase()))
             }
             // DAYOFWEEK is 1 = Sunday, WEEKDAY is 0 = Monday; WEEK(x, 3) is the ISO 8601 week.
             "dow" | "isodow" | "doy" | "quarter" | "week" => {
-                ctx.note(leaf, Tier::Exact, "", None)?;
+                let (tier, note) = zoned(ctx, "", UTC_SESSION);
+                ctx.note(leaf, tier, note, None)?;
                 Ok(match field {
                     "dow" => format!("(DAYOFWEEK({expr}) - 1)"),
                     "isodow" => format!("(WEEKDAY({expr}) + 1)"),
