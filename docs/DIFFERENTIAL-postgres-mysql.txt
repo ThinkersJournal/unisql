@@ -1,4 +1,4 @@
-postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mysql 8.4.11; cases=206
+postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mysql 8.4.11; cases=208
 PASS select_param                 same
        -> SELECT `id`, `name` FROM `users` WHERE `id` = ?
 PASS param_reuse_reorder          same
@@ -354,10 +354,14 @@ PASS table_function_series_args_refused refused `table_function.generate_series.
 PASS table_function_series_alias_refused refused `table_function.generate_series.alias`: generate_series() without an alias names its column generate_series
 PASS lock_share                   same
        -> SELECT `id` FROM `users` WHERE `id` = 4 FOR SHARE
+PASS lock_share_nowait            same
+       -> SELECT `id` FROM `users` WHERE `id` = 4 FOR SHARE NOWAIT
+PASS lock_share_skip_locked       same
+       -> SELECT `id` FROM `users` WHERE `id` = 4 FOR SHARE SKIP LOCKED
 PASS lock_of_table                same
        -> SELECT `u`.`id` FROM `users` AS `u` INNER JOIN `orders` AS `o` ON `o`.`user_id` = `u`.`id` WHERE `o`.`id` = 1 FOR UPDATE OF `u`
 
-MATRIX (construct, tier) from 150 passing translated cases:
+MATRIX (construct, tier) from 152 passing translated cases:
   array_param                  conditional
   bitwise                      conditional
   boolean_literal              conditional

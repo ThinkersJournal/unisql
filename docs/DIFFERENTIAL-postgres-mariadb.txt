@@ -1,4 +1,4 @@
-postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mariadb 11.4.13-MariaDB-ubu2404; cases=208
+postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mariadb 11.4.13-MariaDB-ubu2404; cases=210
 PASS select_param                 same
        -> SELECT `id`, `name` FROM `users` WHERE `id` = ?
 PASS param_reuse_reorder          same
@@ -353,10 +353,15 @@ PASS table_function_series_joined same
        -> SELECT `u`.`id`, `g` FROM `users` AS `u` INNER JOIN (WITH RECURSIVE `g` (`g`) AS (SELECT 1 UNION ALL SELECT `g` + (1) FROM `g`              WHERE `g` < 2) SELECT `g` FROM `g` WHERE `g` <= 2) AS `g` ON `g` = `u`.`id` ORDER BY (`u`.`id` IS NULL), `u`.`id`
 PASS table_function_series_args_refused refused `table_function.generate_series.args`: generate_series() is mapped only for two or three integer literal arguments, step not 0
 PASS table_function_series_alias_refused refused `table_function.generate_series.alias`: generate_series() without an alias names its column generate_series
-PASS lock_share                   refused `row_lock.share`: MariaDB has no FOR SHARE (it spells a shared lock LOCK IN SHARE MODE)
-PASS lock_of_table                refused `row_lock.of`: MariaDB has no FOR UPDATE OF <table>
+PASS lock_share                   same
+       -> SELECT `id` FROM `users` WHERE `id` = 4 LOCK IN SHARE MODE
+PASS lock_share_nowait            same
+       -> SELECT `id` FROM `users` WHERE `id` = 4 LOCK IN SHARE MODE NOWAIT
+PASS lock_share_skip_locked       same
+       -> SELECT `id` FROM `users` WHERE `id` = 4 LOCK IN SHARE MODE SKIP LOCKED
+PASS lock_of_table                refused `row_lock.of`: MariaDB has no OF <table> in a locking clause
 
-MATRIX (construct, tier) from 147 passing translated cases:
+MATRIX (construct, tier) from 150 passing translated cases:
   array_param                  conditional
   bitwise                      conditional
   boolean_literal              conditional
@@ -473,6 +478,7 @@ MATRIX (construct, tier) from 147 passing translated cases:
   returning                    exact
   row_lock                     exact
   row_lock.nowait              exact
+  row_lock.share               exact
   row_lock.skip_locked         exact
   table_function.generate_series emulated
   text_comparison              conditional

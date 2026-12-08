@@ -1210,19 +1210,23 @@ fn cases(maria: bool) -> Vec<Case> {
         ),
         Expect::Refused("table_function.generate_series.alias"),
     ));
-    // FOR SHARE and FOR UPDATE OF <table>: MySQL has them (measured), MariaDB 11.4 gives a syntax
-    // error for both, so it is refused rather than sent.
+    // FOR SHARE and FOR UPDATE OF <table>: MySQL has them (measured). MariaDB 11.4 gives a syntax
+    // error for both, so a shared lock is written LOCK IN SHARE MODE and OF is refused.
     let share = "SELECT id FROM users WHERE id = 4 FOR SHARE";
     let of =
         "SELECT u.id FROM users u JOIN orders o ON o.user_id = u.id WHERE o.id = 1 FOR UPDATE OF u";
+    v.push(c("lock_share", share));
+    v.push(c(
+        "lock_share_nowait",
+        "SELECT id FROM users WHERE id = 4 FOR SHARE NOWAIT",
+    ));
+    v.push(c(
+        "lock_share_skip_locked",
+        "SELECT id FROM users WHERE id = 4 FOR SHARE SKIP LOCKED",
+    ));
     if maria {
-        v.push(exp(
-            c("lock_share", share),
-            Expect::Refused("row_lock.share"),
-        ));
         v.push(exp(c("lock_of_table", of), Expect::Refused("row_lock.of")));
     } else {
-        v.push(c("lock_share", share));
         v.push(ord(c("lock_of_table", of)));
     }
     v

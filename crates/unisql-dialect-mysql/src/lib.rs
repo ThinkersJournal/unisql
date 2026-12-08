@@ -1122,21 +1122,21 @@ impl Target for Mysql {
         ctx.note(unisql_core::target::with_leaf(kind), Tier::Exact, "", None)
     }
 
+    fn shared_lock_clause(&self) -> &'static str {
+        if self.flavor == Flavor::MariaDb {
+            " LOCK IN SHARE MODE"
+        } else {
+            " FOR SHARE"
+        }
+    }
+
     fn row_lock(&self, lock: &RowLockClause, ctx: &mut Ctx) -> R<()> {
         if self.flavor == Flavor::MariaDb {
-            // Probed on MariaDB 11.4: `FOR SHARE` and `FOR UPDATE OF t` are syntax errors there
-            // (`LOCK IN SHARE MODE` is its spelling of a shared lock).
-            if lock.strength == RowLock::Share {
-                return Err(ctx.refuse(
-                    "row_lock.share",
-                    "MariaDB has no FOR SHARE (it spells a shared lock LOCK IN SHARE MODE)",
-                    &["use FOR UPDATE, or LOCK IN SHARE MODE in the target's own text"],
-                ));
-            }
+            // Probed on MariaDB 11.4: `FOR SHARE` and `FOR UPDATE OF t` are syntax errors there.
             if lock.of.is_some() {
                 return Err(ctx.refuse(
                     "row_lock.of",
-                    "MariaDB has no FOR UPDATE OF <table>",
+                    "MariaDB has no OF <table> in a locking clause",
                     &["lock all tables of the query, or split the query"],
                 ));
             }

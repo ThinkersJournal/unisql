@@ -20,7 +20,7 @@ Statements listed: 185. Example forms: 246.
 |---|---|---|
 | sqlite | 5 of 185 | 36 of 246 |
 | mysql | 5 of 185 | 29 of 246 |
-| mariadb | 5 of 185 | 27 of 246 |
+| mariadb | 5 of 185 | 28 of 246 |
 
 ## By statement (forms translated / forms listed)
 
@@ -196,7 +196,7 @@ Statements listed: 185. Example forms: 246.
 | ROLLBACK TO SAVEPOINT | 0/1 | 0/1 | 0/1 |
 | SAVEPOINT | 0/1 | 0/1 | 0/1 |
 | SECURITY LABEL | 0/1 | 0/1 | 0/1 |
-| SELECT | 19/37 | 19/37 | 17/37 |
+| SELECT | 19/37 | 19/37 | 18/37 |
 | SELECT INTO | 0/1 | 0/1 | 0/1 |
 | SET | 0/1 | 0/1 | 0/1 |
 | SET CONSTRAINTS | 0/1 | 0/1 | 0/1 |
@@ -434,7 +434,7 @@ Statements listed: 185. Example forms: 246.
 | SELECT | LIMIT OFFSET | `SELECT a FROM t ORDER BY a LIMIT 5 OFFSET 2` | refused | refused | refused |
 | SELECT | FETCH FIRST | `SELECT a FROM t ORDER BY a FETCH FIRST 5 ROWS ONLY` | not read | not read | not read |
 | SELECT | FOR UPDATE | `SELECT a FROM t FOR UPDATE` | refused | yes | yes |
-| SELECT | FOR SHARE SKIP LOCKED | `SELECT a FROM t FOR SHARE SKIP LOCKED` | refused | yes | refused |
+| SELECT | FOR SHARE SKIP LOCKED | `SELECT a FROM t FOR SHARE SKIP LOCKED` | refused | yes | yes |
 | SELECT | TABLE | `TABLE t` | not read | not read | not read |
 | SELECT | WITH | `WITH c AS (SELECT 1 AS x) SELECT x FROM c` | yes | yes | yes |
 | SELECT | WITH RECURSIVE | `WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 3) SELECT x FROM c` | yes | yes | yes |

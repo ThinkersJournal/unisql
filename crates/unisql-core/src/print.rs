@@ -475,7 +475,7 @@ impl Printer<'_> {
         self.t.row_lock(l, c)?;
         let mut out = String::from(match l.strength {
             RowLock::Update => " FOR UPDATE",
-            RowLock::Share => " FOR SHARE",
+            RowLock::Share => self.t.shared_lock_clause(),
         });
         if let Some(of) = &l.of {
             let parts: Vec<String> = of.0.iter().map(|p| self.id(p)).collect();

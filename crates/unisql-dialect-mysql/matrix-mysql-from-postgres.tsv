@@ -181,7 +181,7 @@ construct	row_lock	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=nati
 construct	row_lock.nowait	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mysql;test=postgres-to-mysql::lock_nowait_on_free_row		postgres
 construct	row_lock.of	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mysql;test=postgres-to-mysql::lock_of_table		postgres
 construct	row_lock.share	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mysql;test=postgres-to-mysql::lock_share		postgres
-construct	row_lock.skip_locked	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mysql;test=postgres-to-mysql::lock_skip_locked		postgres
+construct	row_lock.skip_locked	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=postgres-to-mysql;test=postgres-to-mysql::lock_share_skip_locked		postgres
 construct	table_function.generate_series	mysql	8.4.11	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=postgres-to-mysql;test=postgres-to-mysql::table_function_series_down_step		postgres
 construct	table_function.generate_series.alias	mysql	8.4.11	collation=utf8mb4_bin;schema=none	no	missing	suite=postgres-to-mysql;test=postgres-to-mysql::table_function_series_alias_refused	generate_series() without an alias names its column generate_series	postgres
 construct	table_function.generate_series.args	mysql	8.4.11	collation=utf8mb4_bin;schema=none	no	missing	suite=postgres-to-mysql;test=postgres-to-mysql::table_function_series_args_refused	generate_series() is mapped only for two or three integer literal arguments, step not 0	postgres
