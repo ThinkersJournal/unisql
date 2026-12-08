@@ -2,11 +2,14 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## Unreleased
+
+- **`FOR SHARE` from PostgreSQL to MariaDB**, written `LOCK IN SHARE MODE` (it was refused). `Target` has a new method `shared_lock_clause` with a default.
+- **SQLite `date(x, 'weekday N')` to PostgreSQL**, alone or in a chain, behind `lenient_cast`.
+
 ## 0.31.0 - 2026-12-08 (allocated by pm-assist; **Breaking**)
 
 - **SQLite `date(x, 'N months')` and `'N years'`, `'start of month'` and `'start of year'` to PostgreSQL**, behind the allowance `lenient_cast`; a day past the end of the month carries over as in SQLite.
-- **`FOR SHARE` from PostgreSQL to MariaDB**, written `LOCK IN SHARE MODE` (it was refused). `Target` has a new method `shared_lock_clause` with a default.
-- **SQLite `date(x, 'weekday N')` to PostgreSQL**, alone or in a chain, behind `lenient_cast`.
 - **Up to three chained SQLite date modifiers of those kinds to PostgreSQL**, applied left to right (for example `'start of month', '+1 month', '-1 day'`).
 - **MySQL's upsert row alias** (`.. AS new ON DUPLICATE KEY UPDATE v = new.v`) is read, for columns, literals, parameters, operators, `IS NULL` and function calls; column aliases and other expressions are refused.
 - **MySQL and MariaDB date fields to PostgreSQL:** `YEAR`, `MONTH`, `DAY`, `DAYOFMONTH`, `QUARTER` and `DAYOFYEAR`, behind the allowance `lenient_cast`. SQLite as a target still refuses them.
