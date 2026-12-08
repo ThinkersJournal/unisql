@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased
+## 0.32.0 - 2026-12-08 (allocated by pm-assist; **Breaking**)
 
 - **`DEFAULT` as an inserted value** (`INSERT .. VALUES (.., DEFAULT)`) is read and written for PostgreSQL, MySQL and MariaDB; SQLite refuses it (`insert.default_value`). **Breaking:** `Expr` has a new variant `DefaultValue`; `Target` has a new method `default_value` with a default.
 - **A `VALUES` query** (on its own, as a set operand, in `IN (..)`, or as a common table expression with a column list) is read and written, with `ROW(..)` for MySQL. Refused: `ORDER BY`/`LIMIT` with it, use as a `FROM` subquery or without a CTE column list (the engines name its columns differently), and a column mixing literal types. **Breaking:** `SetExpr` has a new variant `Values`; `Target` has a new method `values_row_keyword` with a default.
