@@ -22,15 +22,14 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
     };
     let mut parts = Vec::new();
     for c in &t.columns {
-        let long = matches!(
-            c.ty,
-            SqlType::Text | SqlType::Varchar(None) | SqlType::Bytes
-        );
-        if long && (t.is_key_column(&c.name) || c.default.is_some()) {
+        let long = matches!(c.ty, SqlType::Text | SqlType::Varchar(None))
+            || (c.ty == SqlType::Bytes && c.max_bytes.is_none());
+        let referencing = t.foreign_keys.iter().any(|f| f.columns.contains(&c.name));
+        if long && (t.is_key_column(&c.name) || referencing || c.default.is_some()) {
             return Err(ctx.refuse(
                 "create_table.long_column_key_or_default",
                 "LONGTEXT and LONGBLOB cannot be a whole key or take a literal default",
-                &["use varchar(n)"],
+                &["use varchar(n), or bytea CHECK (octet_length(col) <= n)"],
             ));
         }
         let text = format!("CHARACTER SET utf8mb4 COLLATE {collation}");
@@ -43,7 +42,19 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
             SqlType::Varchar(Some(n)) => format!("VARCHAR({n}) {text}"),
             SqlType::Boolean => "BOOLEAN".to_string(),
             SqlType::Date => "DATE".to_string(),
-            SqlType::Bytes => "LONGBLOB".to_string(),
+            SqlType::Timestamp { with_tz: false } => {
+                ctx.note(
+                    "create_table.timestamp",
+                    Tier::Conditional,
+                    "-> DATETIME(6): extra fraction digits and time-zone offsets in input are read differently",
+                    Some(Allowance::TimestampInputFormsDiffer),
+                )?;
+                "DATETIME(6)".to_string()
+            }
+            SqlType::Bytes => match c.max_bytes {
+                Some(n) => format!("VARBINARY({n})"),
+                None => "LONGBLOB".to_string(),
+            },
             SqlType::Numeric {
                 precision: Some(p),
                 scale,
@@ -110,6 +121,19 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
             )?;
             def.push_str(&format!(" CHECK ({} IN (0, 1))", m.quote_ident(&c.name)));
         }
+        if matches!(c.ty, SqlType::Date | SqlType::Timestamp { .. }) {
+            ctx.note(
+                "create_table.check",
+                Tier::Emulated,
+                "a CHECK keeps the column to the values the source type allows",
+                None,
+            )?;
+            // MariaDB's default sql_mode stores zero dates and zero parts, which the source rejects.
+            let q = m.quote_ident(&c.name);
+            def.push_str(&format!(
+                " CHECK (YEAR({q}) > 0 AND MONTH({q}) > 0 AND DAYOFMONTH({q}) > 0)"
+            ));
+        }
         parts.push(def);
     }
     let list = |cols: &[String]| {
@@ -123,6 +147,27 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
     }
     for u in &t.unique {
         parts.push(format!("UNIQUE ({})", list(u)));
+    }
+    for f in &t.foreign_keys {
+        if f.table == t.name {
+            return Err(ctx.refuse(
+                "create_table.foreign_key.self",
+                "InnoDB checks each row as it is written, the source at the end of the statement",
+                &[],
+            ));
+        }
+        ctx.note(
+            "create_table.foreign_key",
+            Tier::Exact,
+            "the referenced table must exist, with column types translated the same way",
+            None,
+        )?;
+        parts.push(format!(
+            "FOREIGN KEY ({}) REFERENCES {} ({})",
+            list(&f.columns),
+            m.quote_ident(&f.table),
+            list(&f.references)
+        ));
     }
     let guard = if t.if_not_exists {
         "IF NOT EXISTS "

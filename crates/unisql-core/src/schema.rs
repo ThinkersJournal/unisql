@@ -18,7 +18,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::ast::{Expr, Name, TableRef};
+use crate::ast::{BinaryOp, Expr, FunctionArg, Name, SqlType, TableRef};
 
 /// The class of a column, as far as comparing it is concerned.
 ///
@@ -375,6 +375,39 @@ impl<'a> Scopes<'a> {
     pub fn is_non_text_column(&self, e: &Expr) -> bool {
         self.column(e)
             .is_some_and(|c| !matches!(c.class, ColumnClass::Text | ColumnClass::Unknown))
+    }
+
+    /// True when `e` is known to be a date, time, timestamp or interval: a column the schema
+    /// declares so, a date function or cast, or arithmetic on one of these.
+    pub fn is_temporal(&self, e: &Expr) -> bool {
+        match e {
+            Expr::Nested(x) => self.is_temporal(x),
+            Expr::Column(_) => self
+                .column(e)
+                .and_then(|c| c.declared_type.as_deref())
+                .is_some_and(|t| {
+                    let t = t.to_ascii_lowercase();
+                    ["date", "time", "interval"]
+                        .iter()
+                        .any(|p| t.starts_with(p))
+                }),
+            Expr::Cast { ty, .. } => matches!(ty, SqlType::Date | SqlType::Timestamp { .. }),
+            Expr::Binary {
+                op: BinaryOp::Plus | BinaryOp::Minus,
+                left,
+                right,
+            } => self.is_temporal(left) || self.is_temporal(right),
+            Expr::Function(f) => match f.name.as_str() {
+                "current_date" | "current_time" | "now" | "utc_date" | "utc_timestamp" | "date"
+                | "date_trunc" | "make_interval" => true,
+                "min" | "max" | "coalesce" => f
+                    .args
+                    .iter()
+                    .any(|a| matches!(a, FunctionArg::Expr(x) if self.is_temporal(x))),
+                _ => false,
+            },
+            _ => false,
+        }
     }
 
     /// True when `e` is a (possibly parenthesised) column the schema says is text.

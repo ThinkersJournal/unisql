@@ -132,6 +132,12 @@ pub enum Allowance {
     /// An identity column: on the source an explicit value does not move the sequence, so a later
     /// generated value can collide with it; the target's counter continues after the explicit value.
     IdentityCounterFollowsExplicitValues,
+    /// A SQLite foreign key is enforced only if the application runs `PRAGMA foreign_keys = ON` on
+    /// every connection.
+    ForeignKeysEnabledByConnection,
+    /// A `timestamp` column is a `DATETIME(6)`: input with more than six fraction digits or with a
+    /// time-zone offset is rounded, truncated, converted or rejected differently from PostgreSQL.
+    TimestampInputFormsDiffer,
 }
 
 impl Allowance {
@@ -169,13 +175,17 @@ impl Allowance {
         Allowance::UpsertWhereAsIf,
         Allowance::EpochNowIsStatementStart,
         Allowance::IdentityCounterFollowsExplicitValues,
+        Allowance::ForeignKeysEnabledByConnection,
+        Allowance::TimestampInputFormsDiffer,
     ];
 
     pub fn name(self) -> &'static str {
         match self {
+            Allowance::ForeignKeysEnabledByConnection => "foreign_keys_enabled_by_connection",
             Allowance::IdentityCounterFollowsExplicitValues => {
                 "identity_counter_follows_explicit_values"
             }
+            Allowance::TimestampInputFormsDiffer => "timestamp_input_forms_differ",
             Allowance::NowAsText => "now_as_text",
             Allowance::TimestampAsText => "timestamp_as_text",
             Allowance::EpochWholeSeconds => "epoch_whole_seconds",

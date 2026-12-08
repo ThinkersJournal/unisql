@@ -1,4 +1,4 @@
-sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=68
+sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=69
 PASS hex_literal_compare          same
        -> SELECT "id", '\x41'::bytea = '\x41'::bytea, '\x41'::bytea = '\x42'::bytea, '\x4142'::bytea = '\x4142'::bytea FROM "users"
 PASS date_day_modifier            same
@@ -115,6 +115,7 @@ PASS diverge_division_by_zero     diverges: sqlite returns [[Null]]; postgres er
        -> SELECT 1 / 0
 PASS diverge_bad_cast             diverges: sqlite returns [[Int(0)]]; postgres errors (prepare: db error)
        -> SELECT CAST('abc' AS INTEGER)
+PASS refuse_temporal_arithmetic   refused `temporal_arithmetic`: + and - on a date or time mean different things in the two engines
 PASS refuse_random                refused `fn:random`: no verified mapping for this function on PostgreSQL yet
 PASS refuse_typeof                refused `fn:typeof`: no verified mapping for this function on PostgreSQL yet
 PASS refuse_strftime              refused `fn:strftime`: no verified mapping for this function on PostgreSQL yet

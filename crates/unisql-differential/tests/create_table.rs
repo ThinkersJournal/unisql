@@ -56,11 +56,44 @@ const CASES: &[Case] = &[
         targets: ALL,
     },
     Case {
+        ddl: "CREATE TABLE ct_bin (k bytea PRIMARY KEY CHECK (octet_length(k) <= 4), v bytea CHECK (OCTET_LENGTH(v) <= 2))",
+        probes: &[
+            "INSERT INTO @ VALUES (<abcd>, <ab>)",
+            "INSERT INTO @ VALUES (<abcde>, <a>)",
+            "INSERT INTO @ VALUES (<abcd >, <a>)",
+            "INSERT INTO @ VALUES (<abcd>, <a>)",
+            "INSERT INTO @ VALUES (<ABCD>, NULL)",
+            "INSERT INTO @ VALUES (<ab>, <abc>)",
+            "INSERT INTO @ VALUES (<ab>, <a>)",
+            "INSERT INTO @ VALUES (<ab >, <a>)",
+            "INSERT INTO @ VALUES (NULL, <a>)",
+        ],
+        targets: ALL,
+    },
+    Case {
         ddl: "CREATE TABLE ct_exact (d date, n numeric(5, 2))",
         probes: &[
             "INSERT INTO @ VALUES ('2024-02-29', 999.99)",
             "INSERT INTO @ VALUES ('2023-02-29', 1)",
             "INSERT INTO @ VALUES (NULL, 1000)",
+            "INSERT INTO @ VALUES ('0000-00-00', 1)",
+            "INSERT INTO @ VALUES ('2024-00-10', 1)",
+            "INSERT INTO @ VALUES ('2024-10-00', 1)",
+            "INSERT INTO @ VALUES ('0000-01-01', 1)",
+        ],
+        targets: &["mysql", "mariadb"],
+    },
+    Case {
+        ddl: "CREATE TABLE ct_ts (t timestamp PRIMARY KEY, u timestamp without time zone)",
+        probes: &[
+            "INSERT INTO @ VALUES ('2024-02-29 23:59:59.000001', NULL)",
+            "INSERT INTO @ VALUES ('2024-02-29 23:59:59.000002', '9999-12-31 00:00:00')",
+            "INSERT INTO @ VALUES ('2024-02-29 23:59:59.000001', NULL)",
+            "INSERT INTO @ VALUES ('2023-02-29 00:00:00', NULL)",
+            "INSERT INTO @ VALUES ('2024-01-01 24:00:01', NULL)",
+            "INSERT INTO @ VALUES ('0000-00-00 00:00:00', NULL)",
+            "INSERT INTO @ VALUES ('2024-00-10 00:00:00', NULL)",
+            "INSERT INTO @ VALUES ('0001-01-01 00:00:00', '0000-01-01 00:00:00')",
         ],
         targets: &["mysql", "mariadb"],
     },
@@ -81,7 +114,26 @@ const CASES: &[Case] = &[
         ],
         targets: ALL,
     },
+    // The parent `ct_parent` is created from `PARENT` first.
+    Case {
+        ddl: "CREATE TABLE ct_child (id integer PRIMARY KEY, p integer REFERENCES ct_parent (id), a varchar(3), b bytea CHECK (octet_length(b) <= 2), FOREIGN KEY (a, b) REFERENCES ct_parent (a, b))",
+        probes: &[
+            "INSERT INTO @ (id, p) VALUES (1, 1)",
+            "INSERT INTO @ (id, p) VALUES (2, 9)",
+            "INSERT INTO @ (id, p) VALUES (3, NULL)",
+            "INSERT INTO @ VALUES (4, 1, 'k', <v>)",
+            "INSERT INTO @ VALUES (5, 1, 'K', <v>)",
+            "INSERT INTO @ VALUES (6, 1, 'k', <w>)",
+            "INSERT INTO @ VALUES (7, 1, 'z', NULL)",
+            "DELETE FROM ct_parent WHERE id = 1",
+            "UPDATE ct_parent SET id = 5 WHERE id = 1",
+            "DELETE FROM ct_parent WHERE id = 2",
+        ],
+        targets: ALL,
+    },
 ];
+
+const PARENT: &str = "CREATE TABLE ct_parent (id integer PRIMARY KEY, a varchar(3), b bytea CHECK (octet_length(b) <= 2), UNIQUE (a, b))";
 
 fn env(name: &str, default: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| default.into())
@@ -91,7 +143,7 @@ fn env(name: &str, default: &str) -> String {
 fn behaviour(
     table: &str,
     ddl: &str,
-    probes: &[&str],
+    probes: &[impl AsRef<str>],
     run: &mut dyn FnMut(&str) -> Result<(), String>,
     count: &mut dyn FnMut(&str) -> i64,
 ) -> (Vec<bool>, i64) {
@@ -99,7 +151,7 @@ fn behaviour(
     run(ddl).unwrap_or_else(|e| panic!("{ddl}: {e}"));
     let accepted = probes
         .iter()
-        .map(|p| run(&p.replace('@', table)).is_ok())
+        .map(|p| run(&p.as_ref().replace('@', table)).is_ok())
         .collect();
     let rows = count(&format!("SELECT COUNT(*) FROM {table}"));
     run(&format!("DROP TABLE {table}")).expect("drop");
@@ -123,13 +175,71 @@ fn create_table_behaves_alike() {
     let mut opts = Options::default();
     opts.allow
         .insert(Allowance::IdentityCounterFollowsExplicitValues);
+    opts.allow.insert(Allowance::ForeignKeysEnabledByConnection);
+    opts.allow.insert(Allowance::TimestampInputFormsDiffer);
+    lite.execute_batch("PRAGMA foreign_keys = ON")
+        .expect("pragma");
+    // Parents of `ct_child`, left in place for the whole run (child dropped first on a rerun).
+    let setup = |target: &str, run: &mut dyn FnMut(&str) -> Result<(), String>, row: &str| {
+        let parent = translate(PARENT, "postgres", target, &opts)
+            .map_or_else(|_| PARENT.to_string(), |o| o.sql);
+        let parent = if target == "postgres" {
+            PARENT
+        } else {
+            &parent
+        };
+        for q in [
+            "DROP TABLE IF EXISTS ct_child",
+            "DROP TABLE IF EXISTS ct_parent",
+            parent,
+            row,
+            "INSERT INTO ct_parent (id) VALUES (2)",
+        ] {
+            run(q).unwrap_or_else(|e| panic!("{target} {q}: {e}"));
+        }
+    };
+    let row = "INSERT INTO ct_parent VALUES (1, 'k', 'v')";
+    setup(
+        "postgres",
+        &mut |q| pg.borrow_mut().batch_execute(q).map_err(|e| e.to_string()),
+        row,
+    );
+    setup(
+        "mysql",
+        &mut |q| my.borrow_mut().query_drop(q).map_err(|e| e.to_string()),
+        row,
+    );
+    setup(
+        "mariadb",
+        &mut |q| maria.borrow_mut().query_drop(q).map_err(|e| e.to_string()),
+        row,
+    );
+    setup(
+        "sqlite",
+        &mut |q| lite.execute_batch(q).map_err(|e| e.to_string()),
+        "INSERT INTO ct_parent VALUES (1, 'k', CAST('v' AS BLOB))",
+    );
     let mut failures = Vec::new();
     for case in CASES {
         let table = case.ddl.split_whitespace().nth(2).expect("name");
+        // `<x>` is a binary value: a plain string, except on a SQLite `STRICT` table.
+        let probes = |open: &str, close: &str| -> Vec<String> {
+            case.probes
+                .iter()
+                .map(|p| {
+                    if p.contains("(<") || p.contains(" <") {
+                        p.replace('<', open).replace('>', close)
+                    } else {
+                        p.to_string()
+                    }
+                })
+                .collect()
+        };
+        let (plain, blob) = (probes("'", "'"), probes("CAST('", "' AS BLOB)"));
         let source = behaviour(
             table,
             case.ddl,
-            case.probes,
+            &plain,
             &mut |q| pg.borrow_mut().batch_execute(q).map_err(|e| e.to_string()),
             &mut |q| pg.borrow_mut().query_one(q, &[]).expect("count").get(0),
         );
@@ -145,7 +255,7 @@ fn create_table_behaves_alike() {
                 behaviour(
                     table,
                     &out,
-                    case.probes,
+                    &blob,
                     &mut |q| lite.execute_batch(q).map_err(|e| e.to_string()),
                     &mut |q| lite.query_row(q, [], |r| r.get(0)).expect("count"),
                 )
@@ -154,7 +264,7 @@ fn create_table_behaves_alike() {
                 behaviour(
                     table,
                     &out,
-                    case.probes,
+                    &plain,
                     &mut |q| c.borrow_mut().query_drop(q).map_err(|e| e.to_string()),
                     &mut |q| c.borrow_mut().query_first(q).expect("count").expect("row"),
                 )
@@ -172,10 +282,20 @@ fn create_table_behaves_alike() {
 fn create_table_refuses_what_it_does_not_keep() {
     for sql in [
         "CREATE TEMPORARY TABLE t (a integer)",
-        "CREATE TABLE t (a integer REFERENCES u (id))",
+        "CREATE TABLE t (a integer REFERENCES u)",
+        "CREATE TABLE t (a integer REFERENCES u (id) ON DELETE CASCADE)",
+        "CREATE TABLE t (a integer REFERENCES s.u (id))",
         "CREATE TABLE t (a integer CHECK (a > 0))",
-        "CREATE TABLE t (a integer, FOREIGN KEY (a) REFERENCES u (id))",
+        "CREATE TABLE t (a integer, FOREIGN KEY (a) REFERENCES u (id) ON UPDATE SET NULL)",
+        "CREATE TABLE t (a integer, FOREIGN KEY (a) REFERENCES u (id) DEFERRABLE)",
+        "CREATE TABLE t (a integer, FOREIGN KEY (a) REFERENCES u (id) MATCH FULL)",
+        "CREATE TABLE t (a integer, FOREIGN KEY (b) REFERENCES u (id))",
         "CREATE TABLE t (a timestamptz)",
+        "CREATE TABLE t (a timestamp(3))",
+        "CREATE TABLE t (a bytea CHECK (octet_length(a) < 4))",
+        "CREATE TABLE t (a bytea CHECK (octet_length(a) <= 0))",
+        "CREATE TABLE t (a bytea, b bytea CHECK (octet_length(a) <= 4))",
+        "CREATE TABLE t (a text CHECK (octet_length(a) <= 4))",
         "CREATE TABLE t (a integer DEFAULT 1 + 1)",
         "CREATE TABLE t (a bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY)",
         "CREATE TABLE t AS SELECT 1",

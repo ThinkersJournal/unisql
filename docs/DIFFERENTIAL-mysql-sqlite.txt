@@ -1,4 +1,4 @@
-mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=112
+mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=113
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -146,6 +146,7 @@ PASS adddate_days               same
        -> SELECT "id" FROM "events" WHERE "at" < (datetime(CURRENT_TIMESTAMP, printf('%+f days', (7))))
 PASS subdate_days               same
        -> SELECT "id" FROM "events" WHERE "at" > (datetime(CURRENT_TIMESTAMP, printf('%+f days', (-(3)))))
+PASS refuse_temporal_arithmetic refused `temporal_arithmetic`: + and - on a date or time mean different things in the two engines
 PASS refuse_date_add_month      refused `fn:make_interval.month_year`: make_interval(months => ..): month/year arithmetic differs between the engines
 PASS refuse_interval_month      refused `fn:make_interval.month_year`: make_interval(months => ..): month/year arithmetic differs between the engines
 PASS join_using                 same

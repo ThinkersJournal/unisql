@@ -457,7 +457,11 @@ impl Target for Sqlite {
                 )?;
                 Ok(generic_call(n, args, f.distinct, f.star))
             }
-            "count" | "sum" | "avg" | "coalesce" | "nullif" | "abs" | "length" | "replace"
+            "avg" => {
+                ctx.note("fn:avg", Tier::Emulated, "double precision", None)?;
+                Ok(generic_call(n, args, f.distinct, f.star))
+            }
+            "count" | "sum" | "coalesce" | "nullif" | "abs" | "length" | "replace"
             | "trim" | "ltrim" | "rtrim" | "substr" | "ifnull" => {
                 ctx.note(format!("fn:{n}"), Tier::Exact, "", None)?;
                 Ok(generic_call(n, args, f.distinct, f.star))

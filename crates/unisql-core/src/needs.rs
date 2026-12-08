@@ -381,6 +381,11 @@ impl Walk<'_> {
                     }
                     return;
                 }
+                if matches!(op, BinaryOp::Plus | BinaryOp::Minus)
+                    && (self.scopes.is_temporal(left) || self.scopes.is_temporal(right))
+                {
+                    self.add("temporal_arithmetic");
+                }
                 let numeric = is_numeric(left)
                     || is_numeric(right)
                     || self.scopes.is_non_text_column(left)

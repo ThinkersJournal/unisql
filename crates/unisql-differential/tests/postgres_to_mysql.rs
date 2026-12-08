@@ -789,6 +789,10 @@ fn cases(maria: bool) -> Vec<Case> {
             "SELECT id FROM events WHERE at < now() + interval '7 days'",
         ),
         exp(
+            c("refuse_temporal_arithmetic", "SELECT CURRENT_DATE - 1"),
+            Expect::Refused("temporal_arithmetic"),
+        ),
+        exp(
             c(
                 "refuse_interval_literal_month",
                 "SELECT now() - interval '1 month'",

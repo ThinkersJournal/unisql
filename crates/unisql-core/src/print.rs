@@ -1306,6 +1306,20 @@ impl Printer<'_> {
                 format!("({text})")
             }
             Expr::Binary { op, left, right } => {
+                // `date + 1` or `timestamp - timestamp` is accepted by every engine and means
+                // something different in each, so the operator is not carried across.
+                if matches!(op, BinaryOp::Plus | BinaryOp::Minus)
+                    && c.source != c.target
+                    && !(matches!(c.source, "mysql" | "mariadb")
+                        && matches!(c.target, "mysql" | "mariadb"))
+                    && (c.scopes.is_temporal(left) || c.scopes.is_temporal(right))
+                {
+                    return Err(c.refuse(
+                        "temporal_arithmetic",
+                        "+ and - on a date or time mean different things in the two engines",
+                        &["add or subtract an interval, or compute it in the application"],
+                    ));
+                }
                 let sym = match op {
                     BinaryOp::Eq => "=",
                     BinaryOp::NotEq => "<>",

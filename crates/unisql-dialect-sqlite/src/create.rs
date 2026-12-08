@@ -26,7 +26,7 @@ pub(super) fn create_table(s: &Sqlite, t: &CreateTable, ctx: &mut Ctx) -> R<Stri
             SqlType::Text | SqlType::Varchar(None) => ("TEXT", None),
             SqlType::Varchar(Some(n)) => ("TEXT", Some(format!("length({q}) <= {n}"))),
             SqlType::Boolean => ("INTEGER", Some(format!("{q} IN (0, 1)"))),
-            SqlType::Bytes => ("BLOB", None),
+            SqlType::Bytes => ("BLOB", c.max_bytes.map(|n| format!("length({q}) <= {n}"))),
             other => {
                 return Err(ctx.refuse(
                     &format!("create_table.type.{}", other.leaf()),
@@ -103,6 +103,20 @@ pub(super) fn create_table(s: &Sqlite, t: &CreateTable, ctx: &mut Ctx) -> R<Stri
     }
     for u in &t.unique {
         parts.push(format!("UNIQUE ({})", list(u)));
+    }
+    for f in &t.foreign_keys {
+        ctx.note(
+            "create_table.foreign_key",
+            Tier::Conditional,
+            "enforced only on a connection that ran PRAGMA foreign_keys = ON",
+            Some(Allowance::ForeignKeysEnabledByConnection),
+        )?;
+        parts.push(format!(
+            "FOREIGN KEY ({}) REFERENCES {} ({})",
+            list(&f.columns),
+            s.quote_ident(&f.table),
+            list(&f.references)
+        ));
     }
     let guard = if t.if_not_exists {
         "IF NOT EXISTS "
