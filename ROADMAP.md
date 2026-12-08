@@ -120,8 +120,7 @@ Gaps, by what closing them takes (statement ids in the corpus in parentheses):
   SQLite (no multi-table DELETE there), a comma join on MySQL/MariaDB. Outer joins, `SET` on a joined table and
   `DELETE a, b FROM ..` are refused; the comma form `UPDATE a, b SET ..` is parser-bound.
 - **Reader (not in the IR), would be mappable:**
-  `DEFAULT` as a value (`insert_default`); `INSERT .. AS alias ON DUPLICATE KEY UPDATE a = alias.x`
-  (`upsert_alias`, MySQL 8.0.19+ only); `LIKE BINARY` (sqlparser reads it as a cast to BINARY,
+  `DEFAULT` as a value (`insert_default`); `LIKE BINARY` (sqlparser reads it as a cast to BINARY,
   `not_in_ir:data_type`), unary `~` (unsigned on
   MySQL), `CONVERT(x USING cs)` and `CAST(x AS CHAR(n))`/`BINARY`, `WITH ROLLUP`, three-argument `LOCATE`, `ROUND`/`POWER`/`SQRT`/`GREATEST`/`LEAST` (types or NULL handling differ), bit literals (hex literals are read). `DATE_ADD`/`DATE_SUB(x, INTERVAL n unit)` are **done** (read as `x +/- INTERVAL`).
 - **Reader, parser-bound (sqlparser 0.63.0 rejects the text):** `7 DIV 2`, `LOCK IN SHARE MODE`,
