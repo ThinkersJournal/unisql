@@ -125,6 +125,77 @@ fn bump_param(explicit: Option<u32>, name: Option<&str>) -> u32 {
 
 type R<T> = Result<T, ReadError>;
 
+/// A `WINDOW` definition of the select list being read, and whether `OVER` has named it.
+struct Named {
+    name: String,
+    window: Window,
+    used: bool,
+}
+
+thread_local! {
+    static WINDOWS: RefCell<Vec<Named>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Makes `defs` the visible window definitions until dropped.
+struct WindowScope(Vec<Named>);
+
+impl WindowScope {
+    fn enter(defs: Vec<Named>) -> Self {
+        WindowScope(WINDOWS.with(|w| w.replace(defs)))
+    }
+}
+
+impl Drop for WindowScope {
+    fn drop(&mut self) {
+        let outer = std::mem::take(&mut self.0);
+        WINDOWS.with(|w| w.replace(outer));
+    }
+}
+
+/// `WINDOW name AS (..)` is read by copying the definition into each `OVER name`. Only column
+/// partition and order keys and literal frame bounds: a copy of a parameter or of a volatile
+/// call would not mean what the shared window means.
+fn window_definitions(defs: Vec<sp::NamedWindowDefinition>) -> R<Vec<Named>> {
+    let mut out: Vec<Named> = Vec::new();
+    for sp::NamedWindowDefinition(name, def) in defs {
+        let sp::NamedWindowExpr::WindowSpec(spec) = def else {
+            return no("named_window", "a window defined as another window");
+        };
+        let name = ident(&name);
+        let window = window_spec(spec)?;
+        let plain_bound = |b: &FrameBound| match b {
+            FrameBound::Preceding(Some(e)) | FrameBound::Following(Some(e)) => {
+                matches!(**e, Expr::Literal(_))
+            }
+            _ => true,
+        };
+        let plain = window
+            .partition_by
+            .iter()
+            .chain(window.order_by.iter().map(|o| &o.expr))
+            .all(|e| matches!(e, Expr::Column(_)))
+            && window
+                .frame
+                .as_ref()
+                .is_none_or(|f| plain_bound(&f.start) && f.end.as_ref().is_none_or(plain_bound));
+        if !plain {
+            return no(
+                "named_window",
+                "a WINDOW definition with keys other than columns or bounds other than literals",
+            );
+        }
+        if out.iter().any(|n| n.name == name) {
+            return no("named_window", "a window name defined twice");
+        }
+        out.push(Named {
+            name,
+            window,
+            used: false,
+        });
+    }
+    Ok(out)
+}
+
 fn no<T>(construct: &str, detail: &str) -> R<T> {
     Err(ReadError::NotInIr {
         construct: construct.to_string(),
@@ -780,7 +851,14 @@ fn read_ctes(w: sp::With) -> R<(Vec<Cte>, bool)> {
                 _ => unreachable!(),
             }
         } else {
-            CteBody::Query(Box::new(query(*cq)?))
+            let q = query(*cq)?;
+            if columns.is_empty() && named_by_values(&q.body) {
+                return no(
+                    "values_column_names",
+                    "a VALUES common table expression without a column list",
+                );
+            }
+            CteBody::Query(Box::new(q))
         };
         ctes.push(Cte {
             name: ident(&alias.name),
@@ -792,6 +870,8 @@ fn read_ctes(w: sp::With) -> R<(Vec<Cte>, bool)> {
 }
 
 fn query(q: sp::Query) -> R<Query> {
+    // A nested query does not see the enclosing select list's windows.
+    let _windows = WindowScope::enter(Vec::new());
     let sp::Query {
         with,
         body,
@@ -904,6 +984,12 @@ fn query(q: sp::Query) -> R<Query> {
             limit = Some(expr(l)?);
         }
     }
+    if has_values(&body) && (!order.is_empty() || limit.is_some() || offset.is_some()) {
+        return no(
+            "values_order_limit",
+            "ORDER BY, LIMIT or OFFSET on a query with a VALUES list",
+        );
+    }
     Ok(Query {
         with: ctes,
         recursive,
@@ -976,8 +1062,63 @@ fn set_expr(s: sp::SetExpr) -> R<SetExpr> {
             }
             Ok(q.body)
         }
-        sp::SetExpr::Values(_) => no("values_query", "a bare VALUES query outside INSERT"),
+        sp::SetExpr::Values(v) => values_query(v),
         other => no("set_expr", &head(&other)),
+    }
+}
+
+fn values_query(v: sp::Values) -> R<SetExpr> {
+    let sp::Values {
+        explicit_row,
+        value_keyword,
+        rows,
+    } = v;
+    if value_keyword {
+        return no("values_keyword", "VALUE for VALUES");
+    }
+    // `ROW(..)` is MySQL's spelling of a row; elsewhere it is one composite value.
+    if explicit_row && rules().name != "mysql" {
+        return no("explicit_row", "ROW(..) in VALUES");
+    }
+    let mut out: Vec<Vec<Expr>> = Vec::new();
+    for r in rows {
+        let row = r.content.into_iter().map(expr).collect::<R<Vec<_>>>()?;
+        if out.first().is_some_and(|first| first.len() != row.len()) {
+            return no("values_row_length", "VALUES rows of different lengths");
+        }
+        out.push(row);
+    }
+    // The engines convert a column of mixed types differently.
+    for column in 0..out.first().map_or(0, Vec::len) {
+        let mut kinds = out.iter().filter_map(|row| match &row[column] {
+            Expr::Literal(Literal::Number(_)) => Some(0),
+            Expr::Literal(Literal::String(_)) => Some(1),
+            Expr::Literal(Literal::Bool(_)) => Some(2),
+            _ => None,
+        });
+        if let Some(first) = kinds.next()
+            && kinds.any(|k| k != first)
+        {
+            return no("values_mixed_types", "a VALUES column mixing literal types");
+        }
+    }
+    Ok(SetExpr::Values(out))
+}
+
+/// Whether the column names of this query body would come from a `VALUES` list.
+fn named_by_values(s: &SetExpr) -> bool {
+    match s {
+        SetExpr::Select(_) => false,
+        SetExpr::Values(_) => true,
+        SetExpr::SetOp { left, .. } => named_by_values(left),
+    }
+}
+
+fn has_values(s: &SetExpr) -> bool {
+    match s {
+        SetExpr::Select(_) => false,
+        SetExpr::Values(_) => true,
+        SetExpr::SetOp { left, right, .. } => has_values(left) || has_values(right),
     }
 }
 
@@ -1019,13 +1160,12 @@ fn select(s: sp::Select) -> R<Select> {
         || !cluster_by.is_empty()
         || !distribute_by.is_empty()
         || !sort_by.is_empty()
-        || !named_window.is_empty()
         || qualify.is_some()
         || value_table_mode.is_some()
     {
         return no(
             "select_clause",
-            "a SELECT clause the IR does not represent (TOP/INTO/WINDOW/QUALIFY/hints/...)",
+            "a SELECT clause the IR does not represent (TOP/INTO/QUALIFY/hints/...)",
         );
     }
     let distinct = match distinct {
@@ -1046,8 +1186,17 @@ fn select(s: sp::Select) -> R<Select> {
         sp::GroupByExpr::All(_) => return no("group_by_all", "GROUP BY ALL"),
     };
     let mut proj = Vec::new();
-    for it in projection {
-        proj.push(select_item(it)?);
+    {
+        let _windows = WindowScope::enter(window_definitions(named_window)?);
+        for it in projection {
+            proj.push(select_item(it)?);
+        }
+        if WINDOWS.with(|w| w.borrow().iter().any(|n| !n.used)) {
+            return no(
+                "named_window",
+                "a WINDOW definition the select list does not use",
+            );
+        }
     }
     let mut from_refs = Vec::new();
     for t in from {
@@ -1213,8 +1362,12 @@ fn table_factor(t: sp::TableFactor) -> R<TableRef> {
                 construct: "unaliased_subquery".into(),
                 detail: "PostgreSQL requires an alias on a FROM subquery".into(),
             })?;
+            let q = query(*subquery)?;
+            if named_by_values(&q.body) {
+                return no("values_column_names", "VALUES as a FROM subquery");
+            }
             Ok(TableRef::Subquery {
-                query: Box::new(query(*subquery)?),
+                query: Box::new(q),
                 alias,
                 lateral,
             })
@@ -1421,7 +1574,12 @@ fn insert(i: sp::Insert) -> R<Statement> {
                     }
                     let mut out = Vec::new();
                     for r in rows {
-                        out.push(r.content.into_iter().map(expr).collect::<R<Vec<_>>>()?);
+                        out.push(
+                            r.content
+                                .into_iter()
+                                .map(insert_value)
+                                .collect::<R<Vec<_>>>()?,
+                        );
                     }
                     InsertSource::Values(out)
                 }
@@ -1721,12 +1879,24 @@ fn is_bool(x: sp::Expr, value: bool, negated: bool) -> R<Expr> {
     })
 }
 
+/// A whole item of an `INSERT .. VALUES` row, the one place `DEFAULT` is read.
+fn insert_value(e: sp::Expr) -> R<Expr> {
+    match e {
+        sp::Expr::Identifier(i) if is_default_keyword(&i) => Ok(Expr::DefaultValue),
+        e => expr(e),
+    }
+}
+
+fn is_default_keyword(i: &sp::Ident) -> bool {
+    i.quote_style.is_none() && i.value.eq_ignore_ascii_case("default")
+}
+
 fn expr(e: sp::Expr) -> R<Expr> {
     use sp::Expr as E;
     Ok(match e {
         // `DEFAULT` in VALUES / SET is parsed as an identifier; as a column it would be written
         // quoted and mean something else (PostgreSQL rejects it, MySQL would read a column).
-        E::Identifier(i) if i.quote_style.is_none() && i.value.eq_ignore_ascii_case("default") => {
+        E::Identifier(i) if is_default_keyword(&i) => {
             return no("default_value", "DEFAULT as a value is not in the IR");
         }
         E::Identifier(i) => Expr::Column(Name::simple(ident(&i))),
@@ -2396,11 +2566,23 @@ fn function(f: sp::Function) -> R<Expr> {
     }
     let over = match over {
         None => None,
-        Some(sp::WindowType::NamedWindow(_)) => {
-            return no(
-                "named_window",
-                "OVER w (a WINDOW clause) is not in the IR yet",
-            );
+        Some(sp::WindowType::NamedWindow(name)) => {
+            let name = ident(&name);
+            let found = WINDOWS.with(|w| {
+                w.borrow_mut().iter_mut().find(|n| n.name == name).map(|n| {
+                    n.used = true;
+                    n.window.clone()
+                })
+            });
+            match found {
+                Some(window) => Some(window),
+                None => {
+                    return no(
+                        "named_window",
+                        "OVER w outside the select list that defines w",
+                    );
+                }
+            }
         }
         Some(sp::WindowType::WindowSpec(spec)) => Some(window_spec(spec)?),
     };

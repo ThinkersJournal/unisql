@@ -50,9 +50,9 @@ measurements are `docs/{POSTGRESQL,MYSQL,SQLITE}-STATEMENTS.md`.
 3. **Parameter and result types from a schema**, without sqlx offline records; `schema_from_ddl` is the start.
 4. **`CREATE TABLE` from MySQL, MariaDB and SQLite**, and to PostgreSQL (a first MySQL/MariaDB subset done; their `DATE`, table-level foreign keys and `AUTO_INCREMENT` done; booleans stay refused: `BOOLEAN` is an integer type that takes `TRUE` and other values, and no PostgreSQL column keeps both, so a mapping would change which inserts work; revisit when a consumer asks); timestamps (`timestamp` to MySQL/MariaDB done; SQLite `date` and `timestamp` as canonical text done; `timestamptz` open; `uuid` from PostgreSQL done; SQLite `STRICT` tables to PostgreSQL done, rowid keys included), JSON (`json` to MySQL and SQLite done; `jsonb` open), `CHECK` (foreign keys without actions and one-column comparisons in `CHECK`: done from PostgreSQL).
 5. **Targets that are thin:** SQLite as a target for date arithmetic (`concat()` of text done); MySQL/MariaDB and SQLite as sources
-   for functions (SQLite date modifiers: whole days, months, years and start of month or year, chained up to three, to PostgreSQL done; other modifiers, and any of them to MySQL, open); upsert from MySQL.
+   for functions (SQLite date modifiers: whole days, months, years and start of day, month or year and `weekday N`, chained up to three, to PostgreSQL done; other modifiers, and any of them to MySQL, open); upsert from MySQL.
 6. **Unread data statements and clauses:** multi-table `UPDATE`/`DELETE`, index hints, `STRAIGHT_JOIN`, `JSON_TABLE`,
-   `WINDOW`, `LOCK IN SHARE MODE`, `TABLE`, `VALUES`.
+   `WINDOW` (done for column keys in the select list), `LOCK IN SHARE MODE`, `TABLE`, `VALUES` (done where its column names cannot be referred to, without `ORDER BY`/`LIMIT`).
 7. **Other statements** (`ALTER`, `DROP`, `CREATE INDEX`, views, transaction control): not planned while D6 keeps
    migrations with the caller; listed so the measured gap is not read as an oversight.
 
@@ -120,8 +120,7 @@ Gaps, by what closing them takes (statement ids in the corpus in parentheses):
   SQLite (no multi-table DELETE there), a comma join on MySQL/MariaDB. Outer joins, `SET` on a joined table and
   `DELETE a, b FROM ..` are refused; the comma form `UPDATE a, b SET ..` is parser-bound.
 - **Reader (not in the IR), would be mappable:**
-  `DEFAULT` as a value (`insert_default`); `INSERT .. AS alias ON DUPLICATE KEY UPDATE a = alias.x`
-  (`upsert_alias`, MySQL 8.0.19+ only); `LIKE BINARY` (sqlparser reads it as a cast to BINARY,
+  `LIKE BINARY` (sqlparser reads it as a cast to BINARY,
   `not_in_ir:data_type`), unary `~` (unsigned on
   MySQL), `CONVERT(x USING cs)` and `CAST(x AS CHAR(n))`/`BINARY`, `WITH ROLLUP`, three-argument `LOCATE`, `ROUND`/`POWER`/`SQRT`/`GREATEST`/`LEAST` (types or NULL handling differ), bit literals (hex literals are read). `DATE_ADD`/`DATE_SUB(x, INTERVAL n unit)` are **done** (read as `x +/- INTERVAL`).
 - **Reader, parser-bound (sqlparser 0.63.0 rejects the text):** `7 DIV 2`, `LOCK IN SHARE MODE`,

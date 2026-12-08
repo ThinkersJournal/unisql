@@ -18,9 +18,9 @@ Statements listed: 117. Example forms: 160.
 
 | target | statements with at least one form translated | forms translated |
 |---|---|---|
-| postgres | 4 of 117 | 22 of 160 |
-| sqlite | 5 of 117 | 21 of 160 |
-| mariadb | 5 of 117 | 21 of 160 |
+| postgres | 5 of 117 | 23 of 160 |
+| sqlite | 6 of 117 | 22 of 160 |
+| mariadb | 6 of 117 | 22 of 160 |
 
 ## By statement (forms translated / forms listed)
 
@@ -141,7 +141,7 @@ Statements listed: 117. Example forms: 160.
 | UNLOCK TABLES | 0/1 | 0/1 | 0/1 |
 | UPDATE | 2/6 | 2/6 | 1/6 |
 | USE | 0/1 | 0/1 | 0/1 |
-| VALUES | 0/1 | 0/1 | 0/1 |
+| VALUES | 1/1 | 1/1 | 1/1 |
 | XA | 0/1 | 0/1 | 0/1 |
 
 ## Every form
@@ -266,7 +266,7 @@ Statements listed: 117. Example forms: 160.
 | SELECT | PARTITION | `SELECT a FROM t PARTITION (p0)` | not read | not read | not read |
 | SELECT | GROUP BY HAVING | `SELECT b, COUNT(*) FROM t GROUP BY b HAVING COUNT(*) > 1` | yes | yes | yes |
 | SELECT | WITH ROLLUP | `SELECT b, COUNT(*) FROM t GROUP BY b WITH ROLLUP` | yes | refused | yes |
-| SELECT | WINDOW clause | `SELECT SUM(a) OVER w FROM t WINDOW w AS (ORDER BY a)` | not read | not read | not read |
+| SELECT | WINDOW clause | `SELECT SUM(a) OVER w FROM t WINDOW w AS (ORDER BY a)` | refused | refused | refused |
 | SELECT | UNION | `SELECT a FROM t UNION SELECT a FROM u` | yes | yes | yes |
 | SELECT | INTERSECT | `SELECT a FROM t INTERSECT SELECT a FROM u` | yes | yes | yes |
 | SELECT | EXCEPT | `SELECT a FROM t EXCEPT SELECT a FROM u` | yes | yes | yes |
@@ -306,5 +306,5 @@ Statements listed: 117. Example forms: 160.
 | UPDATE | IGNORE | `UPDATE IGNORE t SET a = 1` | not read | not read | not read |
 | UPDATE | WITH | `WITH c AS (SELECT 1 AS x) UPDATE t SET b = 'x' WHERE a IN (SELECT x FROM c)` | yes | yes | refused |
 | USE | basic | `USE d` | not read | not read | not read |
-| VALUES | rows | `VALUES ROW(1, 'a'), ROW(2, 'b')` | not read | not read | not read |
+| VALUES | rows | `VALUES ROW(1, 'a'), ROW(2, 'b')` | yes | yes | yes |
 | XA | basic | `XA START 'x'` | not read | not read | not read |

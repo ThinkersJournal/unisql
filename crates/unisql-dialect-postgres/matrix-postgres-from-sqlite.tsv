@@ -16,11 +16,13 @@ construct	fn:current_date.date_as_text	postgres	16.15	lc_collate=C;schema=none	y
 construct	fn:date	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::date_chained_modifiers		sqlite
 construct	fn:date.days	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=sqlite-to-postgres;test=sqlite-to-postgres::date_chained_modifiers	diverges from the strict contract unless accepted: allowance=lenient_cast	sqlite
 construct	fn:date.days.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=sqlite-to-postgres;test=sqlite-to-postgres::date_chained_modifiers	allowance=lenient_cast	sqlite
-construct	fn:date.modifier	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=sqlite-to-postgres;test=sqlite-to-postgres::refuse_date_weekday_modifier	only up to three literal modifiers ('+N days', months or years, 'start of month' or 'start of year') are verified	sqlite
+construct	fn:date.modifier	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=sqlite-to-postgres;test=sqlite-to-postgres::refuse_date_weekday_modifier	only up to three literal modifiers ('+N days', months or years, 'start of day', 'start of month', 'start of year' or 'weekday N') are verified	sqlite
 construct	fn:date.months	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=sqlite-to-postgres;test=sqlite-to-postgres::date_chained_modifiers	diverges from the strict contract unless accepted: allowance=lenient_cast	sqlite
 construct	fn:date.months.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=sqlite-to-postgres;test=sqlite-to-postgres::date_chained_modifiers	allowance=lenient_cast	sqlite
 construct	fn:date.start_of	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=sqlite-to-postgres;test=sqlite-to-postgres::date_chained_modifiers	diverges from the strict contract unless accepted: allowance=lenient_cast	sqlite
 construct	fn:date.start_of.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=sqlite-to-postgres;test=sqlite-to-postgres::date_chained_modifiers	allowance=lenient_cast	sqlite
+construct	fn:date.weekday	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=sqlite-to-postgres;test=sqlite-to-postgres::date_weekday_modifier	diverges from the strict contract unless accepted: allowance=lenient_cast	sqlite
+construct	fn:date.weekday.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=sqlite-to-postgres;test=sqlite-to-postgres::date_weekday_modifier	allowance=lenient_cast	sqlite
 construct	fn:length	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::string_funcs		sqlite
 construct	fn:lower	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::string_funcs		sqlite
 construct	fn:ltrim	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::string_funcs		sqlite
@@ -52,7 +54,7 @@ construct	order_by	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=sqlite
 construct	order_by.text_collation	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=sqlite-to-postgres;test=sqlite-to-postgres::group_concat_ordered	allowance=text_collation	sqlite
 construct	ordered_comparison	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=sqlite-to-postgres;test=sqlite-to-postgres::arith_case	diverges from the strict contract unless accepted: allowance=text_collation	sqlite
 construct	ordered_comparison.text_collation	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=sqlite-to-postgres;test=sqlite-to-postgres::arith_case	allowance=text_collation	sqlite
-construct	recursive_cte	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::with_recursive		sqlite
+construct	recursive_cte	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::values_recursive_anchor		sqlite
 construct	replace_into	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=sqlite-to-postgres;test=sqlite-to-postgres::refuse_or_replace_no_schema	REPLACE INTO deletes conflicting rows; this target has no such statement. It can be written as an upsert only when the schema states the table's complete column list and exactly one unique key	sqlite
 construct	returning	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::insert_returning		sqlite
 construct	returning.update	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::update_returning		sqlite
@@ -60,4 +62,5 @@ construct	temporal_arithmetic	postgres	16.15	lc_collate=C;schema=none	no	missing
 construct	text_comparison	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::agg_filter		sqlite
 construct	trim	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::string_funcs		sqlite
 construct	upsert	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::upsert		sqlite
+construct	values_query	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::values_cte		sqlite
 construct	window_function	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::window_rank		sqlite

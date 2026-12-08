@@ -443,7 +443,7 @@ impl Printer<'_> {
             // ORDER BY of a plain SELECT sees that SELECT's FROM tables (the scope was left with it).
             let from = match &q.body {
                 SetExpr::Select(sel) => Some(&sel.from),
-                SetExpr::SetOp { .. } => None,
+                SetExpr::SetOp { .. } | SetExpr::Values(_) => None,
             };
             if let Some(f) = from {
                 c.scopes.push_from(f);
@@ -475,7 +475,7 @@ impl Printer<'_> {
         self.t.row_lock(l, c)?;
         let mut out = String::from(match l.strength {
             RowLock::Update => " FOR UPDATE",
-            RowLock::Share => " FOR SHARE",
+            RowLock::Share => self.t.shared_lock_clause(),
         });
         if let Some(of) = &l.of {
             let parts: Vec<String> = of.0.iter().map(|p| self.id(p)).collect();
@@ -527,9 +527,24 @@ impl Printer<'_> {
         Ok(parts.join(", "))
     }
 
+    /// `(a, b), (c, d)`, each row preceded by `keyword`.
+    fn value_rows(&self, keyword: &str, rows: &[Vec<Expr>], c: &mut Ctx) -> R<String> {
+        let mut out = Vec::new();
+        for r in rows {
+            let es = r.iter().map(|e| self.expr(e, c)).collect::<R<Vec<_>>>()?;
+            out.push(format!("{keyword}({})", es.join(", ")));
+        }
+        Ok(out.join(", "))
+    }
+
     fn set_expr(&self, s: &SetExpr, c: &mut Ctx) -> R<String> {
         match s {
             SetExpr::Select(sel) => self.select(sel, c),
+            SetExpr::Values(rows) => {
+                c.note("values_query", Tier::Exact, "", None)?;
+                let row = self.t.values_row_keyword();
+                Ok(format!("VALUES {}", self.value_rows(row, rows, c)?))
+            }
             SetExpr::SetOp {
                 op,
                 all,
@@ -785,12 +800,7 @@ impl Printer<'_> {
             InsertSource::DefaultValues => out.push_str(" DEFAULT VALUES"),
             InsertSource::Query(q) => out.push_str(&format!(" {}", self.query(q, c)?)),
             InsertSource::Values(rows) => {
-                let mut rs = Vec::new();
-                for r in rows {
-                    let es = r.iter().map(|e| self.expr(e, c)).collect::<R<Vec<_>>>()?;
-                    rs.push(format!("({})", es.join(", ")));
-                }
-                out.push_str(&format!(" VALUES {}", rs.join(", ")));
+                out.push_str(&format!(" VALUES {}", self.value_rows("", rows, c)?));
             }
         }
         if i.replace && replace_native.is_some() {
@@ -1206,6 +1216,7 @@ impl Printer<'_> {
                 )
             }
             Expr::Column(n) => self.name(n),
+            Expr::DefaultValue => self.t.default_value(c)?,
             Expr::Literal(l) => match l {
                 Literal::Null => "NULL".to_string(),
                 Literal::Bool(b) => self.t.bool_literal(*b, c)?,

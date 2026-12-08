@@ -329,6 +329,27 @@ fn cases() -> Vec<Case> {
             "SELECT id FROM users EXCEPT SELECT user_id FROM orders",
             &[],
         ),
+        c("values_query", "VALUES (1, 'a'), (2, 'b'), (3, NULL)", &[]),
+        c(
+            "values_cte",
+            "WITH v(n, label) AS (VALUES (1, 'one'), (2, 'two')) SELECT u.name, v.label FROM users u JOIN v ON v.n = u.id",
+            &[],
+        ),
+        c(
+            "values_union",
+            "SELECT id FROM users WHERE id = 1 UNION ALL VALUES (7), (8)",
+            &[],
+        ),
+        c(
+            "values_in",
+            "SELECT id FROM users WHERE id IN (VALUES (1), (3))",
+            &[],
+        ),
+        c(
+            "values_recursive_anchor",
+            "WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM t WHERE n < 5) SELECT n FROM t",
+            &[],
+        ),
         c(
             "cte",
             "WITH big AS (SELECT user_id, sum(amount) AS total FROM orders GROUP BY user_id) SELECT u.name, big.total FROM users u JOIN big ON big.user_id = u.id",
@@ -419,6 +440,14 @@ fn cases() -> Vec<Case> {
                 vec![Param::Int(7), Param::Text("gus")],
             ),
             "SELECT id, name, active FROM users WHERE id = 7",
+        ),
+        exp(
+            c(
+                "refuse_insert_default",
+                "INSERT INTO users (id, name, city) VALUES (9, 'gus', DEFAULT)",
+                &[],
+            ),
+            Expect::Refused("insert.default_value"),
         ),
         c(
             "insert_returning",
@@ -1061,13 +1090,18 @@ fn cases() -> Vec<Case> {
             c("ir_json_path_op", "SELECT data #> '{o,k}' FROM docs", &[]),
             Expect::Refused("json_path"),
         ),
+        c(
+            "named_window",
+            "SELECT id, sum(amount) OVER w, count(*) OVER w FROM orders WINDOW w AS (ORDER BY id)",
+            COLL,
+        ),
         exp(
             c(
-                "ir_named_window",
-                "SELECT id, sum(amount) OVER w FROM orders WINDOW w AS (ORDER BY id)",
+                "ir_named_window_unused",
+                "SELECT id FROM orders WINDOW w AS (ORDER BY id)",
                 &[],
             ),
-            Expect::NotInIr("select_clause"),
+            Expect::NotInIr("named_window"),
         ),
         // ---- array parameters: `= ANY($1)` binds as JSON text on SQLite (ParamBinding::JsonArrayText)
         p(

@@ -138,6 +138,9 @@ pub enum CteBody {
 #[derive(Clone, Debug, PartialEq)]
 pub enum SetExpr {
     Select(Box<Select>),
+    /// A `VALUES (..), (..)` query. Its column names differ between engines, so a reader must not
+    /// build one where they can be referred to.
+    Values(Vec<Vec<Expr>>),
     SetOp {
         op: SetOp,
         all: bool,
@@ -327,6 +330,8 @@ pub enum Expr {
     /// `a`, `t.a`, `s.t.a`
     Column(Name),
     Literal(Literal),
+    /// `DEFAULT` as a whole value of an `INSERT .. VALUES` row: the column's declared default.
+    DefaultValue,
     /// Positional parameter, **1-based** and dialect-neutral. A writer chooses `$n` or `?n`.
     Param(u32),
     Unary {

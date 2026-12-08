@@ -199,6 +199,12 @@ pub trait Target {
         format!("${n}")
     }
 
+    /// `DEFAULT` as an inserted value.
+    fn default_value(&self, ctx: &mut Ctx) -> R<String> {
+        ctx.note("insert.default_value", Tier::Exact, "", None)?;
+        Ok("DEFAULT".to_string())
+    }
+
     fn bool_literal(&self, b: bool, _ctx: &mut Ctx) -> R<String> {
         Ok(if b { "TRUE" } else { "FALSE" }.to_string())
     }
@@ -363,6 +369,16 @@ pub trait Target {
     /// A row-locking clause. The default (PostgreSQL) gives every form; each form is its own leaf:
     /// `row_lock` (FOR UPDATE), `row_lock.share`, `row_lock.of`, `row_lock.nowait`,
     /// `row_lock.skip_locked`.
+    /// What precedes each row of a `VALUES` query (not of `INSERT .. VALUES`).
+    fn values_row_keyword(&self) -> &'static str {
+        ""
+    }
+
+    /// The clause, with its leading space, that takes a shared row lock.
+    fn shared_lock_clause(&self) -> &'static str {
+        " FOR SHARE"
+    }
+
     fn row_lock(&self, lock: &RowLockClause, ctx: &mut Ctx) -> R<()> {
         note_row_lock_leaves(lock, ctx)
     }
@@ -757,15 +773,28 @@ pub fn literal_month_shift(f: &Function, i: usize) -> Option<i32> {
     n.parse::<i32>().ok()?.checked_mul(per_unit)
 }
 
-/// The argument at `i` when it is the SQLite date modifier `'start of month'` or
+/// The argument at `i` when it is the SQLite date modifier `'start of day'`, `'start of month'` or
 /// `'start of year'`, as that unit.
 pub fn literal_start_of(f: &Function, i: usize) -> Option<&'static str> {
     match f.args.get(i) {
         Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) => match s.as_str() {
+            "start of day" => Some("day"),
             "start of month" => Some("month"),
             "start of year" => Some("year"),
             _ => None,
         },
+        _ => None,
+    }
+}
+
+/// The argument at `i` when it is the SQLite date modifier `'weekday N'`, as `N`
+/// (0 is Sunday, 6 is Saturday).
+pub fn literal_weekday(f: &Function, i: usize) -> Option<u8> {
+    let Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) = f.args.get(i) else {
+        return None;
+    };
+    match s.strip_prefix("weekday ")?.as_bytes() {
+        [n @ b'0'..=b'6'] => Some(n - b'0'),
         _ => None,
     }
 }

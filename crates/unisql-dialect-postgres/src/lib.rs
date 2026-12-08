@@ -40,14 +40,16 @@ const MAX_DATE_MODIFIERS: usize = 3;
 fn refuse_date_modifier(ctx: &mut Ctx) -> Untranslatable {
     ctx.refuse(
         "fn:date.modifier",
-        "only up to three literal modifiers ('+N days', months or years, 'start of month' or 'start of year') are verified",
+        "only up to three literal modifiers ('+N days', months or years, 'start of day', 'start of month', 'start of year' or 'weekday N') are verified",
         &["use such modifiers, or do the date arithmetic in the application"],
     )
 }
 
 /// SQLite `date(x, m1, ..)`: each modifier applies to the date the one before it gave.
 fn sqlite_date_modifiers(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
-    use unisql_core::target::{literal_day_shift, literal_month_shift, literal_start_of};
+    use unisql_core::target::{
+        literal_day_shift, literal_month_shift, literal_start_of, literal_weekday,
+    };
     let mut d = format!("CAST({arg} AS DATE)");
     for i in 1..f.args.len() {
         let (leaf, text) = if let Some(days) = literal_day_shift(f, i) {
@@ -69,7 +71,16 @@ fn sqlite_date_modifiers(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
             d = format!("CAST(DATE_TRUNC('{unit}', CAST({d} AS TIMESTAMP)) AS DATE)");
             (
                 "fn:date.start_of",
-                "-> the date truncated to the month or year, as YYYY-MM-DD text like the source; an unparsable operand is NULL in the source and an error here",
+                "-> the date truncated to the day, month or year, as YYYY-MM-DD text like the source; an unparsable operand is NULL in the source and an error here",
+            )
+        } else if let Some(day) = literal_weekday(f, i) {
+            d = format!(
+                "({d} + MOD({} - CAST(EXTRACT(DOW FROM {d}) AS INTEGER), 7))",
+                day + 7
+            );
+            (
+                "fn:date.weekday",
+                "-> the date moved forward to that weekday, unchanged when it already is one; an unparsable operand is NULL in the source and an error here",
             )
         } else {
             return Err(refuse_date_modifier(ctx));

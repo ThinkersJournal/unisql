@@ -18,9 +18,9 @@ Statements listed: 185. Example forms: 246.
 
 | target | statements with at least one form translated | forms translated |
 |---|---|---|
-| sqlite | 5 of 185 | 36 of 246 |
-| mysql | 5 of 185 | 29 of 246 |
-| mariadb | 5 of 185 | 27 of 246 |
+| sqlite | 6 of 185 | 37 of 246 |
+| mysql | 6 of 185 | 31 of 246 |
+| mariadb | 6 of 185 | 30 of 246 |
 
 ## By statement (forms translated / forms listed)
 
@@ -175,7 +175,7 @@ Statements listed: 185. Example forms: 246.
 | FETCH | 0/1 | 0/1 | 0/1 |
 | GRANT | 0/1 | 0/1 | 0/1 |
 | IMPORT FOREIGN SCHEMA | 0/1 | 0/1 | 0/1 |
-| INSERT | 7/11 | 3/11 | 4/11 |
+| INSERT | 7/11 | 4/11 | 5/11 |
 | LISTEN | 0/1 | 0/1 | 0/1 |
 | LOAD | 0/1 | 0/1 | 0/1 |
 | LOCK | 0/1 | 0/1 | 0/1 |
@@ -196,7 +196,7 @@ Statements listed: 185. Example forms: 246.
 | ROLLBACK TO SAVEPOINT | 0/1 | 0/1 | 0/1 |
 | SAVEPOINT | 0/1 | 0/1 | 0/1 |
 | SECURITY LABEL | 0/1 | 0/1 | 0/1 |
-| SELECT | 19/37 | 19/37 | 17/37 |
+| SELECT | 19/37 | 19/37 | 18/37 |
 | SELECT INTO | 0/1 | 0/1 | 0/1 |
 | SET | 0/1 | 0/1 | 0/1 |
 | SET CONSTRAINTS | 0/1 | 0/1 | 0/1 |
@@ -209,7 +209,7 @@ Statements listed: 185. Example forms: 246.
 | UNLISTEN | 0/1 | 0/1 | 0/1 |
 | UPDATE | 5/8 | 3/8 | 2/8 |
 | VACUUM | 0/1 | 0/1 | 0/1 |
-| VALUES | 0/2 | 0/2 | 0/2 |
+| VALUES | 1/2 | 1/2 | 1/2 |
 | WAIT | 0/1 | 0/1 | 0/1 |
 
 ## Every form
@@ -372,7 +372,7 @@ Statements listed: 185. Example forms: 246.
 | GRANT | basic | `GRANT SELECT ON t TO r` | not read | not read | not read |
 | IMPORT FOREIGN SCHEMA | basic | `IMPORT FOREIGN SCHEMA s FROM SERVER srv INTO public` | not read | not read | not read |
 | INSERT | VALUES | `INSERT INTO t (a, b) VALUES (1, 'x'), (2, 'y')` | yes | yes | yes |
-| INSERT | DEFAULT keyword | `INSERT INTO t (a, b) VALUES (1, DEFAULT)` | not read | not read | not read |
+| INSERT | DEFAULT keyword | `INSERT INTO t (a, b) VALUES (1, DEFAULT)` | refused | yes | yes |
 | INSERT | query | `INSERT INTO t (a, b) SELECT a, b FROM u` | yes | yes | yes |
 | INSERT | DEFAULT VALUES | `INSERT INTO t DEFAULT VALUES` | yes | yes | yes |
 | INSERT | OVERRIDING | `INSERT INTO t (a) OVERRIDING SYSTEM VALUE VALUES (1)` | not read | not read | not read |
@@ -424,7 +424,7 @@ Statements listed: 185. Example forms: 246.
 | SELECT | ROLLUP | `SELECT b, count(*) FROM t GROUP BY ROLLUP (b)` | not read | not read | not read |
 | SELECT | CUBE | `SELECT b, count(*) FROM t GROUP BY CUBE (b)` | not read | not read | not read |
 | SELECT | GROUPING SETS | `SELECT b, count(*) FROM t GROUP BY GROUPING SETS ((b), ())` | not read | not read | not read |
-| SELECT | WINDOW clause | `SELECT sum(a) OVER w FROM t WINDOW w AS (ORDER BY a)` | not read | not read | not read |
+| SELECT | WINDOW clause | `SELECT sum(a) OVER w FROM t WINDOW w AS (ORDER BY a)` | refused | refused | refused |
 | SELECT | window frame | `SELECT sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) FROM t` | refused | refused | refused |
 | SELECT | UNION | `SELECT 1 UNION SELECT 2` | yes | yes | yes |
 | SELECT | UNION ALL | `SELECT 1 UNION ALL SELECT 2` | yes | yes | yes |
@@ -434,7 +434,7 @@ Statements listed: 185. Example forms: 246.
 | SELECT | LIMIT OFFSET | `SELECT a FROM t ORDER BY a LIMIT 5 OFFSET 2` | refused | refused | refused |
 | SELECT | FETCH FIRST | `SELECT a FROM t ORDER BY a FETCH FIRST 5 ROWS ONLY` | not read | not read | not read |
 | SELECT | FOR UPDATE | `SELECT a FROM t FOR UPDATE` | refused | yes | yes |
-| SELECT | FOR SHARE SKIP LOCKED | `SELECT a FROM t FOR SHARE SKIP LOCKED` | refused | yes | refused |
+| SELECT | FOR SHARE SKIP LOCKED | `SELECT a FROM t FOR SHARE SKIP LOCKED` | refused | yes | yes |
 | SELECT | TABLE | `TABLE t` | not read | not read | not read |
 | SELECT | WITH | `WITH c AS (SELECT 1 AS x) SELECT x FROM c` | yes | yes | yes |
 | SELECT | WITH RECURSIVE | `WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 3) SELECT x FROM c` | yes | yes | yes |
@@ -459,6 +459,6 @@ Statements listed: 185. Example forms: 246.
 | UPDATE | WHERE CURRENT OF | `UPDATE t SET b = 'x' WHERE CURRENT OF cur` | not read | not read | not read |
 | UPDATE | RETURNING | `UPDATE t SET b = 'x' RETURNING a` | yes | refused | refused |
 | VACUUM | basic | `VACUUM t` | not read | not read | not read |
-| VALUES | rows | `VALUES (1, 'a'), (2, 'b')` | not read | not read | not read |
+| VALUES | rows | `VALUES (1, 'a'), (2, 'b')` | yes | yes | yes |
 | VALUES | ORDER BY LIMIT | `VALUES (2), (1) ORDER BY 1 LIMIT 1` | not read | not read | not read |
 | WAIT | basic | `WAIT FOR LSN '0/0'` | not read | not read | not read |

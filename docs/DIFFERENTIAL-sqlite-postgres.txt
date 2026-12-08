@@ -1,4 +1,4 @@
-sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=72
+sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=78
 PASS hex_literal_compare          same
        -> SELECT "id", '\x41'::bytea = '\x41'::bytea, '\x41'::bytea = '\x42'::bytea, '\x4142'::bytea = '\x4142'::bytea FROM "users"
 PASS date_day_modifier            same
@@ -6,10 +6,12 @@ PASS date_day_modifier            same
 PASS date_month_modifier          same
        -> SELECT "id", TO_CHAR((CAST(DATE_TRUNC('month', CAST(CAST('2024-01-31' AS DATE) AS TIMESTAMP)) + MAKE_INTERVAL(months => 1) AS DATE) + (CAST(EXTRACT(DAY FROM CAST('2024-01-31' AS DATE)) AS INTEGER) - 1)), 'YYYY-MM-DD'), TO_CHAR((CAST(DATE_TRUNC('month', CAST(CAST('2023-01-31' AS DATE) AS TIMESTAMP)) + MAKE_INTERVAL(months => 1) AS DATE) + (CAST(EXTRACT(DAY FROM CAST('2023-01-31' AS DATE)) AS INTEGER) - 1)), 'YYYY-MM-DD'), TO_CHAR((CAST(DATE_TRUNC('month', CAST(CAST('2024-03-31' AS DATE) AS TIMESTAMP)) + MAKE_INTERVAL(months => -1) AS DATE) + (CAST(EXTRACT(DAY FROM CAST('2024-03-31' AS DATE)) AS INTEGER) - 1)), 'YYYY-MM-DD'), TO_CHAR((CAST(DATE_TRUNC('month', CAST(CAST('2024-02-29' AS DATE) AS TIMESTAMP)) + MAKE_INTERVAL(months => 12) AS DATE) + (CAST(EXTRACT(DAY FROM CAST('2024-02-29' AS DATE)) AS INTEGER) - 1)), 'YYYY-MM-DD'), TO_CHAR((CAST(DATE_TRUNC('month', CAST(CAST('2024-02-29' AS DATE) AS TIMESTAMP)) + MAKE_INTERVAL(months => -48) AS DATE) + (CAST(EXTRACT(DAY FROM CAST('2024-02-29' AS DATE)) AS INTEGER) - 1)), 'YYYY-MM-DD'), TO_CHAR((CAST(DATE_TRUNC('month', CAST(CAST('2023-11-30 23:59:59' AS DATE) AS TIMESTAMP)) + MAKE_INTERVAL(months => 3) AS DATE) + (CAST(EXTRACT(DAY FROM CAST('2023-11-30 23:59:59' AS DATE)) AS INTEGER) - 1)), 'YYYY-MM-DD'), TO_CHAR((CAST(DATE_TRUNC('month', CAST(CAST('2024-05-15' AS DATE) AS TIMESTAMP)) + MAKE_INTERVAL(months => -17) AS DATE) + (CAST(EXTRACT(DAY FROM CAST('2024-05-15' AS DATE)) AS INTEGER) - 1)), 'YYYY-MM-DD') FROM "users"
 PASS date_start_of_modifier       same
-       -> SELECT "id", TO_CHAR(CAST(DATE_TRUNC('month', CAST(CAST('2024-02-29' AS DATE) AS TIMESTAMP)) AS DATE), 'YYYY-MM-DD'), TO_CHAR(CAST(DATE_TRUNC('year', CAST(CAST('2024-02-29 23:59:59' AS DATE) AS TIMESTAMP)) AS DATE), 'YYYY-MM-DD'), TO_CHAR(CAST(DATE_TRUNC('month', CAST(CAST('2023-01-01' AS DATE) AS TIMESTAMP)) AS DATE), 'YYYY-MM-DD') FROM "users"
+       -> SELECT "id", TO_CHAR(CAST(DATE_TRUNC('month', CAST(CAST('2024-02-29' AS DATE) AS TIMESTAMP)) AS DATE), 'YYYY-MM-DD'), TO_CHAR(CAST(DATE_TRUNC('year', CAST(CAST('2024-02-29 23:59:59' AS DATE) AS TIMESTAMP)) AS DATE), 'YYYY-MM-DD'), TO_CHAR(CAST(DATE_TRUNC('month', CAST(CAST('2023-01-01' AS DATE) AS TIMESTAMP)) AS DATE), 'YYYY-MM-DD'), TO_CHAR(CAST(DATE_TRUNC('day', CAST(CAST('2024-02-29 23:59:59' AS DATE) AS TIMESTAMP)) AS DATE), 'YYYY-MM-DD') FROM "users"
 PASS date_chained_modifiers       same
        -> SELECT "id", TO_CHAR(((CAST(DATE_TRUNC('month', CAST(CAST(DATE_TRUNC('month', CAST(CAST('2024-02-15' AS DATE) AS TIMESTAMP)) AS DATE) AS TIMESTAMP)) + MAKE_INTERVAL(months => 1) AS DATE) + (CAST(EXTRACT(DAY FROM CAST(DATE_TRUNC('month', CAST(CAST('2024-02-15' AS DATE) AS TIMESTAMP)) AS DATE)) AS INTEGER) - 1)) - 1), 'YYYY-MM-DD'), TO_CHAR((CAST(DATE_TRUNC('month', CAST((CAST(DATE_TRUNC('month', CAST(CAST('2024-01-31' AS DATE) AS TIMESTAMP)) + MAKE_INTERVAL(months => 1) AS DATE) + (CAST(EXTRACT(DAY FROM CAST('2024-01-31' AS DATE)) AS INTEGER) - 1)) AS TIMESTAMP)) + MAKE_INTERVAL(months => 1) AS DATE) + (CAST(EXTRACT(DAY FROM (CAST(DATE_TRUNC('month', CAST(CAST('2024-01-31' AS DATE) AS TIMESTAMP)) + MAKE_INTERVAL(months => 1) AS DATE) + (CAST(EXTRACT(DAY FROM CAST('2024-01-31' AS DATE)) AS INTEGER) - 1))) AS INTEGER) - 1)), 'YYYY-MM-DD'), TO_CHAR((CAST(DATE_TRUNC('month', CAST((CAST('2024-01-31' AS DATE) + 1) AS TIMESTAMP)) + MAKE_INTERVAL(months => 1) AS DATE) + (CAST(EXTRACT(DAY FROM (CAST('2024-01-31' AS DATE) + 1)) AS INTEGER) - 1)), 'YYYY-MM-DD'), TO_CHAR(CAST(DATE_TRUNC('month', CAST((CAST(DATE_TRUNC('month', CAST(CAST('2024-03-31' AS DATE) AS TIMESTAMP)) + MAKE_INTERVAL(months => -1) AS DATE) + (CAST(EXTRACT(DAY FROM CAST('2024-03-31' AS DATE)) AS INTEGER) - 1)) AS TIMESTAMP)) AS DATE), 'YYYY-MM-DD'), TO_CHAR((CAST(DATE_TRUNC('year', CAST((CAST(DATE_TRUNC('month', CAST(CAST('2023-12-31 23:59:59' AS DATE) AS TIMESTAMP)) + MAKE_INTERVAL(months => 12) AS DATE) + (CAST(EXTRACT(DAY FROM CAST('2023-12-31 23:59:59' AS DATE)) AS INTEGER) - 1)) AS TIMESTAMP)) AS DATE) - 1), 'YYYY-MM-DD') FROM "users"
-PASS refuse_date_weekday_modifier refused `fn:date.modifier`: only up to three literal modifiers ('+N days', months or years, 'start of month' or 'start of year') are verified
+PASS date_weekday_modifier        same
+       -> SELECT "id", TO_CHAR((CAST('2024-01-28' AS DATE) + MOD(7 - CAST(EXTRACT(DOW FROM CAST('2024-01-28' AS DATE)) AS INTEGER), 7)), 'YYYY-MM-DD'), TO_CHAR((CAST('2024-01-29' AS DATE) + MOD(7 - CAST(EXTRACT(DOW FROM CAST('2024-01-29' AS DATE)) AS INTEGER), 7)), 'YYYY-MM-DD'), TO_CHAR((CAST('2024-01-31' AS DATE) + MOD(10 - CAST(EXTRACT(DOW FROM CAST('2024-01-31' AS DATE)) AS INTEGER), 7)), 'YYYY-MM-DD'), TO_CHAR((CAST('2024-02-01' AS DATE) + MOD(10 - CAST(EXTRACT(DOW FROM CAST('2024-02-01' AS DATE)) AS INTEGER), 7)), 'YYYY-MM-DD'), TO_CHAR((CAST('2024-02-02' AS DATE) + MOD(8 - CAST(EXTRACT(DOW FROM CAST('2024-02-02' AS DATE)) AS INTEGER), 7)), 'YYYY-MM-DD'), TO_CHAR((CAST('2024-02-03 23:59:59' AS DATE) + MOD(13 - CAST(EXTRACT(DOW FROM CAST('2024-02-03 23:59:59' AS DATE)) AS INTEGER), 7)), 'YYYY-MM-DD'), TO_CHAR((CAST('2024-12-31' AS DATE) + MOD(12 - CAST(EXTRACT(DOW FROM CAST('2024-12-31' AS DATE)) AS INTEGER), 7)), 'YYYY-MM-DD'), TO_CHAR(((CAST(DATE_TRUNC('month', CAST(CAST('2024-02-15' AS DATE) AS TIMESTAMP)) AS DATE) + MOD(9 - CAST(EXTRACT(DOW FROM CAST(DATE_TRUNC('month', CAST(CAST('2024-02-15' AS DATE) AS TIMESTAMP)) AS DATE)) AS INTEGER), 7)) + 7), 'YYYY-MM-DD') FROM "users"
+PASS refuse_date_weekday_modifier refused `fn:date.modifier`: only up to three literal modifiers ('+N days', months or years, 'start of day', 'start of month', 'start of year' or 'weekday N') are verified
 PASS ph_question                  same
        -> SELECT "id", "name" FROM "users" WHERE "id" = $1
 PASS ph_numbered_reorder          same
@@ -48,6 +50,16 @@ PASS left_join                    same
        -> SELECT "u"."id", "o"."id" FROM "users" AS "u" LEFT JOIN "orders" AS "o" ON "o"."user_id" = "u"."id"
 PASS subquery_in                  same
        -> SELECT "name" FROM "users" WHERE "id" IN (SELECT "user_id" FROM "orders" WHERE "amount" > 100)
+PASS values_query                 same
+       -> VALUES (1, 'a'), (2, 'b'), (3, NULL)
+PASS values_cte                   same
+       -> WITH "v" ("n", "label") AS (VALUES (1, 'one'), (2, 'two')) SELECT "u"."name", "v"."label" FROM "users" AS "u" INNER JOIN "v" ON "v"."n" = "u"."id"
+PASS values_union                 same
+       -> SELECT "id" FROM "users" WHERE "id" = 1 UNION ALL VALUES (7), (8)
+PASS values_in                    same
+       -> SELECT "id" FROM "users" WHERE "id" IN (VALUES (1), (3))
+PASS values_recursive_anchor      same
+       -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 PASS cte                          same
        -> WITH "big" AS (SELECT "user_id", SUM("amount") AS "t" FROM "orders" GROUP BY "user_id") SELECT "u"."name", "big"."t" FROM "users" AS "u" INNER JOIN "big" ON "big"."user_id" = "u"."id"
 PASS with_recursive               same
@@ -132,7 +144,7 @@ PASS or_replace_new               same
 PASS refuse_or_replace_no_schema  refused `replace_into`: REPLACE INTO deletes conflicting rows; this target has no such statement. It can be written as an upsert only when the schema states the table's complete column list and exactly one unique key
 PASS ir_glob                      not in IR `binary_operator`: Glob (JSON/array/regex/bitwise operators are not in the IR)
 
-MATRIX (construct, tier) from 60 passing translated cases:
+MATRIX (construct, tier) from 66 passing translated cases:
   bitwise                      conditional
   cast.to_integer              conditional
   cast.to_text                 conditional
@@ -147,6 +159,7 @@ MATRIX (construct, tier) from 60 passing translated cases:
   fn:date.days                 conditional
   fn:date.months               conditional
   fn:date.start_of             conditional
+  fn:date.weekday              conditional
   fn:length                    exact
   fn:lower                     exact
   fn:ltrim                     exact
@@ -178,4 +191,5 @@ MATRIX (construct, tier) from 60 passing translated cases:
   text_comparison              exact
   trim                         exact
   upsert                       exact
+  values_query                 exact
   window_function              exact

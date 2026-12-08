@@ -1,4 +1,4 @@
-postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mysql 8.4.11; cases=206
+postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mysql 8.4.11; cases=214
 PASS select_param                 same
        -> SELECT `id`, `name` FROM `users` WHERE `id` = ?
 PASS param_reuse_reorder          same
@@ -147,6 +147,16 @@ PASS intersect                    same
        -> SELECT `id` FROM `users` INTERSECT SELECT `user_id` FROM `orders`
 PASS except                       same
        -> SELECT `id` FROM `users` EXCEPT SELECT `user_id` FROM `orders`
+PASS values_query                 same
+       -> VALUES ROW(1, 'a'), ROW(2, 'b'), ROW(3, NULL)
+PASS values_cte                   same
+       -> WITH `v` (`n`, `label`) AS (VALUES ROW(1, 'one'), ROW(2, 'two')) SELECT `u`.`name`, `v`.`label` FROM `users` AS `u` INNER JOIN `v` ON `v`.`n` = `u`.`id`
+PASS values_union                 same
+       -> SELECT `id` FROM `users` WHERE `id` = 1 UNION ALL VALUES ROW(7), ROW(8)
+PASS values_in                    same
+       -> SELECT `id` FROM `users` WHERE `id` IN (VALUES ROW(1), ROW(3))
+PASS values_recursive_anchor      same
+       -> WITH RECURSIVE `t` (`n`) AS (VALUES ROW(1) UNION ALL SELECT `n` + 1 FROM `t` WHERE `n` < 5) SELECT `n` FROM `t`
 PASS cte                          same
        -> WITH `big` AS (SELECT `user_id`, SUM(`amount`) AS `total` FROM `orders` GROUP BY `user_id`) SELECT `u`.`name`, `big`.`total` FROM `users` AS `u` INNER JOIN `big` ON `big`.`user_id` = `u`.`id`
 PASS with_recursive               same
@@ -187,6 +197,8 @@ PASS ilike                        same
        -> SELECT `id` FROM `users` WHERE LOWER(`email`) LIKE LOWER(?)
 PASS ilike_non_ascii              diverges: postgres [[Int(0)]] vs mysql [[Int(1)]]
        -> SELECT LOWER('É') LIKE LOWER('é')
+PASS insert_default               same
+       -> INSERT INTO `users` (`id`, `name`, `active`, `city`) VALUES (9, 'gus', TRUE, DEFAULT)
 PASS insert_values                same
        -> INSERT INTO `users` (`id`, `name`, `active`) VALUES (?, ?, TRUE)
 PASS upsert_do_update             same
@@ -354,10 +366,14 @@ PASS table_function_series_args_refused refused `table_function.generate_series.
 PASS table_function_series_alias_refused refused `table_function.generate_series.alias`: generate_series() without an alias names its column generate_series
 PASS lock_share                   same
        -> SELECT `id` FROM `users` WHERE `id` = 4 FOR SHARE
+PASS lock_share_nowait            same
+       -> SELECT `id` FROM `users` WHERE `id` = 4 FOR SHARE NOWAIT
+PASS lock_share_skip_locked       same
+       -> SELECT `id` FROM `users` WHERE `id` = 4 FOR SHARE SKIP LOCKED
 PASS lock_of_table                same
        -> SELECT `u`.`id` FROM `users` AS `u` INNER JOIN `orders` AS `o` ON `o`.`user_id` = `u`.`id` WHERE `o`.`id` = 1 FOR UPDATE OF `u`
 
-MATRIX (construct, tier) from 150 passing translated cases:
+MATRIX (construct, tier) from 158 passing translated cases:
   array_param                  conditional
   bitwise                      conditional
   boolean_literal              conditional
@@ -454,6 +470,7 @@ MATRIX (construct, tier) from 150 passing translated cases:
   fn:var_samp                  emulated
   fn:variance                  emulated
   ilike                        conditional
+  insert.default_value         exact
   interval_arithmetic          conditional
   join:inner_join              exact
   join:left_join               exact
@@ -483,6 +500,7 @@ MATRIX (construct, tier) from 150 passing translated cases:
   update_from                  exact
   upsert                       conditional
   upsert_where                 conditional
+  values_query                 exact
   window_function              exact
   with.delete                  exact
   with.update                  exact

@@ -44,6 +44,14 @@ impl Target for Sqlite {
         format!("?{n}")
     }
 
+    fn default_value(&self, ctx: &mut Ctx) -> R<String> {
+        Err(ctx.refuse(
+            "insert.default_value",
+            "SQLite has no DEFAULT keyword in VALUES",
+            &["leave the column out of the INSERT"],
+        ))
+    }
+
     fn bool_literal(&self, b: bool, ctx: &mut Ctx) -> R<String> {
         ctx.note(
             "boolean_literal",
