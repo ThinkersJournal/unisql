@@ -157,6 +157,19 @@ fn cases() -> Vec<Case> {
             ),
             Expect::Refused("fn:datetime.modifier"),
         ),
+        c(
+            "time_modifiers",
+            "SELECT id, time('2024-02-29 23:59:59.999'), time('12:30'), time('2024-01-01 01:00:00+05:00'), time('23:30:15', '+1 hour'), time('00:00', '-1 seconds'), datetime('12:30'), date('12:30', '+1 day') FROM users",
+            &[A::LenientCast],
+        ),
+        exp(
+            c(
+                "refuse_time_modifier",
+                "SELECT time('12:30', 'localtime') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:time.modifier"),
+        ),
         // ---- placeholders in every SQLite form
         p(
             c(

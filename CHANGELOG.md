@@ -4,6 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## Unreleased
 
+- **SQLite `time(x, ..)` to PostgreSQL**, with the same modifiers as `datetime`, behind `lenient_cast`. A time with no date (`'12:30'`) is read as on 2000-01-01, as in SQLite, by `date`, `datetime` and `time`.
 - **SQLite `datetime(x, ..)` to PostgreSQL**, with up to three literal modifiers (seconds, minutes, hours, days, months, years, start of day, month or year, `weekday N`), behind `lenient_cast`.
 
 ## 0.33.0 - 2026-12-09 (allocated by pm-assist; **Breaking**)

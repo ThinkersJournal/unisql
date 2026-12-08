@@ -59,9 +59,10 @@ fn sqlite_timestamp_operand(f: &Function, arg: &str) -> String {
         }
         // As SQLite: a zone offset is converted to UTC and zoneless text is UTC. Fraction digits
         // past the sixth are cut, since PostgreSQL would round them, possibly into the next day.
-        // The operand is written once, so a parameter is bound once.
+        // A time with no date is on 2000-01-01. The operand is written once, so a parameter is
+        // bound once.
         _ => format!(
-            r"CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST({arg} AS TEXT), '(:\d\d\.\d{{6}})\d+', '\1'), '^(\d{{4}}-\d\d-\d\d)$', '\1 00:00'), '^(\d{{4}}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC'"
+            r"CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST({arg} AS TEXT), '(:\d\d\.\d{{6}})\d+', '\1'), '^(\d\d:\d\d)', '2000-01-01 \1'), '^(\d{{4}}-\d\d-\d\d)$', '\1 00:00'), '^(\d{{4}}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC'"
         ),
     }
 }
@@ -80,23 +81,35 @@ fn sqlite_date_operand(f: &Function, arg: &str) -> String {
     }
 }
 
-/// SQLite `datetime(x, m1, ..)`: as `date`, keeping the time of day, which hours, minutes and
-/// seconds also move.
+/// SQLite `datetime(x, m1, ..)` and `time(x, m1, ..)`: as `date`, keeping the time of day, which
+/// hours, minutes and seconds also move.
 fn sqlite_datetime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
     use unisql_core::target::{
         literal_day_shift, literal_month_shift, literal_start_of, literal_time_shift,
         literal_weekday,
     };
     let mut d = sqlite_timestamp_operand(f, arg);
+    let time_only = f.name == "time";
+    let (note, format) = if time_only {
+        (
+            "the UTC time of day as 'HH:MM:SS' text like the source; an unparsable operand is NULL in the source and an error here",
+            "HH24:MI:SS",
+        )
+    } else {
+        (
+            "the UTC date and time as 'YYYY-MM-DD HH:MM:SS' text like the source; an unparsable operand is NULL in the source and an error here",
+            "YYYY-MM-DD HH24:MI:SS",
+        )
+    };
     ctx.note(
-        "fn:datetime",
+        format!("fn:{}", f.name),
         Tier::Conditional,
-        "the UTC date and time as 'YYYY-MM-DD HH:MM:SS' text like the source; an unparsable operand is NULL in the source and an error here",
+        note,
         Some(Allowance::LenientCast),
     )?;
     for i in 1..f.args.len() {
         if i > MAX_DATE_MODIFIERS {
-            return Err(refuse_datetime_modifier(ctx));
+            return Err(refuse_datetime_modifier(ctx, &f.name));
         }
         d = if let Some((n, unit)) = literal_time_shift(f, i) {
             format!("({d} + MAKE_INTERVAL({unit} => {n}))")
@@ -114,15 +127,15 @@ fn sqlite_datetime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
                 day + 7
             )
         } else {
-            return Err(refuse_datetime_modifier(ctx));
+            return Err(refuse_datetime_modifier(ctx, &f.name));
         };
     }
-    Ok(format!("TO_CHAR({d}, 'YYYY-MM-DD HH24:MI:SS')"))
+    Ok(format!("TO_CHAR({d}, '{format}')"))
 }
 
-fn refuse_datetime_modifier(ctx: &mut Ctx) -> Untranslatable {
+fn refuse_datetime_modifier(ctx: &mut Ctx, name: &str) -> Untranslatable {
     ctx.refuse(
-        "fn:datetime.modifier",
+        &format!("fn:{name}.modifier"),
         "only up to three literal modifiers ('+N' seconds, minutes, hours, days, months or years, 'start of day', 'start of month', 'start of year' or 'weekday N') are verified",
         &["use such modifiers, or do the date arithmetic in the application"],
     )
@@ -296,7 +309,7 @@ impl Target for Postgres {
                 {
                     return sqlite_date_modifiers(ctx, f, &args[0]);
                 }
-                "datetime" if ctx.source == "sqlite" && !args.is_empty() => {
+                "datetime" | "time" if ctx.source == "sqlite" && !args.is_empty() => {
                     return sqlite_datetime(ctx, f, &args[0]);
                 }
                 "date" if ctx.source == "sqlite" && args.len() > 1 => {
