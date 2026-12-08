@@ -770,6 +770,18 @@ pub fn literal_start_of(f: &Function, i: usize) -> Option<&'static str> {
     }
 }
 
+/// The argument at `i` when it is the SQLite date modifier `'weekday N'`, as `N`
+/// (0 is Sunday, 6 is Saturday).
+pub fn literal_weekday(f: &Function, i: usize) -> Option<u8> {
+    let Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) = f.args.get(i) else {
+        return None;
+    };
+    match s.strip_prefix("weekday ")?.as_bytes() {
+        [n @ b'0'..=b'6'] => Some(n - b'0'),
+        _ => None,
+    }
+}
+
 /// The fractional-second precision written in `UTC_TIMESTAMP(p)`: `Some(0)` when absent, `None`
 /// when it is not an integer literal.
 pub fn utc_timestamp_precision(f: &Function) -> Option<u32> {

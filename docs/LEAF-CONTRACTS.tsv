@@ -65,6 +65,7 @@ fn:stddev_pop	stddev_pop(x) is the population standard deviation of the non-NULL
 fn:stddev_samp	stddev_samp(x) is the sample standard deviation of the non-NULL inputs, NULL over fewer than two.
 fn:stddev	stddev(x) is PostgreSQL's sample standard deviation.
 fn:date.days	date(x, 'N days') is the date of x moved by N days.
+fn:date.weekday	date(x, 'weekday N') is the first date on or after x that falls on weekday N (0 is Sunday).
 fn:date.start_of	date(x, 'start of month') or 'start of year' is the first day of that month or year of x.
 fn:date.months	date(x, 'N months') or 'N years' moves the month of x and keeps its day of month; a day past the end of that month carries into the next.
 fn:btrim	btrim(s) removes leading and trailing spaces.

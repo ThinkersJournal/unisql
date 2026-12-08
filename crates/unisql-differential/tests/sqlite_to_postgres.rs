@@ -115,10 +115,16 @@ fn cases() -> Vec<Case> {
             "SELECT id, date('2024-02-15', 'start of month', '+1 month', '-1 day'), date('2024-01-31', '+1 month', '+1 month'), date('2024-01-31', '+1 day', '+1 month'), date('2024-03-31', '-1 month', 'start of month'), date('2023-12-31 23:59:59', '+1 year', 'start of year', '-1 days') FROM users",
             &[A::LenientCast],
         ),
+        // 2024-01-28 is a Sunday, so the seven dates after it cover every starting weekday.
+        c(
+            "date_weekday_modifier",
+            "SELECT id, date('2024-01-28', 'weekday 0'), date('2024-01-29', 'weekday 0'), date('2024-01-31', 'weekday 3'), date('2024-02-01', 'weekday 3'), date('2024-02-02', 'weekday 1'), date('2024-02-03 23:59:59', 'weekday 6'), date('2024-12-31', 'weekday 5'), date('2024-02-15', 'start of month', 'weekday 2', '+7 days') FROM users",
+            &[A::LenientCast],
+        ),
         exp(
             c(
                 "refuse_date_weekday_modifier",
-                "SELECT date('2024-01-31', 'weekday 0') FROM users",
+                "SELECT date('2024-01-31', 'weekday 7') FROM users",
                 &[A::LenientCast],
             ),
             Expect::Refused("fn:date.modifier"),
