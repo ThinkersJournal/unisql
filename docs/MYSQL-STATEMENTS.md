@@ -266,7 +266,7 @@ Statements listed: 117. Example forms: 160.
 | SELECT | PARTITION | `SELECT a FROM t PARTITION (p0)` | not read | not read | not read |
 | SELECT | GROUP BY HAVING | `SELECT b, COUNT(*) FROM t GROUP BY b HAVING COUNT(*) > 1` | yes | yes | yes |
 | SELECT | WITH ROLLUP | `SELECT b, COUNT(*) FROM t GROUP BY b WITH ROLLUP` | yes | refused | yes |
-| SELECT | WINDOW clause | `SELECT SUM(a) OVER w FROM t WINDOW w AS (ORDER BY a)` | not read | not read | not read |
+| SELECT | WINDOW clause | `SELECT SUM(a) OVER w FROM t WINDOW w AS (ORDER BY a)` | refused | refused | refused |
 | SELECT | UNION | `SELECT a FROM t UNION SELECT a FROM u` | yes | yes | yes |
 | SELECT | INTERSECT | `SELECT a FROM t INTERSECT SELECT a FROM u` | yes | yes | yes |
 | SELECT | EXCEPT | `SELECT a FROM t EXCEPT SELECT a FROM u` | yes | yes | yes |

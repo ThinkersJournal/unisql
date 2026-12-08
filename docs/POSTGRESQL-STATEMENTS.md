@@ -424,7 +424,7 @@ Statements listed: 185. Example forms: 246.
 | SELECT | ROLLUP | `SELECT b, count(*) FROM t GROUP BY ROLLUP (b)` | not read | not read | not read |
 | SELECT | CUBE | `SELECT b, count(*) FROM t GROUP BY CUBE (b)` | not read | not read | not read |
 | SELECT | GROUPING SETS | `SELECT b, count(*) FROM t GROUP BY GROUPING SETS ((b), ())` | not read | not read | not read |
-| SELECT | WINDOW clause | `SELECT sum(a) OVER w FROM t WINDOW w AS (ORDER BY a)` | not read | not read | not read |
+| SELECT | WINDOW clause | `SELECT sum(a) OVER w FROM t WINDOW w AS (ORDER BY a)` | refused | refused | refused |
 | SELECT | window frame | `SELECT sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) FROM t` | refused | refused | refused |
 | SELECT | UNION | `SELECT 1 UNION SELECT 2` | yes | yes | yes |
 | SELECT | UNION ALL | `SELECT 1 UNION ALL SELECT 2` | yes | yes | yes |

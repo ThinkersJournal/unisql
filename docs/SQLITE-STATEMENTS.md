@@ -166,7 +166,7 @@ Statements listed: 29. Example forms: 135.
 | SELECT | FULL JOIN USING | `SELECT a FROM t FULL OUTER JOIN u USING (a)` | yes | yes | yes | yes |
 | SELECT | NATURAL JOIN | `SELECT a FROM t NATURAL LEFT JOIN u` | yes | yes | yes | yes |
 | SELECT | GROUP BY HAVING | `SELECT b, count(*) FROM t GROUP BY b HAVING count(*)>1` | yes | yes | yes | yes |
-| SELECT | WINDOW clause | `SELECT sum(a) OVER w FROM t WINDOW w AS (ORDER BY a)` | yes | not read | not read | not read |
+| SELECT | WINDOW clause | `SELECT sum(a) OVER w FROM t WINDOW w AS (ORDER BY a)` | yes | refused | refused | refused |
 | SELECT | UNION ALL | `SELECT 1 UNION ALL SELECT 2` | yes | yes | yes | yes |
 | SELECT | UNION | `SELECT 1 UNION SELECT 2` | yes | yes | yes | yes |
 | SELECT | INTERSECT | `SELECT 1 INTERSECT SELECT 2` | yes | yes | yes | yes |

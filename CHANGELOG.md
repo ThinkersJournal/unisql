@@ -4,6 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## Unreleased
 
+- **A named window** (`OVER w` with `WINDOW w AS (..)`) is read, as a copy of the definition at each use, when its keys are columns and its frame bounds literals. A definition the select list does not use, a refinement `OVER (w ..)`, and `OVER w` in `ORDER BY` are refused.
 - **`FOR SHARE` from PostgreSQL to MariaDB**, written `LOCK IN SHARE MODE` (it was refused). `Target` has a new method `shared_lock_clause` with a default.
 - **SQLite `date(x, 'weekday N')` to PostgreSQL**, alone or in a chain, behind `lenient_cast`.
 

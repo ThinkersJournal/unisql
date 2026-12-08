@@ -1061,13 +1061,18 @@ fn cases() -> Vec<Case> {
             c("ir_json_path_op", "SELECT data #> '{o,k}' FROM docs", &[]),
             Expect::Refused("json_path"),
         ),
+        c(
+            "named_window",
+            "SELECT id, sum(amount) OVER w, count(*) OVER w FROM orders WINDOW w AS (ORDER BY id)",
+            COLL,
+        ),
         exp(
             c(
-                "ir_named_window",
-                "SELECT id, sum(amount) OVER w FROM orders WINDOW w AS (ORDER BY id)",
+                "ir_named_window_unused",
+                "SELECT id FROM orders WINDOW w AS (ORDER BY id)",
                 &[],
             ),
-            Expect::NotInIr("select_clause"),
+            Expect::NotInIr("named_window"),
         ),
         // ---- array parameters: `= ANY($1)` binds as JSON text on SQLite (ParamBinding::JsonArrayText)
         p(

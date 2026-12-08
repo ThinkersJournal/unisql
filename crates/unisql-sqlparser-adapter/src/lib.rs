@@ -125,6 +125,77 @@ fn bump_param(explicit: Option<u32>, name: Option<&str>) -> u32 {
 
 type R<T> = Result<T, ReadError>;
 
+/// A `WINDOW` definition of the select list being read, and whether `OVER` has named it.
+struct Named {
+    name: String,
+    window: Window,
+    used: bool,
+}
+
+thread_local! {
+    static WINDOWS: RefCell<Vec<Named>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Makes `defs` the visible window definitions until dropped.
+struct WindowScope(Vec<Named>);
+
+impl WindowScope {
+    fn enter(defs: Vec<Named>) -> Self {
+        WindowScope(WINDOWS.with(|w| w.replace(defs)))
+    }
+}
+
+impl Drop for WindowScope {
+    fn drop(&mut self) {
+        let outer = std::mem::take(&mut self.0);
+        WINDOWS.with(|w| w.replace(outer));
+    }
+}
+
+/// `WINDOW name AS (..)` is read by copying the definition into each `OVER name`. Only column
+/// partition and order keys and literal frame bounds: a copy of a parameter or of a volatile
+/// call would not mean what the shared window means.
+fn window_definitions(defs: Vec<sp::NamedWindowDefinition>) -> R<Vec<Named>> {
+    let mut out: Vec<Named> = Vec::new();
+    for sp::NamedWindowDefinition(name, def) in defs {
+        let sp::NamedWindowExpr::WindowSpec(spec) = def else {
+            return no("named_window", "a window defined as another window");
+        };
+        let name = ident(&name);
+        let window = window_spec(spec)?;
+        let plain_bound = |b: &FrameBound| match b {
+            FrameBound::Preceding(Some(e)) | FrameBound::Following(Some(e)) => {
+                matches!(**e, Expr::Literal(_))
+            }
+            _ => true,
+        };
+        let plain = window
+            .partition_by
+            .iter()
+            .chain(window.order_by.iter().map(|o| &o.expr))
+            .all(|e| matches!(e, Expr::Column(_)))
+            && window
+                .frame
+                .as_ref()
+                .is_none_or(|f| plain_bound(&f.start) && f.end.as_ref().is_none_or(plain_bound));
+        if !plain {
+            return no(
+                "named_window",
+                "a WINDOW definition with keys other than columns or bounds other than literals",
+            );
+        }
+        if out.iter().any(|n| n.name == name) {
+            return no("named_window", "a window name defined twice");
+        }
+        out.push(Named {
+            name,
+            window,
+            used: false,
+        });
+    }
+    Ok(out)
+}
+
 fn no<T>(construct: &str, detail: &str) -> R<T> {
     Err(ReadError::NotInIr {
         construct: construct.to_string(),
@@ -792,6 +863,8 @@ fn read_ctes(w: sp::With) -> R<(Vec<Cte>, bool)> {
 }
 
 fn query(q: sp::Query) -> R<Query> {
+    // A nested query does not see the enclosing select list's windows.
+    let _windows = WindowScope::enter(Vec::new());
     let sp::Query {
         with,
         body,
@@ -1019,13 +1092,12 @@ fn select(s: sp::Select) -> R<Select> {
         || !cluster_by.is_empty()
         || !distribute_by.is_empty()
         || !sort_by.is_empty()
-        || !named_window.is_empty()
         || qualify.is_some()
         || value_table_mode.is_some()
     {
         return no(
             "select_clause",
-            "a SELECT clause the IR does not represent (TOP/INTO/WINDOW/QUALIFY/hints/...)",
+            "a SELECT clause the IR does not represent (TOP/INTO/QUALIFY/hints/...)",
         );
     }
     let distinct = match distinct {
@@ -1046,8 +1118,17 @@ fn select(s: sp::Select) -> R<Select> {
         sp::GroupByExpr::All(_) => return no("group_by_all", "GROUP BY ALL"),
     };
     let mut proj = Vec::new();
-    for it in projection {
-        proj.push(select_item(it)?);
+    {
+        let _windows = WindowScope::enter(window_definitions(named_window)?);
+        for it in projection {
+            proj.push(select_item(it)?);
+        }
+        if WINDOWS.with(|w| w.borrow().iter().any(|n| !n.used)) {
+            return no(
+                "named_window",
+                "a WINDOW definition the select list does not use",
+            );
+        }
     }
     let mut from_refs = Vec::new();
     for t in from {
@@ -2396,11 +2477,23 @@ fn function(f: sp::Function) -> R<Expr> {
     }
     let over = match over {
         None => None,
-        Some(sp::WindowType::NamedWindow(_)) => {
-            return no(
-                "named_window",
-                "OVER w (a WINDOW clause) is not in the IR yet",
-            );
+        Some(sp::WindowType::NamedWindow(name)) => {
+            let name = ident(&name);
+            let found = WINDOWS.with(|w| {
+                w.borrow_mut().iter_mut().find(|n| n.name == name).map(|n| {
+                    n.used = true;
+                    n.window.clone()
+                })
+            });
+            match found {
+                Some(window) => Some(window),
+                None => {
+                    return no(
+                        "named_window",
+                        "OVER w outside the select list that defines w",
+                    );
+                }
+            }
         }
         Some(sp::WindowType::WindowSpec(spec)) => Some(window_spec(spec)?),
     };

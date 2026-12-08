@@ -49,7 +49,7 @@ fn forms_refused_by_some_target_are_listed() {
 #[test]
 fn a_statement_outside_the_ir_is_unreadable_not_an_error() {
     let a = analyse(
-        "SELECT row_number() OVER w FROM users WINDOW w AS (ORDER BY id)",
+        "SELECT row_number() OVER (w ORDER BY id) FROM users WINDOW w AS (PARTITION BY city)",
         "postgres",
     )
     .unwrap();
