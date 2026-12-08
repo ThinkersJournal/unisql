@@ -89,8 +89,12 @@ fn sqlite_datetime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
         literal_weekday,
     };
     let mut d = sqlite_timestamp_operand(f, arg);
-    let time_only = f.name == "time";
-    let (note, format) = if time_only {
+    let (note, format) = if f.name == "unixepoch" {
+        (
+            "whole seconds since 1970-01-01 UTC as an integer like the source; an unparsable operand is NULL in the source and an error here",
+            "",
+        )
+    } else if f.name == "time" {
         (
             "the UTC time of day as 'HH:MM:SS' text like the source; an unparsable operand is NULL in the source and an error here",
             "HH24:MI:SS",
@@ -130,7 +134,11 @@ fn sqlite_datetime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
             return Err(refuse_datetime_modifier(ctx, &f.name));
         };
     }
-    Ok(format!("TO_CHAR({d}, '{format}')"))
+    Ok(if format.is_empty() {
+        format!("CAST(FLOOR(EXTRACT(EPOCH FROM {d})) AS BIGINT)")
+    } else {
+        format!("TO_CHAR({d}, '{format}')")
+    })
 }
 
 fn refuse_datetime_modifier(ctx: &mut Ctx, name: &str) -> Untranslatable {
@@ -309,7 +317,7 @@ impl Target for Postgres {
                 {
                     return sqlite_date_modifiers(ctx, f, &args[0]);
                 }
-                "datetime" | "time" if ctx.source == "sqlite" && !args.is_empty() => {
+                "datetime" | "time" | "unixepoch" if ctx.source == "sqlite" && !args.is_empty() => {
                     return sqlite_datetime(ctx, f, &args[0]);
                 }
                 "date" if ctx.source == "sqlite" && args.len() > 1 => {

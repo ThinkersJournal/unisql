@@ -170,6 +170,19 @@ fn cases() -> Vec<Case> {
             ),
             Expect::Refused("fn:time.modifier"),
         ),
+        c(
+            "unixepoch_modifiers",
+            "SELECT id, unixepoch('1970-01-01'), unixepoch('2024-02-29 23:59:59.999'), unixepoch('1969-12-31 23:59:59.5'), unixepoch('2024-01-01 01:00:00+05:00'), unixepoch('2024-01-31 10:11:12', '+1 month', '-30 seconds'), unixepoch('12:30') FROM users",
+            &[A::LenientCast],
+        ),
+        exp(
+            c(
+                "refuse_unixepoch_modifier",
+                "SELECT unixepoch('2024-01-31', 'subsec') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:unixepoch.modifier"),
+        ),
         // ---- placeholders in every SQLite form
         p(
             c(
