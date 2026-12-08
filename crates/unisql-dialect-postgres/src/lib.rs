@@ -45,12 +45,29 @@ fn refuse_date_modifier(ctx: &mut Ctx) -> Untranslatable {
     )
 }
 
+/// SQLite's clock is UTC, whatever the PostgreSQL session time zone is.
+const UTC_TODAY: &str = "CAST(NOW() AT TIME ZONE 'UTC' AS DATE)";
+
+/// The date of the first argument of SQLite `date(..)`. The literal `'now'` is read by PostgreSQL
+/// too, but as the date in the session time zone.
+fn sqlite_date_operand(f: &Function, arg: &str) -> String {
+    use unisql_core::ast::{Expr, FunctionArg, Literal};
+    match f.args.first() {
+        Some(FunctionArg::Expr(Expr::Literal(Literal::String(s))))
+            if s.eq_ignore_ascii_case("now") =>
+        {
+            UTC_TODAY.to_string()
+        }
+        _ => format!("CAST({arg} AS DATE)"),
+    }
+}
+
 /// SQLite `date(x, m1, ..)`: each modifier applies to the date the one before it gave.
 fn sqlite_date_modifiers(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
     use unisql_core::target::{
         literal_day_shift, literal_month_shift, literal_start_of, literal_weekday,
     };
-    let mut d = format!("CAST({arg} AS DATE)");
+    let mut d = sqlite_date_operand(f, arg);
     for i in 1..f.args.len() {
         let (leaf, text) = if let Some(days) = literal_day_shift(f, i) {
             let sign = if days < 0 { '-' } else { '+' };
@@ -223,7 +240,19 @@ impl Target for Postgres {
                         "the date part; an unparsable operand is NULL in the source and an error here",
                         Some(Allowance::LenientCast),
                     )?;
-                    return Ok(format!("CAST({} AS DATE)", args[0]));
+                    return Ok(if ctx.source == "sqlite" {
+                        sqlite_date_operand(f, &args[0])
+                    } else {
+                        format!("CAST({} AS DATE)", args[0])
+                    });
+                }
+                "current_date" if ctx.source == "sqlite" => {
+                    ctx.note("fn:current_date", Tier::Exact, "the UTC date", None)?;
+                    return Ok(UTC_TODAY.to_string());
+                }
+                "now" if ctx.source == "sqlite" && args.is_empty() => {
+                    ctx.note("fn:now", Tier::Exact, "the UTC time, whole seconds", None)?;
+                    return Ok("DATE_TRUNC('second', NOW() AT TIME ZONE 'UTC')".to_string());
                 }
                 _ => {}
             }

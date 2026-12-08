@@ -540,6 +540,15 @@ impl Target for Mysql {
                 let places = args.get(1).map_or("0", String::as_str);
                 Ok(format!("TRUNCATE({}, {places})", args[0]))
             }
+            // SQLite's clock is UTC; `CURRENT_DATE` and `NOW()` here are in the session time zone.
+            "current_date" if ctx.source == "sqlite" => {
+                ctx.note("fn:current_date", Tier::Exact, "the UTC date", None)?;
+                Ok("UTC_DATE()".to_string())
+            }
+            "now" if ctx.source == "sqlite" && args.is_empty() => {
+                ctx.note("fn:now", Tier::Exact, "the UTC time, whole seconds", None)?;
+                Ok("UTC_TIMESTAMP()".to_string())
+            }
             "current_date" => {
                 ctx.note("fn:current_date", Tier::Exact, "the date in the session time zone", None)?;
                 Ok("CURRENT_DATE".to_string())

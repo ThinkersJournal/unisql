@@ -365,6 +365,11 @@ fn cases() -> Vec<Case> {
             &[A::AsciiOnlyCaseFolding],
         ),
         c(
+            "current_timestamp_is_utc",
+            "SELECT substr(CAST(CURRENT_TIMESTAMP AS TEXT), 1, 13), substr(CAST(date(CURRENT_TIMESTAMP) AS TEXT), 1, 10), CAST(date('now') AS TEXT) FROM users WHERE id = 1",
+            &[A::NowAsText, A::LenientCast],
+        ),
+        c(
             "current_date_text",
             "SELECT CAST(CURRENT_DATE AS TEXT) FROM users WHERE id = 1",
             &[A::DateAsText, A::LenientCast],
@@ -556,6 +561,9 @@ fn cases() -> Vec<Case> {
 fn sqlite_to_postgres_differential() {
     let mut e = Engines::open_with(PG, LITE, false)
         .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    // A session far from UTC, so a translation that follows the session time zone differs.
+    e.pg.batch_execute("SET TIME ZONE 'Pacific/Kiritimati'")
+        .expect("set time zone");
     let (pgv, litev) = (e.pg_version(), e.sqlite_version());
     let cs = cases();
     let outcomes: Vec<_> = cs

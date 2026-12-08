@@ -2,6 +2,10 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## Unreleased
+
+- **SQLite `CURRENT_DATE`, `CURRENT_TIMESTAMP` and `date('now', ..)` are translated as UTC** on PostgreSQL, and `CURRENT_DATE` and `CURRENT_TIMESTAMP` on MySQL and MariaDB. Before, the result followed the target session's time zone (0.32.0: translator output run; earlier versions: not run). On PostgreSQL `CURRENT_TIMESTAMP` is now a `timestamp` holding UTC, whole seconds, where it was a `timestamptz`.
+
 ## 0.32.0 - 2026-12-08 (allocated by pm-assist; **Breaking**)
 
 - **`DEFAULT` as an inserted value** (`INSERT .. VALUES (.., DEFAULT)`) is read and written for PostgreSQL, MySQL and MariaDB; SQLite refuses it (`insert.default_value`). **Breaking:** `Expr` has a new variant `DefaultValue`; `Target` has a new method `default_value` with a default.
