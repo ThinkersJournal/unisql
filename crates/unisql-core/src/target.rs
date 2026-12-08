@@ -762,11 +762,12 @@ pub fn literal_month_shift(f: &Function, i: usize) -> Option<i32> {
     n.parse::<i32>().ok()?.checked_mul(per_unit)
 }
 
-/// The argument at `i` when it is the SQLite date modifier `'start of month'` or
+/// The argument at `i` when it is the SQLite date modifier `'start of day'`, `'start of month'` or
 /// `'start of year'`, as that unit.
 pub fn literal_start_of(f: &Function, i: usize) -> Option<&'static str> {
     match f.args.get(i) {
         Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) => match s.as_str() {
+            "start of day" => Some("day"),
             "start of month" => Some("month"),
             "start of year" => Some("year"),
             _ => None,

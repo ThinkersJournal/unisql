@@ -40,7 +40,7 @@ const MAX_DATE_MODIFIERS: usize = 3;
 fn refuse_date_modifier(ctx: &mut Ctx) -> Untranslatable {
     ctx.refuse(
         "fn:date.modifier",
-        "only up to three literal modifiers ('+N days', months or years, 'start of month', 'start of year' or 'weekday N') are verified",
+        "only up to three literal modifiers ('+N days', months or years, 'start of day', 'start of month', 'start of year' or 'weekday N') are verified",
         &["use such modifiers, or do the date arithmetic in the application"],
     )
 }
@@ -71,7 +71,7 @@ fn sqlite_date_modifiers(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
             d = format!("CAST(DATE_TRUNC('{unit}', CAST({d} AS TIMESTAMP)) AS DATE)");
             (
                 "fn:date.start_of",
-                "-> the date truncated to the month or year, as YYYY-MM-DD text like the source; an unparsable operand is NULL in the source and an error here",
+                "-> the date truncated to the day, month or year, as YYYY-MM-DD text like the source; an unparsable operand is NULL in the source and an error here",
             )
         } else if let Some(day) = literal_weekday(f, i) {
             d = format!(

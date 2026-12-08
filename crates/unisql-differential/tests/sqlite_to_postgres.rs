@@ -107,7 +107,7 @@ fn cases() -> Vec<Case> {
         ),
         c(
             "date_start_of_modifier",
-            "SELECT id, date('2024-02-29', 'start of month'), date('2024-02-29 23:59:59', 'start of year'), date('2023-01-01', 'start of month') FROM users",
+            "SELECT id, date('2024-02-29', 'start of month'), date('2024-02-29 23:59:59', 'start of year'), date('2023-01-01', 'start of month'), date('2024-02-29 23:59:59', 'start of day') FROM users",
             &[A::LenientCast],
         ),
         c(
