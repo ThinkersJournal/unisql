@@ -64,6 +64,8 @@ fn:variance	variance(x) is PostgreSQL's sample variance.
 fn:stddev_pop	stddev_pop(x) is the population standard deviation of the non-NULL inputs, NULL over no rows.
 fn:stddev_samp	stddev_samp(x) is the sample standard deviation of the non-NULL inputs, NULL over fewer than two.
 fn:stddev	stddev(x) is PostgreSQL's sample standard deviation.
+fn:datetime	datetime(x, ..) is the UTC date and time of x as 'YYYY-MM-DD HH:MM:SS' text, with the modifiers applied left to right.
+fn:datetime.modifier	Other SQLite datetime() modifiers are refused.
 fn:date.days	date(x, 'N days') is the date of x moved by N days.
 fn:date.weekday	date(x, 'weekday N') is the first date on or after x that falls on weekday N (0 is Sunday).
 fn:date.start_of	date(x, 'start of day'), 'start of month' or 'start of year' is the first day of that day, month or year of x.

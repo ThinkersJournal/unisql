@@ -2,6 +2,10 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## Unreleased
+
+- **SQLite `datetime(x, ..)` to PostgreSQL**, with up to three literal modifiers (seconds, minutes, hours, days, months, years, start of day, month or year, `weekday N`), behind `lenient_cast`.
+
 ## 0.33.0 - 2026-12-09 (allocated by pm-assist; **Breaking**)
 
 - **SQLite `date(..)` to PostgreSQL reads a zone offset in the operand** and converts to UTC, as SQLite does. A parameter inside `date(..)` is now bound as text.

@@ -48,6 +48,24 @@ fn refuse_date_modifier(ctx: &mut Ctx) -> Untranslatable {
 /// SQLite's clock is UTC, whatever the PostgreSQL session time zone is.
 const UTC_TODAY: &str = "CAST(NOW() AT TIME ZONE 'UTC' AS DATE)";
 
+/// The UTC timestamp of the first argument of SQLite `datetime(..)`.
+fn sqlite_timestamp_operand(f: &Function, arg: &str) -> String {
+    use unisql_core::ast::{Expr, FunctionArg, Literal};
+    match f.args.first() {
+        Some(FunctionArg::Expr(Expr::Literal(Literal::String(s))))
+            if s.eq_ignore_ascii_case("now") =>
+        {
+            "(NOW() AT TIME ZONE 'UTC')".to_string()
+        }
+        // As SQLite: a zone offset is converted to UTC and zoneless text is UTC. Fraction digits
+        // past the sixth are cut, since PostgreSQL would round them, possibly into the next day.
+        // The operand is written once, so a parameter is bound once.
+        _ => format!(
+            r"CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST({arg} AS TEXT), '(:\d\d\.\d{{6}})\d+', '\1'), '^(\d{{4}}-\d\d-\d\d)$', '\1 00:00'), '^(\d{{4}}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC'"
+        ),
+    }
+}
+
 /// The date of the first argument of SQLite `date(..)`. The literal `'now'` is read by PostgreSQL
 /// too, but as the date in the session time zone.
 fn sqlite_date_operand(f: &Function, arg: &str) -> String {
@@ -58,13 +76,56 @@ fn sqlite_date_operand(f: &Function, arg: &str) -> String {
         {
             UTC_TODAY.to_string()
         }
-        // As SQLite: a zone offset is converted to UTC and zoneless text is UTC. Fraction digits
-        // past the sixth are cut, since PostgreSQL would round them, possibly into the next day.
-        // The operand is written once, so a parameter is bound once.
-        _ => format!(
-            r"CAST(CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST({arg} AS TEXT), '(:\d\d\.\d{{6}})\d+', '\1'), '^(\d{{4}}-\d\d-\d\d)$', '\1 00:00'), '^(\d{{4}}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS DATE)"
-        ),
+        _ => format!("CAST({} AS DATE)", sqlite_timestamp_operand(f, arg)),
     }
+}
+
+/// SQLite `datetime(x, m1, ..)`: as `date`, keeping the time of day, which hours, minutes and
+/// seconds also move.
+fn sqlite_datetime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
+    use unisql_core::target::{
+        literal_day_shift, literal_month_shift, literal_start_of, literal_time_shift,
+        literal_weekday,
+    };
+    let mut d = sqlite_timestamp_operand(f, arg);
+    ctx.note(
+        "fn:datetime",
+        Tier::Conditional,
+        "the UTC date and time as 'YYYY-MM-DD HH:MM:SS' text like the source; an unparsable operand is NULL in the source and an error here",
+        Some(Allowance::LenientCast),
+    )?;
+    for i in 1..f.args.len() {
+        if i > MAX_DATE_MODIFIERS {
+            return Err(refuse_datetime_modifier(ctx));
+        }
+        d = if let Some((n, unit)) = literal_time_shift(f, i) {
+            format!("({d} + MAKE_INTERVAL({unit} => {n}))")
+        } else if let Some(days) = literal_day_shift(f, i) {
+            format!("({d} + MAKE_INTERVAL(days => {days}))")
+        } else if let Some(months) = literal_month_shift(f, i) {
+            format!(
+                "(DATE_TRUNC('month', {d}) + MAKE_INTERVAL(months => {months}) + ({d} - DATE_TRUNC('month', {d})))"
+            )
+        } else if let Some(unit) = literal_start_of(f, i) {
+            format!("DATE_TRUNC('{unit}', {d})")
+        } else if let Some(day) = literal_weekday(f, i) {
+            format!(
+                "({d} + MAKE_INTERVAL(days => MOD({} - CAST(EXTRACT(DOW FROM {d}) AS INTEGER), 7)))",
+                day + 7
+            )
+        } else {
+            return Err(refuse_datetime_modifier(ctx));
+        };
+    }
+    Ok(format!("TO_CHAR({d}, 'YYYY-MM-DD HH24:MI:SS')"))
+}
+
+fn refuse_datetime_modifier(ctx: &mut Ctx) -> Untranslatable {
+    ctx.refuse(
+        "fn:datetime.modifier",
+        "only up to three literal modifiers ('+N' seconds, minutes, hours, days, months or years, 'start of day', 'start of month', 'start of year' or 'weekday N') are verified",
+        &["use such modifiers, or do the date arithmetic in the application"],
+    )
 }
 
 /// SQLite `date(x, m1, ..)`: each modifier applies to the date the one before it gave.
@@ -234,6 +295,9 @@ impl Target for Postgres {
                         && (2..=1 + MAX_DATE_MODIFIERS).contains(&args.len()) =>
                 {
                     return sqlite_date_modifiers(ctx, f, &args[0]);
+                }
+                "datetime" if ctx.source == "sqlite" && !args.is_empty() => {
+                    return sqlite_datetime(ctx, f, &args[0]);
                 }
                 "date" if ctx.source == "sqlite" && args.len() > 1 => {
                     return Err(refuse_date_modifier(ctx));
