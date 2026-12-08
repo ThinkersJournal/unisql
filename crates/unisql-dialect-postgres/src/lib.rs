@@ -164,7 +164,7 @@ impl Target for Postgres {
                     ));
                 }
                 "utc_date" if args.is_empty() => {
-                    ctx.note("fn:utc_date", Tier::Exact, "the UTC date", None)?;
+                    ctx.note("fn:utc_date", Tier::Emulated, "the UTC date; compared with a timestamptz it is read as midnight in the session time zone", None)?;
                     return Ok("CAST(NOW() AT TIME ZONE 'UTC' AS DATE)".to_string());
                 }
                 "datediff" if args.len() == 2 => {

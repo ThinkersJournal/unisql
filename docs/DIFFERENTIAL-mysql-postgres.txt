@@ -277,7 +277,7 @@ MATRIX (construct, tier) from 104 passing translated cases:
   fn:substr                    exact
   fn:substr.start_position     conditional
   fn:sum                       exact
-  fn:utc_date                  exact
+  fn:utc_date                  emulated
   fn:utc_timestamp             emulated
   fn:year                      conditional
   group_by.rollup              exact

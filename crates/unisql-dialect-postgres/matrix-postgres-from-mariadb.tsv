@@ -62,7 +62,7 @@ construct	fn:substr	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;sui
 construct	fn:substr.start_position	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::substring_expression_start	diverges from the strict contract unless accepted: allowance=substring_start_assumed_positive	mariadb
 construct	fn:substr.start_position.substring_start_assumed_positive	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::substring_expression_start	allowance=substring_start_assumed_positive	mariadb
 construct	fn:sum	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::aggregates		mariadb
-construct	fn:utc_date	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::utc_date_text		mariadb
+construct	fn:utc_date	postgres	16.15	lc_collate=C;schema=none	yes		tier=emulated;suite=mariadb-to-postgres;test=mariadb-to-postgres::utc_date_text		mariadb
 construct	fn:utc_timestamp	postgres	16.15	lc_collate=C;schema=none	yes		tier=emulated;suite=mariadb-to-postgres;test=mariadb-to-postgres::utc_timestamp6_window		mariadb
 construct	fn:utc_timestamp.precision	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mariadb-to-postgres;test=mariadb-to-postgres::refuse_utc_timestamp_precision	only UTC_TIMESTAMP() and UTC_TIMESTAMP(6) are verified (whole seconds, microseconds)	mariadb
 construct	fn:year	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
