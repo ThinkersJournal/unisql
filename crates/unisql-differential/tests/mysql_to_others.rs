@@ -663,6 +663,17 @@ line" FROM users WHERE name <> "nobody""#,
             Expect::Refused("fn:date_format"),
         ),
     ];
+    // MariaDB has no row alias, so the source statement only runs on MySQL.
+    if !matches!(dir, Dir::MariadbToPg) {
+        v.push(Case {
+            schema: Some(unisql::Schema::new().with_unique_key("kv", &["k"])),
+            after: Some("SELECT * FROM kv ORDER BY 1"),
+            ..c(
+                "odku_row_alias",
+                "INSERT INTO kv (k, v, n) VALUES ('a', 'al', 7) AS new ON DUPLICATE KEY UPDATE v = COALESCE(new.v, kv.v), n = kv.n + new.n",
+            )
+        });
+    }
     let delete_join = c(
         "delete_join",
         "DELETE o FROM orders o JOIN users u ON u.id = o.user_id WHERE u.active = 0",
@@ -673,6 +684,10 @@ line" FROM users WHERE name <> "nobody""#,
         v.push(after(delete_join, "SELECT id FROM orders ORDER BY id"));
     }
     if matches!(dir, Dir::MysqlToSqlite) {
+        v.push(exp(
+            c("refuse_year", "SELECT YEAR('2024-05-06')"),
+            Expect::Refused("fn:year"),
+        ));
         v.push(exp(
             c("refuse_ceil", "SELECT CEIL(score) FROM users"),
             Expect::Refused("fn:ceil"),
@@ -710,6 +725,14 @@ line" FROM users WHERE name <> "nobody""#,
         v.push(c(
             "reverse_text",
             "SELECT id, REVERSE(name) FROM users ORDER BY id",
+        ));
+        v.push(c(
+            "date_fields",
+            "SELECT YEAR('2024-05-06 07:08:09'), MONTH('2024-05-06'), DAY('2024-02-29'), DAYOFMONTH('2024-12-31'), QUARTER('2024-10-01'), DAYOFYEAR('2024-12-31')",
+        ));
+        v.push(c(
+            "date_fields_column",
+            "SELECT id, YEAR(at), MONTH(at), DAY(at) FROM events ORDER BY id",
         ));
         v.push(c("bitxor", "SELECT id, id ^ 1 FROM users ORDER BY id"));
         v.push(c(

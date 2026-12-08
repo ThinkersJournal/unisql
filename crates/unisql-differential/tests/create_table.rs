@@ -71,6 +71,24 @@ const CASES: &[Case] = &[
         targets: ALL,
     },
     Case {
+        ddl: "CREATE TABLE ct_dt (d date PRIMARY KEY, t timestamp)",
+        probes: &[
+            "INSERT INTO @ VALUES ('2024-02-29', '2026-12-31 23:59:59')",
+            "INSERT INTO @ VALUES ('0001-01-01', '9999-12-31 00:00:00')",
+            "INSERT INTO @ VALUES ('2026-02-29', NULL)",
+            "INSERT INTO @ VALUES ('2026-04-31', NULL)",
+            "INSERT INTO @ VALUES ('2026-13-01', NULL)",
+            "INSERT INTO @ VALUES ('0000-01-01', NULL)",
+            "INSERT INTO @ VALUES ('now ', '2026-01-01 25:00:00')",
+            "INSERT INTO @ VALUES ('2026-01-01', '2026-02-30 00:00:00')",
+            "INSERT INTO @ VALUES ('2026-01-02', 'abc')",
+            "INSERT INTO @ VALUES ('2460000', NULL)",
+            "INSERT INTO @ VALUES ('2024-02-29', NULL)",
+            "INSERT INTO @ VALUES ('2026-01-03', NULL)",
+        ],
+        targets: &["sqlite"],
+    },
+    Case {
         ddl: "CREATE TABLE ct_exact (d date, n numeric(5, 2))",
         probes: &[
             "INSERT INTO @ VALUES ('2024-02-29', 999.99)",
@@ -113,6 +131,61 @@ const CASES: &[Case] = &[
             "INSERT INTO @ (v) VALUES (2)",
         ],
         targets: ALL,
+    },
+    Case {
+        ddl: "CREATE TABLE ct_check (n integer CHECK (n > 0 AND n <= 10), m bigint, s varchar(5) CHECK (s IN ('a', 'b''c')), u text CHECK (u <> ''), CHECK (m BETWEEN -2 AND 2))",
+        probes: &[
+            "INSERT INTO @ VALUES (1, -2, 'a', 'x')",
+            "INSERT INTO @ VALUES (0, 0, 'a', 'x')",
+            "INSERT INTO @ VALUES (11, 0, 'a', 'x')",
+            "INSERT INTO @ VALUES (10, 3, 'a', 'x')",
+            "INSERT INTO @ VALUES (10, 2, 'b''c', ' ')",
+            "INSERT INTO @ VALUES (1, 0, 'A', 'x')",
+            "INSERT INTO @ VALUES (1, 0, 'a ', 'x')",
+            "INSERT INTO @ VALUES (1, 0, 'a', '')",
+            "INSERT INTO @ VALUES (NULL, NULL, NULL, NULL)",
+            "UPDATE @ SET n = 0 WHERE n = 1",
+        ],
+        targets: ALL,
+    },
+    Case {
+        ddl: "CREATE TABLE ct_uuid (v uuid UNIQUE)",
+        probes: &[
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11 ')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11  ')",
+            "INSERT INTO @ (v) VALUES (' a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a1')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11a')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a1g')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
+')",
+            "INSERT INTO @ (v) VALUES ('')",
+            "INSERT INTO @ (v) VALUES ('a0eebc99_9c0b_4ef8_bb6d_6bb9bd380a11')",
+            "INSERT INTO @ (v) VALUES ('A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11')",
+            "INSERT INTO @ (v) VALUES ('a0eebc999c0b4ef8bb6d6bb9bd380a11')",
+            "INSERT INTO @ (v) VALUES ('{a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11}')",
+            "INSERT INTO @ (v) VALUES (NULL)",
+        ],
+        targets: ALL,
+    },
+    Case {
+        ddl: "CREATE TABLE ct_json (j json)",
+        probes: &[
+            "INSERT INTO @ VALUES ('{\"a\": [1, 2.5e+2, null]}')",
+            "INSERT INTO @ VALUES (' true ')",
+            "INSERT INTO @ VALUES ('\"x\"')",
+            "INSERT INTO @ VALUES ('01')",
+            "INSERT INTO @ VALUES ('1.')",
+            "INSERT INTO @ VALUES ('[1,]')",
+            "INSERT INTO @ VALUES ('{a:1}')",
+            "INSERT INTO @ VALUES ('')",
+            "INSERT INTO @ VALUES ('1 2')",
+            "INSERT INTO @ VALUES ('NaN')",
+            "INSERT INTO @ VALUES (NULL)",
+        ],
+        targets: &["mysql", "sqlite"],
     },
     // The parent `ct_parent` is created from `PARENT` first.
     Case {
@@ -177,6 +250,9 @@ fn create_table_behaves_alike() {
         .insert(Allowance::IdentityCounterFollowsExplicitValues);
     opts.allow.insert(Allowance::ForeignKeysEnabledByConnection);
     opts.allow.insert(Allowance::TimestampInputFormsDiffer);
+    opts.allow.insert(Allowance::UuidLowercaseTextOnly);
+    opts.allow.insert(Allowance::DateTimeCanonicalTextOnly);
+    opts.allow.insert(Allowance::JsonInputLimitsDiffer);
     lite.execute_batch("PRAGMA foreign_keys = ON")
         .expect("pragma");
     // Parents of `ct_child`, left in place for the whole run (child dropped first on a rerun).
@@ -278,6 +354,275 @@ fn create_table_behaves_alike() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// SQLite `STRICT` tables to PostgreSQL, on probes outside the allowance's stated differences.
+#[test]
+fn create_table_from_sqlite_behaves_alike() {
+    let pg_url = env(
+        "UNISQL_PG_URL",
+        "postgres://postgres:unisql@127.0.0.1:55432/postgres",
+    );
+    let pg = std::cell::RefCell::new(Client::connect(&pg_url, NoTls).expect("PostgreSQL"));
+    let lite = rusqlite::Connection::open_in_memory().expect("SQLite");
+    let mut opts = Options::default();
+    opts.allow.insert(Allowance::StrictTableCoercionsDiffer);
+    let cases: &[(&str, &[&str])] = &[
+        (
+            "CREATE TABLE ct_lite (a INT, b INTEGER NOT NULL DEFAULT 7, f REAL, t TEXT UNIQUE DEFAULT 'x''y', r BLOB) STRICT",
+            &[
+                "INSERT INTO @ (a) VALUES (9223372036854775807)",
+                "INSERT INTO @ (a) VALUES (9223372036854775808.5)",
+                "INSERT INTO @ (a, t) VALUES (1, 'X''Y')",
+                "INSERT INTO @ (a, t) VALUES (2, 'x''y ')",
+                "INSERT INTO @ (a) VALUES (3)",
+                "INSERT INTO @ (b, t) VALUES (NULL, 'n')",
+                "INSERT INTO @ (a, t) VALUES ('abc', 'q')",
+                "INSERT INTO @ (f, t) VALUES (1.5, NULL)",
+                "INSERT INTO @ (f, t) VALUES ('abc', NULL)",
+            ],
+        ),
+        (
+            "CREATE TABLE ct_lkey (k TEXT, n INTEGER, v BLOB, PRIMARY KEY (k, n)) STRICT",
+            &[
+                "INSERT INTO @ (k, n) VALUES ('a', 1)",
+                "INSERT INTO @ (k, n) VALUES ('A', 1)",
+                "INSERT INTO @ (k, n) VALUES ('a', 1)",
+                "INSERT INTO @ (k, n) VALUES (NULL, 2)",
+                "INSERT INTO @ (k, n) VALUES ('b', NULL)",
+            ],
+        ),
+        (
+            "CREATE TABLE ct_ltext (k TEXT PRIMARY KEY) STRICT",
+            &[
+                "INSERT INTO @ VALUES ('a')",
+                "INSERT INTO @ VALUES ('a')",
+                "INSERT INTO @ VALUES (NULL)",
+            ],
+        ),
+    ];
+    for (ddl, probes) in cases {
+        let table = ddl.split_whitespace().nth(2).expect("name");
+        let out = translate(ddl, "sqlite", "postgres", &opts).expect(ddl).sql;
+        let source = behaviour(
+            table,
+            ddl,
+            probes,
+            &mut |q| lite.execute_batch(q).map_err(|e| e.to_string()),
+            &mut |q| lite.query_row(q, [], |r| r.get(0)).expect("count"),
+        );
+        let got = behaviour(
+            table,
+            &out,
+            probes,
+            &mut |q| pg.borrow_mut().batch_execute(q).map_err(|e| e.to_string()),
+            &mut |q| pg.borrow_mut().query_one(q, &[]).expect("count").get(0),
+        );
+        assert_eq!(got, source, "{out}");
+    }
+    // A rowid key needs its own allowance (the list below refuses it without).
+    let mut identity = opts.clone();
+    identity
+        .allow
+        .insert(Allowance::IdentityCounterIgnoresExplicitValues);
+    for ddl in [
+        "CREATE TABLE ct_lrow (id INTEGER PRIMARY KEY, v INTEGER) STRICT",
+        "CREATE TABLE ct_lrow (id INTEGER, v INTEGER, PRIMARY KEY (id)) STRICT",
+    ] {
+        let out = translate(ddl, "sqlite", "postgres", &identity)
+            .expect(ddl)
+            .sql;
+        let probes = [
+            "INSERT INTO @ (v) VALUES (1)",
+            "INSERT INTO @ (v) VALUES (2)",
+            "INSERT INTO @ (id, v) VALUES (1, 3)",
+            "INSERT INTO @ (id, v) VALUES (9, 4)",
+        ];
+        let source = behaviour(
+            "ct_lrow",
+            ddl,
+            &probes,
+            &mut |q| lite.execute_batch(q).map_err(|e| e.to_string()),
+            &mut |q| lite.query_row(q, [], |r| r.get(0)).expect("count"),
+        );
+        let got = behaviour(
+            "ct_lrow",
+            &out,
+            &probes,
+            &mut |q| pg.borrow_mut().batch_execute(q).map_err(|e| e.to_string()),
+            &mut |q| pg.borrow_mut().query_one(q, &[]).expect("count").get(0),
+        );
+        assert_eq!(got, source, "{out}");
+    }
+    for ddl in [
+        "CREATE TABLE t (a INTEGER)",
+        "CREATE TABLE t (a ANY) STRICT",
+        "CREATE TABLE t (a INTEGER PRIMARY KEY) STRICT",
+        "CREATE TABLE t (a INTEGER, PRIMARY KEY (a)) STRICT",
+        "CREATE TABLE t (a INTEGER PRIMARY KEY AUTOINCREMENT) STRICT",
+        "CREATE TABLE t (a TEXT) STRICT, WITHOUT ROWID",
+        "CREATE TABLE t (a TEXT REFERENCES u (id)) STRICT",
+        "CREATE TABLE t (a INTEGER CHECK (a > 0)) STRICT",
+        "CREATE TABLE t (a TEXT COLLATE NOCASE) STRICT",
+    ] {
+        assert!(
+            translate(ddl, "sqlite", "postgres", &opts).is_err(),
+            "{ddl}"
+        );
+    }
+    assert!(translate("CREATE TABLE t (a TEXT) STRICT", "sqlite", "mysql", &opts).is_err());
+}
+
+/// MySQL / MariaDB tables to PostgreSQL, on probes outside the allowance's stated differences.
+#[test]
+fn create_table_from_mysql_behaves_alike() {
+    let pg_url = env(
+        "UNISQL_PG_URL",
+        "postgres://postgres:unisql@127.0.0.1:55432/postgres",
+    );
+    let pg = std::cell::RefCell::new(Client::connect(&pg_url, NoTls).expect("PostgreSQL"));
+    let mut opts = Options::default();
+    opts.allow.insert(Allowance::MysqlColumnCoercionsDiffer);
+    let probes: &[&str] = &[
+        "INSERT INTO @ (id, code) VALUES (1, 'ab')",
+        "INSERT INTO @ (id, code) VALUES (2, 'AB')",
+        "INSERT INTO @ (id, code) VALUES (3, 'ab ')",
+        "INSERT INTO @ (id, code) VALUES (1, 'z')",
+        "INSERT INTO @ (id, code) VALUES (4, 'abcd')",
+        "INSERT INTO @ (id, code) VALUES (5, NULL)",
+        "INSERT INTO @ (id, s) VALUES (6, 32767)",
+        "INSERT INTO @ (id, s) VALUES (7, 32768)",
+        "INSERT INTO @ (id, d) VALUES (8, 999.994)",
+        "INSERT INTO @ (id, d) VALUES (9, 999.995)",
+        "INSERT INTO @ (id, k) VALUES (10, 'ab')",
+        "INSERT INTO @ (id, k) VALUES (11, 'abc')",
+        "INSERT INTO @ (id, k) VALUES (12, 'ab')",
+        "INSERT INTO @ (id, f, big) VALUES (13, 1.5, 9223372036854775807)",
+        "INSERT INTO @ (id) VALUES (NULL)",
+    ];
+    for (source, var, port, collation) in [
+        ("mysql", "UNISQL_MYSQL_URL", 53306, "utf8mb4_0900_bin"),
+        ("mariadb", "UNISQL_MARIADB_URL", 53307, "utf8mb4_nopad_bin"),
+    ] {
+        let url = env(var, &format!("mysql://root:unisql@127.0.0.1:{port}/uni"));
+        let my = std::cell::RefCell::new(
+            mysql::Conn::new(mysql::Opts::from_url(&url).expect("url")).expect(source),
+        );
+        let ddl = format!(
+            "CREATE TABLE ct_my (id INT PRIMARY KEY, s SMALLINT, big BIGINT, f DOUBLE, d DECIMAL(5, 2), \
+             code VARCHAR(3) CHARACTER SET utf8mb4 COLLATE {collation} UNIQUE DEFAULT 'q', \
+             k VARBINARY(2), r LONGBLOB, UNIQUE (k)) ENGINE = InnoDB"
+        );
+        let out = translate(&ddl, source, "postgres", &opts).expect(&ddl).sql;
+        let want = behaviour(
+            "ct_my",
+            &ddl,
+            probes,
+            &mut |q| my.borrow_mut().query_drop(q).map_err(|e| e.to_string()),
+            &mut |q| my.borrow_mut().query_first(q).expect("count").expect("row"),
+        );
+        let got = behaviour(
+            "ct_my",
+            &out,
+            probes,
+            &mut |q| pg.borrow_mut().batch_execute(q).map_err(|e| e.to_string()),
+            &mut |q| pg.borrow_mut().query_one(q, &[]).expect("count").get(0),
+        );
+        assert_eq!(got, want, "{source}: {out}");
+
+        let parent = "CREATE TABLE ct_myp (id INT PRIMARY KEY, day DATE UNIQUE)";
+        let child = "CREATE TABLE ct_myc (id INT PRIMARY KEY, p INT, day DATE,                      FOREIGN KEY (p) REFERENCES ct_myp (id), FOREIGN KEY (day) REFERENCES ct_myp (day))";
+        let [parent_pg, child_pg] =
+            [parent, child].map(|d| translate(d, source, "postgres", &opts).expect(d).sql);
+        let probes = [
+            "INSERT INTO ct_myp VALUES (1, '2024-02-29')",
+            "INSERT INTO ct_myp VALUES (2, '2023-02-29')",
+            "INSERT INTO ct_myp VALUES (3, '2024-13-01')",
+            "INSERT INTO @ VALUES (1, 1, '2024-02-29')",
+            "INSERT INTO @ VALUES (2, 9, NULL)",
+            "INSERT INTO @ VALUES (3, NULL, '2000-01-01')",
+            "INSERT INTO @ VALUES (4, NULL, NULL)",
+            "DELETE FROM ct_myp WHERE id = 1",
+            "UPDATE ct_myp SET id = 5 WHERE id = 1",
+        ];
+        let mut run_my = |q: &str| my.borrow_mut().query_drop(q).map_err(|e| e.to_string());
+        let mut run_pg = |q: &str| pg.borrow_mut().batch_execute(q).map_err(|e| e.to_string());
+        for run in [
+            &mut run_my as &mut dyn FnMut(&str) -> Result<(), String>,
+            &mut run_pg,
+        ] {
+            run("DROP TABLE IF EXISTS ct_myc").expect("drop");
+            run("DROP TABLE IF EXISTS ct_myp").expect("drop");
+        }
+        run_my(parent).expect(parent);
+        run_pg(&parent_pg).expect(&parent_pg);
+        let want = behaviour("ct_myc", child, &probes, &mut run_my, &mut |q| {
+            my.borrow_mut().query_first(q).expect("count").expect("row")
+        });
+        let got = behaviour("ct_myc", &child_pg, &probes, &mut run_pg, &mut |q| {
+            pg.borrow_mut().query_one(q, &[]).expect("count").get(0)
+        });
+        assert_eq!(got, want, "{source}: {child_pg}");
+        assert_eq!(
+            want.0,
+            [true, false, false, true, false, false, true, false, false],
+            "{source}"
+        );
+        run_my("DROP TABLE ct_myp").expect("drop");
+        run_pg("DROP TABLE ct_myp").expect("drop");
+
+        // `AUTO_INCREMENT` needs its own allowance (the list below refuses it without).
+        let mut identity = opts.clone();
+        identity
+            .allow
+            .insert(Allowance::IdentityCounterIgnoresExplicitValues);
+        let ddl = "CREATE TABLE ct_mya (id BIGINT AUTO_INCREMENT PRIMARY KEY, v INT)";
+        let out = translate(ddl, source, "postgres", &identity)
+            .expect(ddl)
+            .sql;
+        let probes = [
+            "INSERT INTO @ (v) VALUES (1)",
+            "INSERT INTO @ (v) VALUES (2)",
+            "INSERT INTO @ (id, v) VALUES (1, 3)",
+            "INSERT INTO @ (id, v) VALUES (9, 4)",
+        ];
+        let want = behaviour("ct_mya", ddl, &probes, &mut run_my, &mut |q| {
+            my.borrow_mut().query_first(q).expect("count").expect("row")
+        });
+        let got = behaviour("ct_mya", &out, &probes, &mut run_pg, &mut |q| {
+            pg.borrow_mut().query_one(q, &[]).expect("count").get(0)
+        });
+        assert_eq!(got, want, "{source}: {out}");
+        for ddl in [
+            "CREATE TABLE t (a INT AUTO_INCREMENT UNIQUE)",
+            "CREATE TABLE t (a DOUBLE AUTO_INCREMENT PRIMARY KEY)",
+        ] {
+            assert!(
+                translate(ddl, source, "postgres", &identity).is_err(),
+                "{ddl}"
+            );
+        }
+
+        for ddl in [
+            "CREATE TABLE t (a VARCHAR(3))",
+            "CREATE TABLE t (a VARCHAR(3) COLLATE utf8mb4_bin)",
+            "CREATE TABLE t (a INT UNSIGNED)",
+            "CREATE TABLE t (a BOOLEAN)",
+            "CREATE TABLE t (a DECIMAL)",
+            "CREATE TABLE t (a INT AUTO_INCREMENT PRIMARY KEY)",
+            "CREATE TABLE t (a INT REFERENCES u (id))",
+            "CREATE TABLE t (a INT, FOREIGN KEY (a) REFERENCES u (id) ON DELETE CASCADE)",
+            "CREATE TABLE t (a INT, FOREIGN KEY (a) REFERENCES t (a))",
+            "CREATE TABLE t (a INT CHECK (a > 0))",
+            "CREATE TABLE t (a INT, KEY (a))",
+            "CREATE TABLE t (a INT) ENGINE = MyISAM",
+        ] {
+            assert!(
+                translate(ddl, source, "postgres", &opts).is_err(),
+                "{source}: {ddl}"
+            );
+        }
+    }
+}
+
 #[test]
 fn create_table_refuses_what_it_does_not_keep() {
     for sql in [
@@ -285,12 +630,21 @@ fn create_table_refuses_what_it_does_not_keep() {
         "CREATE TABLE t (a integer REFERENCES u)",
         "CREATE TABLE t (a integer REFERENCES u (id) ON DELETE CASCADE)",
         "CREATE TABLE t (a integer REFERENCES s.u (id))",
-        "CREATE TABLE t (a integer CHECK (a > 0))",
+        "CREATE TABLE t (a integer CHECK (a > 0 OR a < -1))",
+        "CREATE TABLE t (a integer CHECK (a > 1.5))",
+        "CREATE TABLE t (a text CHECK (a > 'b'))",
+        "CREATE TABLE t (a integer, b integer CHECK (b < a))",
+        "CREATE TABLE t (a integer, b integer, CHECK (a > 0 AND b > 0))",
+        "CREATE TABLE t (a integer CONSTRAINT c CHECK (a > 0))",
         "CREATE TABLE t (a integer, FOREIGN KEY (a) REFERENCES u (id) ON UPDATE SET NULL)",
         "CREATE TABLE t (a integer, FOREIGN KEY (a) REFERENCES u (id) DEFERRABLE)",
         "CREATE TABLE t (a integer, FOREIGN KEY (a) REFERENCES u (id) MATCH FULL)",
         "CREATE TABLE t (a integer, FOREIGN KEY (b) REFERENCES u (id))",
         "CREATE TABLE t (a timestamptz)",
+        "CREATE TABLE t (a jsonb)",
+        "CREATE TABLE t (a json PRIMARY KEY)",
+        "CREATE TABLE t (a json UNIQUE)",
+        "CREATE TABLE t (a json DEFAULT '1')",
         "CREATE TABLE t (a timestamp(3))",
         "CREATE TABLE t (a bytea CHECK (octet_length(a) < 4))",
         "CREATE TABLE t (a bytea CHECK (octet_length(a) <= 0))",
@@ -308,6 +662,10 @@ fn create_table_refuses_what_it_does_not_keep() {
             );
         }
     }
+    let mut json = Options::default();
+    json.allow.insert(Allowance::JsonInputLimitsDiffer);
+    // MariaDB's `JSON_VALID` accepts text that is not JSON.
+    assert!(translate("CREATE TABLE t (a json)", "postgres", "mariadb", &json).is_err());
     assert!(
         translate(
             "CREATE TABLE t (a integer)",

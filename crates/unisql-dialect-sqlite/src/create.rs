@@ -10,6 +10,13 @@ use unisql_core::target::Ctx;
 use super::{R, Sqlite};
 
 pub(super) fn create_table(s: &Sqlite, t: &CreateTable, ctx: &mut Ctx) -> R<String> {
+    if ctx.source != "postgres" {
+        return Err(ctx.refuse(
+            "create_table",
+            "no verified CREATE TABLE translation from this source",
+            &[],
+        ));
+    }
     ctx.note("create_table", Tier::Exact, "a STRICT table", None)?;
     let mut parts = Vec::new();
     let mut inline_key = false;
@@ -27,6 +34,47 @@ pub(super) fn create_table(s: &Sqlite, t: &CreateTable, ctx: &mut Ctx) -> R<Stri
             SqlType::Varchar(Some(n)) => ("TEXT", Some(format!("length({q}) <= {n}"))),
             SqlType::Boolean => ("INTEGER", Some(format!("{q} IN (0, 1)"))),
             SqlType::Bytes => ("BLOB", c.max_bytes.map(|n| format!("length({q}) <= {n}"))),
+            SqlType::Json if !t.is_key_column(&c.name) => {
+                ctx.note(
+                    "create_table.json",
+                    Tier::Conditional,
+                    "-> text checked as JSON; some very deep or unusual documents are rejected",
+                    Some(Allowance::JsonInputLimitsDiffer),
+                )?;
+                ("TEXT", Some(format!("json_valid({q})")))
+            }
+            SqlType::Date | SqlType::Timestamp { with_tz: false } => {
+                ctx.note(
+                    "create_table.date_time",
+                    Tier::Conditional,
+                    "-> text holding only the canonical form; compare with that form",
+                    Some(Allowance::DateTimeCanonicalTextOnly),
+                )?;
+                let (f, unit) = if c.ty == SqlType::Date {
+                    ("date", "days")
+                } else {
+                    ("datetime", "seconds")
+                };
+                // The modifier makes SQLite normalize a day such as 02-30, which then differs.
+                (
+                    "TEXT",
+                    Some(format!("{q} IS {f}({q}, '+0 {unit}') AND {q} >= '0001'")),
+                )
+            }
+            SqlType::Uuid => {
+                ctx.note(
+                    "create_table.uuid",
+                    Tier::Conditional,
+                    "-> text holding only the lowercase hyphenated form; compare with that form",
+                    Some(Allowance::UuidLowercaseTextOnly),
+                )?;
+                let glob = [8, 4, 4, 4, 12].map(|n| "[0-9a-f]".repeat(n)).join("-");
+                // GLOB matches the whole value; the length guards text after a NUL.
+                (
+                    "TEXT",
+                    Some(format!("length({q}) = 36 AND {q} GLOB '{glob}'")),
+                )
+            }
             other => {
                 return Err(ctx.refuse(
                     &format!("create_table.type.{}", other.leaf()),
@@ -89,6 +137,22 @@ pub(super) fn create_table(s: &Sqlite, t: &CreateTable, ctx: &mut Ctx) -> R<Stri
                 None,
             )?;
             def.push_str(&format!(" CHECK ({check})"));
+        }
+        if !c.checks.is_empty() {
+            ctx.note(
+                "create_table.column_check",
+                Tier::Exact,
+                "the same comparisons, strings compared by code point",
+                None,
+            )?;
+            for check in &c.checks {
+                let sql = check.sql(&q, |v| match v {
+                    Literal::String(v) => s.string_literal(v),
+                    Literal::Number(n) => n.clone(),
+                    _ => unreachable!("the reader keeps only numbers and strings"),
+                });
+                def.push_str(&format!(" CHECK ({sql})"));
+            }
         }
         parts.push(def);
     }

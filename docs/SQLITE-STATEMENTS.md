@@ -98,7 +98,7 @@ Statements listed: 29. Example forms: 135.
 | CREATE TABLE | foreign key actions | `CREATE TABLE x(a INTEGER REFERENCES t(a) ON DELETE CASCADE ON UPDATE SET NULL)` | yes | not read | not read | not read |
 | CREATE TABLE | deferrable foreign key | `CREATE TABLE x(a INTEGER, FOREIGN KEY(a) REFERENCES t(a) DEFERRABLE INITIALLY DEFERRED)` | yes | not read | not read | not read |
 | CREATE TABLE | WITHOUT ROWID | `CREATE TABLE x(a INTEGER PRIMARY KEY) WITHOUT ROWID` | yes | not read | not read | not read |
-| CREATE TABLE | STRICT | `CREATE TABLE x(a INT) STRICT` | yes | not read | not read | not read |
+| CREATE TABLE | STRICT | `CREATE TABLE x(a INT) STRICT` | yes | refused | refused | refused |
 | CREATE TRIGGER | AFTER | `CREATE TRIGGER h AFTER INSERT ON t BEGIN DELETE FROM u; END` | yes | not read | not read | not read |
 | CREATE TRIGGER | BEFORE with WHEN | `CREATE TRIGGER h BEFORE INSERT ON t FOR EACH ROW WHEN new.a>0 BEGIN SELECT RAISE(ABORT,'no'); END` | yes | not read | not read | not read |
 | CREATE TRIGGER | UPDATE OF | `CREATE TRIGGER h AFTER UPDATE OF b ON t BEGIN SELECT 1; END` | yes | not read | not read | not read |

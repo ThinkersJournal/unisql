@@ -100,10 +100,25 @@ fn cases() -> Vec<Case> {
             "SELECT id, date('2024-02-28', '+1 day'), date('2024-03-01', '-1 days'), date('2023-12-31 23:59:59', '+60 days') FROM users",
             &[A::LenientCast],
         ),
+        c(
+            "date_month_modifier",
+            "SELECT id, date('2024-01-31', '+1 month'), date('2023-01-31', '+1 months'), date('2024-03-31', '-1 month'), date('2024-02-29', '+1 year'), date('2024-02-29', '-4 years'), date('2023-11-30 23:59:59', '+3 months'), date('2024-05-15', '-17 months') FROM users",
+            &[A::LenientCast],
+        ),
+        c(
+            "date_start_of_modifier",
+            "SELECT id, date('2024-02-29', 'start of month'), date('2024-02-29 23:59:59', 'start of year'), date('2023-01-01', 'start of month') FROM users",
+            &[A::LenientCast],
+        ),
+        c(
+            "date_chained_modifiers",
+            "SELECT id, date('2024-02-15', 'start of month', '+1 month', '-1 day'), date('2024-01-31', '+1 month', '+1 month'), date('2024-01-31', '+1 day', '+1 month'), date('2024-03-31', '-1 month', 'start of month'), date('2023-12-31 23:59:59', '+1 year', 'start of year', '-1 days') FROM users",
+            &[A::LenientCast],
+        ),
         exp(
             c(
-                "refuse_date_month_modifier",
-                "SELECT date('2024-01-31', '+1 month') FROM users",
+                "refuse_date_weekday_modifier",
+                "SELECT date('2024-01-31', 'weekday 0') FROM users",
                 &[A::LenientCast],
             ),
             Expect::Refused("fn:date.modifier"),

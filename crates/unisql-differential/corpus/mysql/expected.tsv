@@ -5,7 +5,7 @@ limit_offset_comma	paging	curated	ok	ok	translated	translated	translated
 limit_offset_keyword	paging	curated	ok	ok	translated	translated	translated
 limit_param	paging	curated	ok	ok	translated	translated	translated
 upsert_values	upsert	curated	ok	ok	translated	translated	conditional:upsert_any_unique_key
-upsert_alias	upsert	curated	ok	rejected	not_in_ir:insert_option	not_in_ir:insert_option	not_in_ir:insert_option
+upsert_alias	upsert	curated	ok	rejected	translated	translated	conditional:upsert_any_unique_key
 insert_ignore	upsert	curated	ok	ok	conditional:ignore_covers_only_unique_conflicts	conditional:ignore_covers_only_unique_conflicts	conditional:ignore_covers_only_unique_conflicts+upsert_any_unique_key
 insert_set	insert	curated	ok	ok	translated	translated	translated
 replace_into	upsert	curated	ok	ok	conditional:replace_is_upsert	translated	translated
@@ -33,7 +33,7 @@ date_format	function	curated	ok	ok	refused:fn:date_format	refused:fn:date_format
 unix_timestamp	function	curated	ok	ok	refused:fn:unix_timestamp	refused:fn:unix_timestamp	refused:fn:unix_timestamp
 datediff	function	curated	ok	ok	conditional:lenient_cast	conditional:now_as_text+timestamp_as_text	conditional:now_as_text
 timestampdiff	function	curated	ok	ok	refused:fn:timestampdiff	refused:fn:timestampdiff	refused:fn:timestampdiff
-date_func	function	curated	ok	ok	refused:fn:year	refused:fn:year	refused:fn:year
+date_func	function	curated	ok	ok	refused:fn:hour	refused:fn:year	refused:fn:hour
 last_insert_id	function	curated	ok	ok	refused:fn:last_insert_id	refused:fn:last_insert_id	refused:fn:last_insert_id
 found_rows	function	curated	ok	ok	not_in_ir:select_clause	not_in_ir:select_clause	not_in_ir:select_clause
 row_count	function	curated	ok	ok	refused:fn:row_count	refused:fn:row_count	refused:fn:row_count

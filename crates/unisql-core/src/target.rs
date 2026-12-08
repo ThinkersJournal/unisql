@@ -742,6 +742,34 @@ pub fn literal_day_shift(f: &Function, i: usize) -> Option<i32> {
     n.parse().ok()
 }
 
+/// The argument at `i` when it is a SQLite date modifier of whole months or years
+/// (`'+1 month'`, `'-2 years'`), as a number of months.
+pub fn literal_month_shift(f: &Function, i: usize) -> Option<i32> {
+    let Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) = f.args.get(i) else {
+        return None;
+    };
+    let (n, unit) = s.split_once(' ')?;
+    let per_unit = match unit {
+        "month" | "months" => 1,
+        "year" | "years" => 12,
+        _ => return None,
+    };
+    n.parse::<i32>().ok()?.checked_mul(per_unit)
+}
+
+/// The argument at `i` when it is the SQLite date modifier `'start of month'` or
+/// `'start of year'`, as that unit.
+pub fn literal_start_of(f: &Function, i: usize) -> Option<&'static str> {
+    match f.args.get(i) {
+        Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) => match s.as_str() {
+            "start of month" => Some("month"),
+            "start of year" => Some("year"),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// The fractional-second precision written in `UTC_TIMESTAMP(p)`: `Some(0)` when absent, `None`
 /// when it is not an integer literal.
 pub fn utc_timestamp_precision(f: &Function) -> Option<u32> {

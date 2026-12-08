@@ -132,12 +132,35 @@ pub enum Allowance {
     /// An identity column: on the source an explicit value does not move the sequence, so a later
     /// generated value can collide with it; the target's counter continues after the explicit value.
     IdentityCounterFollowsExplicitValues,
+    /// `AUTO_INCREMENT` or a SQLite rowid key as an identity column: the target's counter does not
+    /// move past an explicitly inserted value, so a later generated value can collide with it; an
+    /// explicit `NULL` is rejected where the source generates a value; an explicit `0` is stored
+    /// where `AUTO_INCREMENT` generates one; and a deleted highest rowid is not used again.
+    IdentityCounterIgnoresExplicitValues,
     /// A SQLite foreign key is enforced only if the application runs `PRAGMA foreign_keys = ON` on
     /// every connection.
     ForeignKeysEnabledByConnection,
     /// A `timestamp` column is a `DATETIME(6)`: input with more than six fraction digits or with a
     /// time-zone offset is rounded, truncated, converted or rejected differently from PostgreSQL.
     TimestampInputFormsDiffer,
+    /// A `uuid` column is text that holds only the lowercase hyphenated form: other spellings
+    /// PostgreSQL reads as the same value are rejected when stored and match nothing in a comparison.
+    UuidLowercaseTextOnly,
+    /// A SQLite `date` or `timestamp` column is text that holds only `YYYY-MM-DD` or
+    /// `YYYY-MM-DD HH:MM:SS` (years 0001 to 9999): other forms PostgreSQL reads, fractions of a second
+    /// included, are rejected when stored and compare as text.
+    DateTimeCanonicalTextOnly,
+    /// PostgreSQL rounds a fraction into an integer column and reads text into a `bytea` one, which
+    /// a SQLite `STRICT` table rejects, and rejects some values it accepts (`'5.0'` as an integer).
+    StrictTableCoercionsDiffer,
+    /// A table from MySQL or MariaDB written for PostgreSQL converts input by PostgreSQL's rules: a
+    /// fraction or a string can be accepted by one engine and rejected, or read differently, by the
+    /// other.
+    MysqlColumnCoercionsDiffer,
+    /// A `json` column is text checked by the target's validator, which rejects some documents
+    /// PostgreSQL stores: nesting past 100 levels, a lone surrogate or a number past the `double`
+    /// range on MySQL, and nesting past 1000 levels on SQLite.
+    JsonInputLimitsDiffer,
 }
 
 impl Allowance {
@@ -175,8 +198,14 @@ impl Allowance {
         Allowance::UpsertWhereAsIf,
         Allowance::EpochNowIsStatementStart,
         Allowance::IdentityCounterFollowsExplicitValues,
+        Allowance::IdentityCounterIgnoresExplicitValues,
         Allowance::ForeignKeysEnabledByConnection,
         Allowance::TimestampInputFormsDiffer,
+        Allowance::UuidLowercaseTextOnly,
+        Allowance::DateTimeCanonicalTextOnly,
+        Allowance::JsonInputLimitsDiffer,
+        Allowance::StrictTableCoercionsDiffer,
+        Allowance::MysqlColumnCoercionsDiffer,
     ];
 
     pub fn name(self) -> &'static str {
@@ -185,7 +214,15 @@ impl Allowance {
             Allowance::IdentityCounterFollowsExplicitValues => {
                 "identity_counter_follows_explicit_values"
             }
+            Allowance::IdentityCounterIgnoresExplicitValues => {
+                "identity_counter_ignores_explicit_values"
+            }
             Allowance::TimestampInputFormsDiffer => "timestamp_input_forms_differ",
+            Allowance::UuidLowercaseTextOnly => "uuid_lowercase_text_only",
+            Allowance::DateTimeCanonicalTextOnly => "date_time_canonical_text_only",
+            Allowance::JsonInputLimitsDiffer => "json_input_limits_differ",
+            Allowance::StrictTableCoercionsDiffer => "strict_table_coercions_differ",
+            Allowance::MysqlColumnCoercionsDiffer => "mysql_column_coercions_differ",
             Allowance::NowAsText => "now_as_text",
             Allowance::TimestampAsText => "timestamp_as_text",
             Allowance::EpochWholeSeconds => "epoch_whole_seconds",

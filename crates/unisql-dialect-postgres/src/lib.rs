@@ -8,6 +8,8 @@ use unisql_core::{Read, ReadError, Target};
 
 type R<T> = Result<T, Untranslatable>;
 
+mod create;
+
 /// Functions PostgreSQL has with the meaning a foreign source's reader gives them.
 const FROM_OTHER: &[&str] = &[
     "string_agg",
@@ -32,9 +34,58 @@ pub fn read(sql: &str) -> Result<Read, ReadError> {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Postgres;
 
+/// Each month step repeats the expression before it, so the chain is kept short.
+const MAX_DATE_MODIFIERS: usize = 3;
+
+fn refuse_date_modifier(ctx: &mut Ctx) -> Untranslatable {
+    ctx.refuse(
+        "fn:date.modifier",
+        "only up to three literal modifiers ('+N days', months or years, 'start of month' or 'start of year') are verified",
+        &["use such modifiers, or do the date arithmetic in the application"],
+    )
+}
+
+/// SQLite `date(x, m1, ..)`: each modifier applies to the date the one before it gave.
+fn sqlite_date_modifiers(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
+    use unisql_core::target::{literal_day_shift, literal_month_shift, literal_start_of};
+    let mut d = format!("CAST({arg} AS DATE)");
+    for i in 1..f.args.len() {
+        let (leaf, text) = if let Some(days) = literal_day_shift(f, i) {
+            let sign = if days < 0 { '-' } else { '+' };
+            d = format!("({d} {sign} {})", days.unsigned_abs());
+            (
+                "fn:date.days",
+                "-> the date plus a whole number of days, as YYYY-MM-DD text like the source; an unparsable operand is NULL in the source and an error here",
+            )
+        } else if let Some(months) = literal_month_shift(f, i) {
+            d = format!(
+                "(CAST(DATE_TRUNC('month', CAST({d} AS TIMESTAMP)) + MAKE_INTERVAL(months => {months}) AS DATE) + (CAST(EXTRACT(DAY FROM {d}) AS INTEGER) - 1))"
+            );
+            (
+                "fn:date.months",
+                "-> the month moved from its first day, then the day of month added back, so a day past the end overflows as in the source; an unparsable operand is NULL in the source and an error here",
+            )
+        } else if let Some(unit) = literal_start_of(f, i) {
+            d = format!("CAST(DATE_TRUNC('{unit}', CAST({d} AS TIMESTAMP)) AS DATE)");
+            (
+                "fn:date.start_of",
+                "-> the date truncated to the month or year, as YYYY-MM-DD text like the source; an unparsable operand is NULL in the source and an error here",
+            )
+        } else {
+            return Err(refuse_date_modifier(ctx));
+        };
+        ctx.note(leaf, Tier::Conditional, text, Some(Allowance::LenientCast))?;
+    }
+    Ok(format!("TO_CHAR({d}, 'YYYY-MM-DD')"))
+}
+
 impl Target for Postgres {
     fn name(&self) -> &'static str {
         "postgres"
+    }
+
+    fn create_table(&self, t: &CreateTable, ctx: &mut Ctx) -> R<String> {
+        create::create_table(self, t, ctx)
     }
 
     fn function(&self, f: &Function, args: &[String], ctx: &mut Ctx) -> R<String> {
@@ -61,6 +112,28 @@ impl Target for Postgres {
                         None,
                     )?;
                     return Ok(body.to_string());
+                }
+                "year" | "month" | "day" | "dayofmonth" | "quarter" | "dayofyear"
+                    if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>
+                {
+                    let field = match n {
+                        "dayofmonth" => "DAY",
+                        "dayofyear" => "DOY",
+                        "year" => "YEAR",
+                        "month" => "MONTH",
+                        "quarter" => "QUARTER",
+                        _ => "DAY",
+                    };
+                    ctx.note(
+                        format!("fn:{n}"),
+                        Tier::Conditional,
+                        "a field of the date part; an unparsable operand is NULL in the source and an error here",
+                        Some(Allowance::LenientCast),
+                    )?;
+                    return Ok(format!(
+                        "CAST(EXTRACT({field} FROM CAST({} AS DATE)) AS INTEGER)",
+                        args[0]
+                    ));
                 }
                 "utc_date" if args.is_empty() => {
                     ctx.note("fn:utc_date", Tier::Exact, "the UTC date", None)?;
@@ -125,29 +198,12 @@ impl Target for Postgres {
                 }
                 "date"
                     if ctx.source == "sqlite"
-                        && args.len() == 2
-                        && unisql_core::target::literal_day_shift(f, 1).is_some() =>
+                        && (2..=1 + MAX_DATE_MODIFIERS).contains(&args.len()) =>
                 {
-                    let days = unisql_core::target::literal_day_shift(f, 1).unwrap_or_default();
-                    ctx.note(
-                        "fn:date.days",
-                        Tier::Conditional,
-                        "-> the date plus a whole number of days, as YYYY-MM-DD text like the source; an unparsable operand is NULL in the source and an error here",
-                        Some(Allowance::LenientCast),
-                    )?;
-                    let sign = if days < 0 { '-' } else { '+' };
-                    return Ok(format!(
-                        "TO_CHAR(CAST({} AS DATE) {sign} {}, 'YYYY-MM-DD')",
-                        args[0],
-                        days.unsigned_abs()
-                    ));
+                    return sqlite_date_modifiers(ctx, f, &args[0]);
                 }
                 "date" if ctx.source == "sqlite" && args.len() > 1 => {
-                    return Err(ctx.refuse(
-                        "fn:date.modifier",
-                        "only one literal whole-day modifier ('+N days') is verified",
-                        &["use a day modifier, or do the date arithmetic in the application"],
-                    ));
+                    return Err(refuse_date_modifier(ctx));
                 }
                 "date" if args.len() == 1 => {
                     ctx.note(

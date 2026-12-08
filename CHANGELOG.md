@@ -2,6 +2,20 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## 0.31.0 - 2026-12-08 (allocated by pm-assist; **Breaking**)
+
+- **SQLite `date(x, 'N months')` and `'N years'`, `'start of month'` and `'start of year'` to PostgreSQL**, behind the allowance `lenient_cast`; a day past the end of the month carries over as in SQLite.
+- **Up to three chained SQLite date modifiers of those kinds to PostgreSQL**, applied left to right (for example `'start of month', '+1 month', '-1 day'`).
+- **MySQL's upsert row alias** (`.. AS new ON DUPLICATE KEY UPDATE v = new.v`) is read, for columns, literals, parameters, operators, `IS NULL` and function calls; column aliases and other expressions are refused.
+- **MySQL and MariaDB date fields to PostgreSQL:** `YEAR`, `MONTH`, `DAY`, `DAYOFMONTH`, `QUARTER` and `DAYOFYEAR`, behind the allowance `lenient_cast`. SQLite as a target still refuses them.
+- **`concat()` from PostgreSQL to SQLite** (3.44 or later), as `concat_ws('', ..)`, when every argument is a string literal or a column the schema says is text.
+- **One-column `CHECK`s in `CREATE TABLE`:** comparisons and `BETWEEN` on integer columns, `=`, `<>` and `IN` on string columns, joined by `AND`. Anything else is refused. **Breaking:** `ColumnDef` has a new field `checks`.
+- **`uuid` columns in `CREATE TABLE`** to MySQL, MariaDB and SQLite, as text with a `CHECK` for the lowercase hyphenated form, behind the new allowance `uuid_lowercase_text_only`: other spellings PostgreSQL reads are rejected when stored and match nothing in a comparison.
+- **`json` columns in `CREATE TABLE`** to MySQL and SQLite, as text with a validity `CHECK`, behind the new allowance `json_input_limits_differ`. Refused to MariaDB, whose `JSON_VALID` accepts text that is not JSON; `jsonb` and keys on `json` are refused.
+- **`CREATE TABLE` from SQLite to PostgreSQL:** `STRICT` tables with `INTEGER`, `REAL`, `TEXT` and `BLOB` columns, `NOT NULL`, literal defaults, primary key and unique, behind the new allowance `strict_table_coercions_differ`. A rowid key (`INTEGER PRIMARY KEY`) becomes an identity column behind `identity_counter_ignores_explicit_values`. `AUTOINCREMENT`, foreign keys, `CHECK`s and tables that are not `STRICT` are refused.
+- **`CREATE TABLE` from MySQL and MariaDB to PostgreSQL:** integer, `DOUBLE`, `DECIMAL(p, s)`, `VARCHAR(n)` with a binary `NO PAD` collation, `VARBINARY(n)` and `LONGBLOB` columns, `NOT NULL`, literal defaults, primary key and unique, `DATE` columns, and table-level `FOREIGN KEY`s with no action (not self-referencing), behind the new allowance `mysql_column_coercions_differ`. `AUTO_INCREMENT` on a single-column integer primary key becomes an identity column behind the new allowance `identity_counter_ignores_explicit_values` (**Breaking:** a new `Allowance` variant). Other collations, inline `REFERENCES`, `CHECK`s and indexes are refused.
+- **`date` and `timestamp` columns in `CREATE TABLE` to SQLite**, as text with a `CHECK` for `YYYY-MM-DD` and `YYYY-MM-DD HH:MM:SS`, behind the new allowance `date_time_canonical_text_only`: other forms, fractions of a second included, are rejected. `timestamptz` and `jsonb` stay refused.
+
 ## 0.30.0 - 2026-12-08 (allocated by pm-assist; **Breaking**)
 
 - **A bounded binary column in `CREATE TABLE`:** `bytea CHECK (octet_length(col) <= n)` becomes `VARBINARY(n)` on MySQL and MariaDB, so it can be a key, and a `BLOB` with a `CHECK` on SQLite. **Breaking:** `ColumnDef` has a new field `max_bytes`.

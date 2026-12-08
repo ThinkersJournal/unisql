@@ -201,6 +201,7 @@ const SQLITE_STATEMENTS: &[&str] = &[
     "SELECT typeof(?1), CAST(?1 AS INTEGER), CAST(?1 AS TEXT), CAST(?1 AS REAL)",
     "SELECT date(?1), time(?1), datetime(?1), strftime('%Y', ?1), strftime('%m', ?1)",
     "SELECT datetime(?1, '+1 day'), julianday(?1), unixepoch(?1)",
+    "SELECT date(?1, '+1 month'), ?2",
     "SELECT ?1 LIKE ?2, ?1 GLOB ?2, ?1 NOT LIKE ?2",
     "SELECT ?1 IS ?2, ?1 IS NOT ?2, ?1 BETWEEN ?2 AND ?3, ?1 IN (?2, ?3)",
     "SELECT CASE WHEN ?1 > 0 THEN ?2 ELSE ?3 END",

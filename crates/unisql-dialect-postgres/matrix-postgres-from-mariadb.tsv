@@ -26,6 +26,12 @@ construct	fn:date.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier
 construct	fn:date_format	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mariadb-to-postgres;test=mariadb-to-postgres::refuse_date_format	no verified mapping for this function on PostgreSQL yet	mariadb
 construct	fn:datediff	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::datediff_literals	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
 construct	fn:datediff.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::datediff_literals	allowance=lenient_cast	mariadb
+construct	fn:day	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
+construct	fn:day.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	allowance=lenient_cast	mariadb
+construct	fn:dayofmonth	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
+construct	fn:dayofmonth.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	allowance=lenient_cast	mariadb
+construct	fn:dayofyear	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
+construct	fn:dayofyear.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	allowance=lenient_cast	mariadb
 construct	fn:floor	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::ceil_floor		mariadb
 construct	fn:left	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::left_right_literal		mariadb
 construct	fn:left.length	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mariadb-to-postgres;test=mariadb-to-postgres::refuse_left_column	LEFT(s, n) with a negative n differs between the engines; only a literal n >= 0 is mapped	mariadb
@@ -36,8 +42,12 @@ construct	fn:make_interval	postgres	16.15	lc_collate=C;schema=none	yes		tier=nat
 construct	fn:make_interval.month_year	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mariadb-to-postgres;test=mariadb-to-postgres::refuse_date_add_month	make_interval(months => ..): month/year arithmetic differs between the engines	mariadb
 construct	fn:max	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::aggregates		mariadb
 construct	fn:min	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::aggregates		mariadb
+construct	fn:month	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
+construct	fn:month.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	allowance=lenient_cast	mariadb
 construct	fn:now	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::adddate_days		mariadb
 construct	fn:octet_length	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::length_is_bytes		mariadb
+construct	fn:quarter	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
+construct	fn:quarter.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	allowance=lenient_cast	mariadb
 construct	fn:rank	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::window_rank		mariadb
 construct	fn:repeat	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::repeat_literal		mariadb
 construct	fn:reverse	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::reverse_text		mariadb
@@ -55,6 +65,8 @@ construct	fn:sum	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=
 construct	fn:utc_date	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::utc_date_text		mariadb
 construct	fn:utc_timestamp	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::utc_timestamp6_window		mariadb
 construct	fn:utc_timestamp.precision	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mariadb-to-postgres;test=mariadb-to-postgres::refuse_utc_timestamp_precision	only UTC_TIMESTAMP() and UTC_TIMESTAMP(6) are verified (whole seconds, microseconds)	mariadb
+construct	fn:year	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
+construct	fn:year.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	allowance=lenient_cast	mariadb
 construct	group_by.rollup	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::rollup		mariadb
 construct	insert_ignore	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::insert_ignore_duplicate	diverges from the strict contract unless accepted: allowance=ignore_covers_only_unique_conflicts	mariadb
 construct	insert_ignore.ignore_covers_only_unique_conflicts	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::insert_ignore_duplicate	allowance=ignore_covers_only_unique_conflicts	mariadb
