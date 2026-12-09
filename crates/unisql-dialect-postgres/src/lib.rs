@@ -145,7 +145,11 @@ fn sqlite_datetime(
             return Err(refuse_datetime_modifier(ctx, name));
         };
     }
-    Ok(if format.is_empty() {
+    Ok(if format == "%s" {
+        format!("CAST(CAST(FLOOR(EXTRACT(EPOCH FROM {d})) AS BIGINT) AS TEXT)")
+    } else if format == "%w" {
+        format!("CAST(CAST(EXTRACT(DOW FROM {d}) AS INTEGER) AS TEXT)")
+    } else if format.is_empty() {
         format!("CAST(FLOOR(EXTRACT(EPOCH FROM {d})) AS BIGINT)")
     } else {
         format!("TO_CHAR({d}, '{format}')")
@@ -159,6 +163,10 @@ fn sqlite_strftime_format(f: &Function) -> Option<String> {
     let Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) = f.args.first() else {
         return None;
     };
+    // The whole format `%s` (epoch seconds) or `%w` (weekday, 0 is Sunday), as text.
+    if s == "%s" || s == "%w" {
+        return Some(s.clone());
+    }
     let mut out = String::new();
     let mut chars = s.chars();
     while let Some(c) = chars.next() {
@@ -218,7 +226,7 @@ fn sqlite_strftime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
     let Some(format) = sqlite_strftime_format(f) else {
         return Err(ctx.refuse(
             "fn:strftime.format",
-            "only a literal format of %Y, %m, %d, %H, %M, %S, %j and the separators - : / . _ , space and T is verified",
+            "only a literal format of %Y, %m, %d, %H, %M, %S, %j and the separators - : / . _ , space and T, or exactly %s or %w, is verified",
             &["use such a format, or format the value in the application"],
         ));
     };

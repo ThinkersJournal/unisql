@@ -572,10 +572,15 @@ fn cases() -> Vec<Case> {
             "SELECT id, strftime('%Y-%m-%d %H:%M:%S', '2024-02-29 23:59:59.999'), strftime('%d/%m/%Y', '2024-03-05'), strftime('%Y%j', '2024-12-31'), strftime('%Y-%m-%dT%H:%M', '2024-01-01 01:00:00+05:00'), strftime('%H_%M.%S, %j', '00:00:07'), strftime('%Y-%m', '2024-01-31', '+1 month', '-1 day') FROM users",
             &[A::LenientCast],
         ),
+        c(
+            "strftime_epoch_weekday",
+            "SELECT id, strftime('%s', '1970-01-01'), strftime('%s', '2024-02-29 23:59:59.999'), strftime('%s', '1969-12-31 23:59:59.5'), strftime('%s', '2024-01-31', '+1 day'), strftime('%w', '2024-02-25'), strftime('%w', '2024-02-29'), strftime('%w', '2024-02-29', 'weekday 0') FROM users",
+            &[A::LenientCast],
+        ),
         exp(
             c(
                 "refuse_strftime_format",
-                "SELECT strftime('%s', '2024-01-31') FROM users",
+                "SELECT strftime('%W', '2024-01-31') FROM users",
                 &[A::LenientCast],
             ),
             Expect::Refused("fn:strftime.format"),
