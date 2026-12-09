@@ -58,10 +58,11 @@ fn sqlite_date_operand(f: &Function, arg: &str) -> String {
         {
             UTC_TODAY.to_string()
         }
-        // SQLite converts a zone offset to UTC and reads zoneless text as UTC; PostgreSQL's date
-        // cast drops the offset. The operand is written once, so a parameter is bound once.
+        // As SQLite: a zone offset is converted to UTC and zoneless text is UTC. Fraction digits
+        // past the sixth are cut, since PostgreSQL would round them, possibly into the next day.
+        // The operand is written once, so a parameter is bound once.
         _ => format!(
-            r"CAST(CAST(REGEXP_REPLACE(REGEXP_REPLACE(CAST({arg} AS TEXT), '^(\d{{4}}-\d\d-\d\d)$', '\1 00:00'), '^(\d{{4}}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS DATE)"
+            r"CAST(CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST({arg} AS TEXT), '(:\d\d\.\d{{6}})\d+', '\1'), '^(\d{{4}}-\d\d-\d\d)$', '\1 00:00'), '^(\d{{4}}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS DATE)"
         ),
     }
 }

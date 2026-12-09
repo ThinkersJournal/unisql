@@ -102,7 +102,7 @@ fn cases() -> Vec<Case> {
         ),
         c(
             "date_zone_offset",
-            "SELECT id, date('2024-01-01 01:00:00+05:00', '+0 days'), date('2024-01-01 23:00:00-05:00', '+1 day'), date('2024-01-01T23:30Z', '+0 days'), date('2024-01-01 00:30:00 +01:00', 'start of month'), date('2024-01-01 23:59:59.5', '+0 days') FROM users",
+            "SELECT id, date('2024-01-01 01:00:00+05:00', '+0 days'), date('2024-01-01 23:00:00-05:00', '+1 day'), date('2024-01-01T23:30Z', '+0 days'), date('2024-01-01 00:30:00 +01:00', 'start of month'), date('2024-01-01 23:59:59.5', '+0 days'), date('2024-01-01 23:59:59.9999999', '+0 days'), date('2024-01-02 04:59:59.9999999+05:00', '+0 days') FROM users",
             &[A::LenientCast],
         ),
         c(
