@@ -23,7 +23,9 @@ construct	fn:count	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suit
 construct	fn:current_date	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mysql-to-postgres;test=mysql-to-postgres::curdate_is_current_date		mysql
 construct	fn:date	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mysql-to-postgres;test=mysql-to-postgres::date_part	diverges from the strict contract unless accepted: allowance=lenient_cast	mysql
 construct	fn:date.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mysql-to-postgres;test=mysql-to-postgres::date_part	allowance=lenient_cast	mysql
-construct	fn:date_format	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mysql-to-postgres;test=mysql-to-postgres::refuse_date_format	no verified mapping for this function on PostgreSQL yet	mysql
+construct	fn:date_format	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mysql-to-postgres;test=mysql-to-postgres::date_format	diverges from the strict contract unless accepted: allowance=lenient_cast	mysql
+construct	fn:date_format.format	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mysql-to-postgres;test=mysql-to-postgres::refuse_date_format_format	only a literal format of %Y, %m, %d, %H, %i, %s, %S, %T, %j and the separators - : / . _ , space and T is verified	mysql
+construct	fn:date_format.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mysql-to-postgres;test=mysql-to-postgres::date_format	allowance=lenient_cast	mysql
 construct	fn:datediff	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mysql-to-postgres;test=mysql-to-postgres::datediff_literals	diverges from the strict contract unless accepted: allowance=lenient_cast	mysql
 construct	fn:datediff.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mysql-to-postgres;test=mysql-to-postgres::datediff_literals	allowance=lenient_cast	mysql
 construct	fn:day	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mysql-to-postgres;test=mysql-to-postgres::date_fields	diverges from the strict contract unless accepted: allowance=lenient_cast	mysql

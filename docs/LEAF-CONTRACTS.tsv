@@ -95,7 +95,8 @@ fn:concat	concat(a, b, ...) treats NULL arguments as empty strings. Refused wher
 fn:convert_to	convert_to(s, enc) returns the bytes of s in encoding enc. Refused where no such function is built in.
 fn:count	count(x) counts non-NULL x; count(*) counts rows.
 fn:current_schema	current_schema() names the session's current schema. Refused where there is no such catalog.
-fn:date_format	date_format(ts, fmt) formats a timestamp by a MySQL format string. Refused: no verified mapping.
+fn:date_format	date_format(ts, fmt) is the date and time of ts as text in the MySQL format fmt.
+fn:date_format.format	A date_format format that is not a literal of %Y, %m, %d, %H, %i, %s, %S, %T, %j and the separators - : / . _ , space and T is refused.
 fn:ceil	ceil(x) (MySQL CEIL/CEILING) is the smallest integer value not less than x, NULL for NULL. Refused on SQLite, whose math functions are a compile-time option.
 fn:floor	floor(x) is the largest integer value not greater than x, NULL for NULL. Refused on SQLite, whose math functions are a compile-time option.
 insert.default_value	DEFAULT as a whole value of an INSERT .. VALUES row stores the column's declared default, NULL when it declares none. Refused on SQLite, which has no such keyword.

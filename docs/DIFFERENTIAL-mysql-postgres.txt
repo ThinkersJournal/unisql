@@ -1,4 +1,4 @@
-mysql 8.4.11 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=128
+mysql 8.4.11 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=130
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -194,13 +194,17 @@ PASS xor                        same
 PASS refuse_left_negative       refused `fn:left.length`: LEFT(s, n) with a negative n differs between the engines; only a literal n >= 0 is mapped
 PASS refuse_left_column         refused `fn:left.length`: LEFT(s, n) with a negative n differs between the engines; only a literal n >= 0 is mapped
 PASS refuse_utc_timestamp_precision refused `fn:utc_timestamp.precision`: only UTC_TIMESTAMP() and UTC_TIMESTAMP(6) are verified (whole seconds, microseconds)
-PASS refuse_date_format         refused `fn:date_format`: no verified mapping for this function on PostgreSQL yet
 PASS odku_row_alias             same
        -> INSERT INTO "kv" ("k", "v", "n") VALUES ('a', 'al', 7) ON CONFLICT ("k") DO UPDATE SET "v" = COALESCE(EXCLUDED."v", "kv"."v"), "n" = "kv"."n" + EXCLUDED."n"
 PASS delete_join                same
        -> DELETE FROM "orders" AS "o" USING "users" AS "u" WHERE ("u"."id" = "o"."user_id") AND ("u"."active" = 0)
 PASS insert_default             same
        -> INSERT INTO "users" ("id", "name", "active", "city") VALUES (9, 'gus', 1, DEFAULT)
+PASS date_format                same
+       -> SELECT TO_CHAR(CAST('2024-02-29 23:59:07.999' AS TIMESTAMP), 'YYYY"-"MM"-"DD" "HH24":"MI":"SS'), TO_CHAR(CAST('2024-03-05' AS TIMESTAMP), 'DD"/"MM"/"YYYY" "HH24":"MI":"SS'), TO_CHAR(CAST('2024-12-31 00:00:00' AS TIMESTAMP), 'YYYYDDD'), TO_CHAR(CAST('2024-01-01 01:02:03' AS TIMESTAMP), 'YYYY"-"MM"-"DD"T"HH24":"MI","" "SS"_""."')
+PASS date_format_column         same
+       -> SELECT "id", TO_CHAR(CAST("at" AS TIMESTAMP), 'YYYY"-"MM"-"DD') FROM "events" ORDER BY "id" NULLS FIRST
+PASS refuse_date_format_format  refused `fn:date_format.format`: only a literal format of %Y, %m, %d, %H, %i, %s, %S, %T, %j and the separators - : / . _ , space and T is verified
 PASS diverge_div_zero           diverges: mysql returns [[Null]]; postgres errors (query: db error)
        -> SELECT CAST(1 AS DOUBLE PRECISION) / 0
 PASS lpad_rpad_literal          same
@@ -234,7 +238,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 105 passing translated cases:
+MATRIX (construct, tier) from 107 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -252,6 +256,7 @@ MATRIX (construct, tier) from 105 passing translated cases:
   fn:count                     exact
   fn:current_date              exact
   fn:date                      conditional
+  fn:date_format               conditional
   fn:datediff                  conditional
   fn:day                       conditional
   fn:dayofmonth                conditional

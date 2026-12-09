@@ -4,6 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## Unreleased
 
+- **MySQL/MariaDB `DATE_FORMAT` to PostgreSQL** for a literal format of `%Y %m %d %H %i %s %S %T %j` and plain separators, behind `lenient_cast`.
 - **SQLite `strftime(fmt, x, ..)` to PostgreSQL** for a literal format of `%Y %m %d %H %M %S %j` and plain separators, with the same modifiers as `datetime`, behind `lenient_cast`.
 - MySQL/MariaDB `LOCATE(t, s, pos)` translates to PostgreSQL for a non-empty literal `t` and a literal `pos` of 1 or more (allowance `text_collation`), and passes through to MySQL/MariaDB.
 - **SQLite `unixepoch(x, ..)` to PostgreSQL**, as a `bigint`, with the same modifiers, behind `lenient_cast`.

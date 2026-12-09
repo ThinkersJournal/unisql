@@ -182,6 +182,37 @@ fn sqlite_strftime_format(f: &Function) -> Option<String> {
     (!out.is_empty()).then_some(out)
 }
 
+/// The `TO_CHAR` format for a MySQL `DATE_FORMAT` format of `%Y %m %d %H %i %s %S %T %j` and
+/// separators.
+fn mysql_date_format(f: &Function) -> Option<String> {
+    use unisql_core::ast::{Expr, FunctionArg, Literal};
+    let Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) = f.args.get(1) else {
+        return None;
+    };
+    let mut out = String::new();
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '%' => out.push_str(match chars.next()? {
+                'Y' => "YYYY",
+                'm' => "MM",
+                'd' => "DD",
+                'H' => "HH24",
+                'i' => "MI",
+                's' | 'S' => "SS",
+                'T' => r#"HH24":"MI":"SS"#,
+                'j' => "DDD",
+                _ => return None,
+            }),
+            '-' | ':' | '/' | '.' | '_' | ' ' | ',' | 'T' => {
+                out.extend(['"', c, '"']);
+            }
+            _ => return None,
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
 /// SQLite `strftime(fmt, x, m1, ..)`: `datetime(x, m1, ..)` written with another format.
 fn sqlite_strftime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
     let Some(format) = sqlite_strftime_format(f) else {
@@ -302,6 +333,25 @@ impl Target for Postgres {
                     )?;
                     return Ok(format!(
                         "CAST(EXTRACT({field} FROM CAST({} AS DATE)) AS INTEGER)",
+                        args[0]
+                    ));
+                }
+                "date_format" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 2 => {
+                    let Some(format) = mysql_date_format(f) else {
+                        return Err(ctx.refuse(
+                            "fn:date_format.format",
+                            "only a literal format of %Y, %m, %d, %H, %i, %s, %S, %T, %j and the separators - : / . _ , space and T is verified",
+                            &["use such a format, or format the value in the application"],
+                        ));
+                    };
+                    ctx.note(
+                        "fn:date_format",
+                        Tier::Conditional,
+                        "an unparsable operand is NULL in the source and an error here; a zone offset in a text operand is not applied here",
+                        Some(Allowance::LenientCast),
+                    )?;
+                    return Ok(format!(
+                        "TO_CHAR(CAST({} AS TIMESTAMP), '{format}')",
                         args[0]
                     ));
                 }

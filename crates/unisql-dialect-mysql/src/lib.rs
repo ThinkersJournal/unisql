@@ -367,7 +367,7 @@ impl Target for Mysql {
             // A MySQL/MariaDB source's own date/time functions are the identity.
             "utc_timestamp" | "utc_date" | "datediff" | "date" | "concat_ws" | "left" | "right"
             | "lpad" | "rpad" | "repeat" | "reverse" | "year" | "month" | "day" | "dayofmonth"
-            | "quarter" | "dayofyear" | "locate"
+            | "quarter" | "dayofyear" | "locate" | "date_format"
                 if matches!(ctx.source, "mysql" | "mariadb") =>
             {
                 ctx.note(format!("fn:{n}"), Tier::Exact, "", None)?;

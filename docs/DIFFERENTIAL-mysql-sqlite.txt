@@ -193,7 +193,6 @@ PASS xor                        same
 PASS refuse_left_negative       refused `fn:left.length`: LEFT(s, n) is mapped only for a literal n >= 0
 PASS refuse_left_column         refused `fn:left.length`: LEFT(s, n) is mapped only for a literal n >= 0
 PASS refuse_utc_timestamp_precision refused `fn:utc_timestamp.precision`: only UTC_TIMESTAMP() and UTC_TIMESTAMP(6) are verified
-PASS refuse_date_format         refused `fn:date_format`: no verified mapping for this function on SQLite yet
 PASS odku_row_alias             same
        -> INSERT INTO "kv" ("k", "v", "n") VALUES ('a', 'al', 7) ON CONFLICT ("k") DO UPDATE SET "v" = COALESCE(EXCLUDED."v", "kv"."v"), "n" = "kv"."n" + EXCLUDED."n"
 PASS delete_join                refused `delete_using`: this target has no multi-table DELETE
@@ -204,6 +203,7 @@ PASS refuse_floor               refused `fn:floor`: SQLite's ceil/floor exist on
 PASS refuse_rollup              refused `group_by.rollup`: SQLite has no ROLLUP
 PASS refuse_bitxor              refused `bitwise.xor`: SQLite has no bitwise XOR operator (it would need the operands written twice)
 PASS refuse_regexp              refused `regexp`: SQLite has no built-in regular-expression matcher (REGEXP needs an application-defined function)
+PASS refuse_date_format         refused `fn:date_format`: no verified mapping for this function on SQLite yet
 PASS values_query               same
        -> VALUES (1, 'a'), (2, 'b'), (3, NULL)
 PASS values_cte                 same

@@ -139,7 +139,7 @@ Gaps, by what closing them takes (statement ids in the corpus in parentheses):
   `DATEDIFF(a, b)`, `DATE(x)`; a MySQL/MariaDB source passes these through to MySQL/MariaDB unchanged.
   Auth-framework's two `UTC_TIMESTAMP(6)` statements now translate. **String group done at 0.18.2** (`CONCAT_WS`, `LEFT`, `RIGHT`, `REPEAT`, and on
   PostgreSQL `LPAD`/`RPAD`/`REVERSE`; SQLite has no `LPAD`/`RPAD`/`REVERSE`). **Still refused by leaf** (a
-  verified mapping would close each): `DATE_FORMAT` (format-string translation),
+  verified mapping would close each): `DATE_FORMAT` (to PostgreSQL done for numeric pieces; names and other targets open),
   `UNIX_TIMESTAMP`/`FROM_UNIXTIME` (session time zone), `TIMESTAMPDIFF`, `YEAR`/`MONTH`/`DAY`/`HOUR`
   (map to `EXTRACT`, whose result type differs: numeric on PostgreSQL), `MD5`/`SHA1`/`SHA2`, `FIELD`, `RAND`, `UUID` (v1, not v4),
   `LAST_INSERT_ID`/`ROW_COUNT`/`VERSION`/`SLEEP`, the JSON function family.
