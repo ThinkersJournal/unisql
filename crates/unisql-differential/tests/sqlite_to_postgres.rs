@@ -567,9 +567,26 @@ fn cases() -> Vec<Case> {
             c("refuse_typeof", "SELECT typeof(id) FROM users", &[]),
             Expect::Refused("fn:typeof"),
         ),
+        c(
+            "strftime_formats",
+            "SELECT id, strftime('%Y-%m-%d %H:%M:%S', '2024-02-29 23:59:59.999'), strftime('%d/%m/%Y', '2024-03-05'), strftime('%Y%j', '2024-12-31'), strftime('%Y-%m-%dT%H:%M', '2024-01-01 01:00:00+05:00'), strftime('%H_%M.%S, %j', '00:00:07'), strftime('%Y-%m', '2024-01-31', '+1 month', '-1 day') FROM users",
+            &[A::LenientCast],
+        ),
         exp(
-            c("refuse_strftime", "SELECT strftime('%Y', 'now')", &[]),
-            Expect::Refused("fn:strftime"),
+            c(
+                "refuse_strftime_format",
+                "SELECT strftime('%s', '2024-01-31') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:strftime.format"),
+        ),
+        exp(
+            c(
+                "refuse_strftime_modifier",
+                "SELECT strftime('%Y', '2024-01-31', 'localtime') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:strftime.modifier"),
         ),
         // ---- INSERT OR REPLACE: read as REPLACE INTO; an upsert over every column when the schema
         // states the table and its one unique key

@@ -1,4 +1,4 @@
-sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=88
+sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=90
 PASS hex_literal_compare          same
        -> SELECT "id", '\x41'::bytea = '\x41'::bytea, '\x41'::bytea = '\x42'::bytea, '\x4142'::bytea = '\x4142'::bytea FROM "users"
 PASS date_day_modifier            same
@@ -153,7 +153,10 @@ PASS diverge_bad_cast             diverges: sqlite returns [[Int(0)]]; postgres 
 PASS refuse_temporal_arithmetic   refused `temporal_arithmetic`: + and - on a date or time mean different things in the two engines
 PASS refuse_random                refused `fn:random`: no verified mapping for this function on PostgreSQL yet
 PASS refuse_typeof                refused `fn:typeof`: no verified mapping for this function on PostgreSQL yet
-PASS refuse_strftime              refused `fn:strftime`: no verified mapping for this function on PostgreSQL yet
+PASS strftime_formats             same
+       -> SELECT "id", TO_CHAR(CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST('2024-02-29 23:59:59.999' AS TEXT), '(:\d\d\.\d{6})\d+', '\1'), '^(\d\d:\d\d)', '2000-01-01 \1'), '^(\d{4}-\d\d-\d\d)$', '\1 00:00'), '^(\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC', 'YYYY"-"MM"-"DD" "HH24":"MI":"SS'), TO_CHAR(CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST('2024-03-05' AS TEXT), '(:\d\d\.\d{6})\d+', '\1'), '^(\d\d:\d\d)', '2000-01-01 \1'), '^(\d{4}-\d\d-\d\d)$', '\1 00:00'), '^(\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC', 'DD"/"MM"/"YYYY'), TO_CHAR(CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST('2024-12-31' AS TEXT), '(:\d\d\.\d{6})\d+', '\1'), '^(\d\d:\d\d)', '2000-01-01 \1'), '^(\d{4}-\d\d-\d\d)$', '\1 00:00'), '^(\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC', 'YYYYDDD'), TO_CHAR(CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST('2024-01-01 01:00:00+05:00' AS TEXT), '(:\d\d\.\d{6})\d+', '\1'), '^(\d\d:\d\d)', '2000-01-01 \1'), '^(\d{4}-\d\d-\d\d)$', '\1 00:00'), '^(\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC', 'YYYY"-"MM"-"DD"T"HH24":"MI'), TO_CHAR(CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST('00:00:07' AS TEXT), '(:\d\d\.\d{6})\d+', '\1'), '^(\d\d:\d\d)', '2000-01-01 \1'), '^(\d{4}-\d\d-\d\d)$', '\1 00:00'), '^(\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC', 'HH24"_"MI"."SS","" "DDD'), TO_CHAR(((DATE_TRUNC('month', CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST('2024-01-31' AS TEXT), '(:\d\d\.\d{6})\d+', '\1'), '^(\d\d:\d\d)', '2000-01-01 \1'), '^(\d{4}-\d\d-\d\d)$', '\1 00:00'), '^(\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC') + MAKE_INTERVAL(months => 1) + (CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST('2024-01-31' AS TEXT), '(:\d\d\.\d{6})\d+', '\1'), '^(\d\d:\d\d)', '2000-01-01 \1'), '^(\d{4}-\d\d-\d\d)$', '\1 00:00'), '^(\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC' - DATE_TRUNC('month', CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST('2024-01-31' AS TEXT), '(:\d\d\.\d{6})\d+', '\1'), '^(\d\d:\d\d)', '2000-01-01 \1'), '^(\d{4}-\d\d-\d\d)$', '\1 00:00'), '^(\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC'))) + MAKE_INTERVAL(days => -1)), 'YYYY"-"MM') FROM "users"
+PASS refuse_strftime_format       refused `fn:strftime.format`: only a literal format of %Y, %m, %d, %H, %M, %S, %j and the separators - : / . _ , space and T is verified
+PASS refuse_strftime_modifier     refused `fn:strftime.modifier`: only up to three literal modifiers ('+N' seconds, minutes, hours, days, months or years, 'start of day', 'start of month', 'start of year' or 'weekday N') are verified
 PASS or_replace_existing          same
        -> INSERT INTO "kv" ("key", "value", "n") VALUES ('a', 'rep', 9) ON CONFLICT ("key") DO UPDATE SET "n" = EXCLUDED."n", "value" = EXCLUDED."value"
 PASS or_replace_new               same
@@ -161,7 +164,7 @@ PASS or_replace_new               same
 PASS refuse_or_replace_no_schema  refused `replace_into`: REPLACE INTO deletes conflicting rows; this target has no such statement. It can be written as an upsert only when the schema states the table's complete column list and exactly one unique key
 PASS ir_glob                      not in IR `binary_operator`: Glob (JSON/array/regex/bitwise operators are not in the IR)
 
-MATRIX (construct, tier) from 73 passing translated cases:
+MATRIX (construct, tier) from 74 passing translated cases:
   bitwise                      conditional
   cast.to_integer              conditional
   cast.to_text                 conditional
@@ -188,6 +191,7 @@ MATRIX (construct, tier) from 73 passing translated cases:
   fn:now                       exact
   fn:rank                      exact
   fn:replace                   exact
+  fn:strftime                  conditional
   fn:string_agg                exact
   fn:string_agg.order_by       exact
   fn:strpos                    exact

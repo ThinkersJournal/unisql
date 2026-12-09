@@ -83,13 +83,24 @@ fn sqlite_date_operand(f: &Function, arg: &str) -> String {
 
 /// SQLite `datetime(x, m1, ..)` and `time(x, m1, ..)`: as `date`, keeping the time of day, which
 /// hours, minutes and seconds also move.
-fn sqlite_datetime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
+fn sqlite_datetime(
+    ctx: &mut Ctx,
+    f: &Function,
+    arg: &str,
+    strftime: Option<(&str, &str)>,
+) -> R<String> {
     use unisql_core::target::{
         literal_day_shift, literal_month_shift, literal_start_of, literal_time_shift,
         literal_weekday,
     };
     let mut d = sqlite_timestamp_operand(f, arg);
-    let (note, format) = if f.name == "unixepoch" {
+    let name = strftime.map_or(f.name.as_str(), |(name, _)| name);
+    let (note, format) = if let Some((_, format)) = strftime {
+        (
+            "the UTC date and time as text in the given format like the source; an unparsable operand is NULL in the source and an error here",
+            format,
+        )
+    } else if f.name == "unixepoch" {
         (
             "whole seconds since 1970-01-01 UTC as an integer like the source; an unparsable operand is NULL in the source and an error here",
             "",
@@ -106,14 +117,14 @@ fn sqlite_datetime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
         )
     };
     ctx.note(
-        format!("fn:{}", f.name),
+        format!("fn:{name}"),
         Tier::Conditional,
         note,
         Some(Allowance::LenientCast),
     )?;
     for i in 1..f.args.len() {
         if i > MAX_DATE_MODIFIERS {
-            return Err(refuse_datetime_modifier(ctx, &f.name));
+            return Err(refuse_datetime_modifier(ctx, name));
         }
         d = if let Some((n, unit)) = literal_time_shift(f, i) {
             format!("({d} + MAKE_INTERVAL({unit} => {n}))")
@@ -131,7 +142,7 @@ fn sqlite_datetime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
                 day + 7
             )
         } else {
-            return Err(refuse_datetime_modifier(ctx, &f.name));
+            return Err(refuse_datetime_modifier(ctx, name));
         };
     }
     Ok(if format.is_empty() {
@@ -139,6 +150,50 @@ fn sqlite_datetime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
     } else {
         format!("TO_CHAR({d}, '{format}')")
     })
+}
+
+/// The `TO_CHAR` format for a SQLite `strftime` format of `%Y %m %d %H %M %S %j` and separators.
+/// Separators are quoted so `TO_CHAR` never reads them as part of a pattern.
+fn sqlite_strftime_format(f: &Function) -> Option<String> {
+    use unisql_core::ast::{Expr, FunctionArg, Literal};
+    let Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) = f.args.first() else {
+        return None;
+    };
+    let mut out = String::new();
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '%' => out.push_str(match chars.next()? {
+                'Y' => "YYYY",
+                'm' => "MM",
+                'd' => "DD",
+                'H' => "HH24",
+                'M' => "MI",
+                'S' => "SS",
+                'j' => "DDD",
+                _ => return None,
+            }),
+            '-' | ':' | '/' | '.' | '_' | ' ' | ',' | 'T' => {
+                out.extend(['"', c, '"']);
+            }
+            _ => return None,
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// SQLite `strftime(fmt, x, m1, ..)`: `datetime(x, m1, ..)` written with another format.
+fn sqlite_strftime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
+    let Some(format) = sqlite_strftime_format(f) else {
+        return Err(ctx.refuse(
+            "fn:strftime.format",
+            "only a literal format of %Y, %m, %d, %H, %M, %S, %j and the separators - : / . _ , space and T is verified",
+            &["use such a format, or format the value in the application"],
+        ));
+    };
+    let mut rest = f.clone();
+    rest.args.remove(0);
+    sqlite_datetime(ctx, &rest, arg, Some((&f.name, &format)))
 }
 
 fn refuse_datetime_modifier(ctx: &mut Ctx, name: &str) -> Untranslatable {
@@ -346,7 +401,10 @@ impl Target for Postgres {
                     return sqlite_date_modifiers(ctx, f, &args[0]);
                 }
                 "datetime" | "time" | "unixepoch" if ctx.source == "sqlite" && !args.is_empty() => {
-                    return sqlite_datetime(ctx, f, &args[0]);
+                    return sqlite_datetime(ctx, f, &args[0], None);
+                }
+                "strftime" if ctx.source == "sqlite" && args.len() > 1 => {
+                    return sqlite_strftime(ctx, f, &args[1]);
                 }
                 "date" if ctx.source == "sqlite" && args.len() > 1 => {
                     return Err(refuse_date_modifier(ctx));

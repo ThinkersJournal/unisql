@@ -144,7 +144,9 @@ fn:rank	rank() OVER (...) is the rank with gaps of the row within its partition.
 fn:regexp_replace	regexp_replace(s, pattern, repl) replaces the first match of a POSIX pattern. Refused where there is no regular-expression function.
 fn:replace	replace(s, from, to) replaces every occurrence of from by to.
 fn:row_number	row_number() OVER (...) numbers the rows of a partition from 1 in window order.
-fn:strftime	strftime(fmt, ts) formats a timestamp by a SQLite format string. Refused: no verified mapping.
+fn:strftime	strftime(fmt, x, ..) is the UTC date and time of x, with the modifiers applied left to right, as text in the SQLite format fmt.
+fn:strftime.format	A strftime format that is not a literal of %Y, %m, %d, %H, %M, %S, %j and the separators - : / . _ , space and T is refused.
+fn:strftime.modifier	Other SQLite strftime() modifiers are refused.
 fn:string_agg	string_agg(x, sep) concatenates the non-NULL x with sep between them; NULL over no rows.
 fn:string_agg.order_by	string_agg(x, sep ORDER BY k) concatenates in the order given by k.
 fn:substr	substr(s, start[, len]) is the substring from the 1-based start. Mapped for a literal start >= 1 and a literal len >= 0.
