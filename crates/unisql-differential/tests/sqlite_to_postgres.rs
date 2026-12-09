@@ -101,6 +101,11 @@ fn cases() -> Vec<Case> {
             &[A::LenientCast],
         ),
         c(
+            "date_zone_offset",
+            "SELECT id, date('2024-01-01 01:00:00+05:00', '+0 days'), date('2024-01-01 23:00:00-05:00', '+1 day'), date('2024-01-01T23:30Z', '+0 days'), date('2024-01-01 00:30:00 +01:00', 'start of month'), date('2024-01-01 23:59:59.5', '+0 days'), date('2024-01-01 23:59:59.9999999', '+0 days'), date('2024-01-02 04:59:59.9999999+05:00', '+0 days') FROM users",
+            &[A::LenientCast],
+        ),
+        c(
             "date_month_modifier",
             "SELECT id, date('2024-01-31', '+1 month'), date('2023-01-31', '+1 months'), date('2024-03-31', '-1 month'), date('2024-02-29', '+1 year'), date('2024-02-29', '-4 years'), date('2023-11-30 23:59:59', '+3 months'), date('2024-05-15', '-17 months') FROM users",
             &[A::LenientCast],
@@ -365,6 +370,11 @@ fn cases() -> Vec<Case> {
             &[A::AsciiOnlyCaseFolding],
         ),
         c(
+            "current_timestamp_is_utc",
+            "SELECT substr(CAST(CURRENT_TIMESTAMP AS TEXT), 1, 13), substr(CAST(date(CURRENT_TIMESTAMP) AS TEXT), 1, 10), CAST(date('now') AS TEXT) FROM users WHERE id = 1",
+            &[A::NowAsText, A::LenientCast],
+        ),
+        c(
             "current_date_text",
             "SELECT CAST(CURRENT_DATE AS TEXT) FROM users WHERE id = 1",
             &[A::DateAsText, A::LenientCast],
@@ -556,6 +566,9 @@ fn cases() -> Vec<Case> {
 fn sqlite_to_postgres_differential() {
     let mut e = Engines::open_with(PG, LITE, false)
         .unwrap_or_else(|m| panic!("ENGINE UNAVAILABLE (test must not be skipped): {m}"));
+    // A session far from UTC, so a translation that follows the session time zone differs.
+    e.pg.batch_execute("SET TIME ZONE 'Pacific/Kiritimati'")
+        .expect("set time zone");
     let (pgv, litev) = (e.pg_version(), e.sqlite_version());
     let cs = cases();
     let outcomes: Vec<_> = cs

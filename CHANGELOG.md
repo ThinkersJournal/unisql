@@ -2,6 +2,12 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## 0.33.0 - 2026-12-09 (allocated by pm-assist; **Breaking**)
+
+- **SQLite `date(..)` to PostgreSQL reads a zone offset in the operand** and converts to UTC, as SQLite does. A parameter inside `date(..)` is now bound as text.
+- **SQLite `CURRENT_DATE`, `CURRENT_TIMESTAMP` and `date('now', ..)` are translated as UTC** on PostgreSQL, and `CURRENT_DATE` and `CURRENT_TIMESTAMP` on MySQL and MariaDB. On PostgreSQL `CURRENT_TIMESTAMP` is a `timestamp` holding UTC, whole seconds.
+- **Report tier is `emulated` where a result depends on the session time zone:** `UTC_TIMESTAMP` and `UTC_DATE` from MySQL and MariaDB to PostgreSQL, and `EXTRACT` (not `epoch`), `to_char`, `date_trunc` and `to_timestamp` from PostgreSQL to MySQL and MariaDB. The report note says what the session must be.
+
 ## 0.32.0 - 2026-12-08 (allocated by pm-assist; **Breaking**)
 
 - **`DEFAULT` as an inserted value** (`INSERT .. VALUES (.., DEFAULT)`) is read and written for PostgreSQL, MySQL and MariaDB; SQLite refuses it (`insert.default_value`). **Breaking:** `Expr` has a new variant `DefaultValue`; `Target` has a new method `default_value` with a default.

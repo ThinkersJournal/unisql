@@ -386,19 +386,19 @@ MATRIX (construct, tier) from 156 passing translated cases:
   distinct_on                  emulated
   division                     conditional
   division_integer             conditional
-  extract.day                  exact
-  extract.dow                  exact
-  extract.doy                  exact
+  extract.day                  emulated
+  extract.dow                  emulated
+  extract.doy                  emulated
   extract.epoch                conditional
   extract.epoch                exact
   extract.epoch.interval       exact
-  extract.hour                 exact
-  extract.isodow               exact
-  extract.minute               exact
-  extract.month                exact
-  extract.quarter              exact
-  extract.week                 exact
-  extract.year                 exact
+  extract.hour                 emulated
+  extract.isodow               emulated
+  extract.minute               emulated
+  extract.month                emulated
+  extract.quarter              emulated
+  extract.week                 emulated
+  extract.year                 emulated
   fn:ascii                     emulated
   fn:atan                      exact
   fn:atan2                     exact
@@ -417,13 +417,13 @@ MATRIX (construct, tier) from 156 passing translated cases:
   fn:cos                       exact
   fn:count                     exact
   fn:current_date              exact
-  fn:date_trunc.day            exact
-  fn:date_trunc.hour           exact
-  fn:date_trunc.minute         exact
-  fn:date_trunc.month          exact
-  fn:date_trunc.quarter        exact
-  fn:date_trunc.week           exact
-  fn:date_trunc.year           exact
+  fn:date_trunc.day            emulated
+  fn:date_trunc.hour           emulated
+  fn:date_trunc.minute         emulated
+  fn:date_trunc.month          emulated
+  fn:date_trunc.quarter        emulated
+  fn:date_trunc.week           emulated
+  fn:date_trunc.year           emulated
   fn:degrees                   exact
   fn:div                       conditional
   fn:every                     conditional
@@ -461,9 +461,9 @@ MATRIX (construct, tier) from 156 passing translated cases:
   fn:substr                    exact
   fn:sum                       exact
   fn:tan                       exact
-  fn:to_char                   exact
+  fn:to_char                   emulated
   fn:to_hex                    exact
-  fn:to_timestamp              exact
+  fn:to_timestamp              emulated
   fn:translate                 conditional
   fn:trunc                     exact
   fn:var_pop                   emulated
