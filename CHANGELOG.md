@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased
+## 0.33.0 - 2026-12-09 (allocated by pm-assist; **Breaking**)
 
 - **SQLite `date(..)` to PostgreSQL reads a zone offset in the operand** and converts to UTC, as SQLite does. A parameter inside `date(..)` is now bound as text.
 - **SQLite `CURRENT_DATE`, `CURRENT_TIMESTAMP` and `date('now', ..)` are translated as UTC** on PostgreSQL, and `CURRENT_DATE` and `CURRENT_TIMESTAMP` on MySQL and MariaDB. On PostgreSQL `CURRENT_TIMESTAMP` is a `timestamp` holding UTC, whole seconds.
