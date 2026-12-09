@@ -122,7 +122,8 @@ fn:pi	pi() is the constant pi as a double precision value (MySQL PI()).
 fn:to_hex	to_hex(n) with a non-negative integer literal (MySQL LOWER(HEX(n))) is the lowercase hexadecimal digits of n without leading zeros, "0" for 0.
 fn:to_hex.args	to_hex(x) where x is not a non-negative integer literal is refused on MySQL and MariaDB: a negative value is two's complement at the argument's width in PostgreSQL and always 64-bit in MySQL.
 fn:trunc	trunc(x[, places]) cuts x toward zero at the given number of decimal places (negative places cut left of the point), NULL for NULL (MySQL TRUNCATE(x, places)).
-fn:locate	LOCATE(t, s, pos) with a start position is not mapped (the engines differ on a start beyond the end and on a negative start).
+fn:locate	LOCATE(t, s, pos) from MySQL or MariaDB is the 1-based position of the first occurrence of t in s at or after pos, 0 if there is none, NULL if s is NULL; to PostgreSQL only a non-empty literal t and a literal pos >= 1 are mapped.
+fn:locate.start	LOCATE(t, s, pos) with an empty or non-literal t, or a pos that is not a literal of 1 or more, is not mapped to PostgreSQL.
 fn:current_date	CURRENT_DATE is the date of the current day in the session time zone.
 fn:lag	lag(x) OVER (...) is x of the previous row in the window.
 fn:lead	lead(x) OVER (...) is x of the next row in the window.

@@ -250,6 +250,34 @@ impl Target for Postgres {
                         args[0]
                     ));
                 }
+                // A literal non-empty needle and a literal start >= 1: the cases where the source
+                // is "the position in the suffix, shifted". The subquery evaluates `s` once.
+                "locate"
+                    if matches!(ctx.source, "mysql" | "mariadb")
+                        && args.len() == 3
+                        && unisql_core::target::literal_nonempty_string(f, 0)
+                        && unisql_core::target::literal_count(f, 2)
+                            .is_some_and(|p| (1..=i32::MAX as u64).contains(&p)) =>
+                {
+                    ctx.note(
+                        "fn:locate",
+                        Tier::Conditional,
+                        "the source compares by the column collation (case-insensitive unless binary)",
+                        Some(Allowance::TextCollation),
+                    )?;
+                    let before = unisql_core::target::literal_count(f, 2).unwrap_or(1) - 1;
+                    return Ok(format!(
+                        "(SELECT CASE l.p WHEN 0 THEN 0 ELSE l.p + {before} END FROM (SELECT strpos(substr({}, {}), {}) AS p) AS l)",
+                        args[1], args[2], args[0]
+                    ));
+                }
+                "locate" if matches!(ctx.source, "mysql" | "mariadb") => {
+                    return Err(ctx.refuse(
+                        "fn:locate.start",
+                        "LOCATE with a start position is mapped only for a non-empty literal needle and a literal start >= 1",
+                        &["use a literal needle and start"],
+                    ));
+                }
                 "utc_date" if args.is_empty() => {
                     ctx.note("fn:utc_date", Tier::Emulated, "the UTC date; compared with a timestamptz it is read as midnight in the session time zone", None)?;
                     return Ok("CAST(NOW() AT TIME ZONE 'UTC' AS DATE)".to_string());
