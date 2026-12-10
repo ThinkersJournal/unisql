@@ -50,6 +50,7 @@ construct	fn:string_agg	postgres	16.15	lc_collate=C;schema=none	yes		tier=native
 construct	fn:string_agg.order_by	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::group_concat_ordered		sqlite
 construct	fn:strpos	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::instr		sqlite
 construct	fn:substr	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::current_timestamp_is_utc		sqlite
+construct	fn:substr.args	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=sqlite-to-postgres;test=sqlite-to-postgres::refuse_substr_column_start	SQLite counts a start below 1 and a negative length its own way; only a literal start >= 1 and a literal length >= 0 are mapped	sqlite
 construct	fn:sum	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=sqlite-to-postgres;test=sqlite-to-postgres::aggregates		sqlite
 construct	fn:time	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=sqlite-to-postgres;test=sqlite-to-postgres::datetime_clock_offsets	diverges from the strict contract unless accepted: allowance=lenient_cast	sqlite
 construct	fn:time.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=sqlite-to-postgres;test=sqlite-to-postgres::datetime_clock_offsets	allowance=lenient_cast	sqlite

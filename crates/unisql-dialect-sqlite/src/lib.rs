@@ -496,6 +496,15 @@ impl Target for Sqlite {
                 ctx.note("fn:avg", Tier::Emulated, "double precision", None)?;
                 Ok(generic_call(n, args, f.distinct, f.star))
             }
+            "substr"
+                if ctx.source == "postgres" && !unisql_core::target::literal_substr_range(f) =>
+            {
+                Err(ctx.refuse(
+                    "fn:substr.args",
+                    "SQLite counts a start below 1 from the end of the text, PostgreSQL does not; only a literal start >= 1 and a literal length >= 0 are mapped",
+                    &["use a literal start >= 1 and a literal length >= 0"],
+                ))
+            }
             "count" | "sum" | "coalesce" | "nullif" | "abs" | "length" | "replace"
             | "trim" | "ltrim" | "rtrim" | "substr" | "ifnull" => {
                 ctx.note(format!("fn:{n}"), Tier::Exact, "", None)?;

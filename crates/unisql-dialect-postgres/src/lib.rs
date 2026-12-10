@@ -387,6 +387,15 @@ impl Target for Postgres {
 
     fn function(&self, f: &Function, args: &[String], ctx: &mut Ctx) -> R<String> {
         let n = f.name.as_str();
+        // A MySQL/MariaDB source states its own assumption about the start in the reader.
+        if ctx.source == "sqlite" && n == "substr" && !unisql_core::target::literal_substr_range(f)
+        {
+            return Err(ctx.refuse(
+                "fn:substr.args",
+                "SQLite counts a start below 1 and a negative length its own way; only a literal start >= 1 and a literal length >= 0 are mapped",
+                &["use a literal start >= 1 and a literal length >= 0"],
+            ));
+        }
         if ctx.source != "postgres" {
             // MySQL/MariaDB date and time functions with a verified PostgreSQL spelling.
             match n {

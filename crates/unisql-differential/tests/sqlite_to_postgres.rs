@@ -678,6 +678,27 @@ fn cases() -> Vec<Case> {
                 &[A::ReplaceIsUpsert],
             )
         },
+        c(
+            "substr_literal_range",
+            "SELECT id, substr(name, 1), substr(name, 2, 3), substring(name, 3, 100), substr(name, 100), substr(name, 2, 0) FROM users",
+            &[],
+        ),
+        exp(
+            c(
+                "refuse_substr_negative_start",
+                "SELECT substr(name, -2) FROM users",
+                &[],
+            ),
+            Expect::Refused("fn:substr.args"),
+        ),
+        exp(
+            c(
+                "refuse_substr_column_start",
+                "SELECT substr(name, age) FROM users",
+                &[],
+            ),
+            Expect::Refused("fn:substr.args"),
+        ),
         // ---- not in the IR
         exp(
             c(

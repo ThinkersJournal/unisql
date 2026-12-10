@@ -1,4 +1,4 @@
-sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=101
+sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=104
 PASS hex_literal_compare          same
        -> SELECT "id", '\x41'::bytea = '\x41'::bytea, '\x41'::bytea = '\x42'::bytea, '\x4142'::bytea = '\x4142'::bytea FROM "users"
 PASS date_day_modifier            same
@@ -179,10 +179,14 @@ PASS or_replace_existing          same
        -> INSERT INTO "kv" ("key", "value", "n") VALUES ('a', 'rep', 9) ON CONFLICT ("key") DO UPDATE SET "n" = EXCLUDED."n", "value" = EXCLUDED."value"
 PASS or_replace_new               same
        -> INSERT INTO "kv" ("key", "value", "n") VALUES ('fresh', 'x', 9) ON CONFLICT ("key") DO UPDATE SET "n" = EXCLUDED."n", "value" = EXCLUDED."value"
+PASS substr_literal_range         same
+       -> SELECT "id", SUBSTR("name", 1), SUBSTR("name", 2, 3), SUBSTR("name", 3, 100), SUBSTR("name", 100), SUBSTR("name", 2, 0) FROM "users"
+PASS refuse_substr_negative_start refused `fn:substr.args`: SQLite counts a start below 1 and a negative length its own way; only a literal start >= 1 and a literal length >= 0 are mapped
+PASS refuse_substr_column_start   refused `fn:substr.args`: SQLite counts a start below 1 and a negative length its own way; only a literal start >= 1 and a literal length >= 0 are mapped
 PASS refuse_or_replace_no_schema  refused `replace_into`: REPLACE INTO deletes conflicting rows; this target has no such statement. It can be written as an upsert only when the schema states the table's complete column list and exactly one unique key
 PASS ir_glob                      not in IR `binary_operator`: Glob (JSON/array/regex/bitwise operators are not in the IR)
 
-MATRIX (construct, tier) from 81 passing translated cases:
+MATRIX (construct, tier) from 82 passing translated cases:
   bitwise                      conditional
   cast.to_integer              conditional
   cast.to_text                 conditional
