@@ -2,6 +2,10 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## Unreleased
+
+- **Fixed: PostgreSQL `timestamp +/- make_interval(..)` to SQLite with a NULL value now gives NULL**, as PostgreSQL does. It returned the timestamp unchanged.
+
 ## 0.33.2 - 2026-12-10 (allocated by pm-assist; additive; not breaking)
 
 - **SQLite `date()` to MySQL and MariaDB** for `'now'` or a literal date, with up to three modifiers: whole days, months, years, start of day, month or year, and `weekday N`. Other operands are refused.
