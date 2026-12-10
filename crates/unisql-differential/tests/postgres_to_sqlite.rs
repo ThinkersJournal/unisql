@@ -1359,6 +1359,11 @@ fn cases() -> Vec<Case> {
             &[A::NowAsText, A::TimestampArithmeticAsText],
         ),
         c(
+            "interval_null",
+            "SELECT id, (at - make_interval(secs => NULL)) IS NULL, (at + make_interval(weeks => NULL)) IS NULL, (at + make_interval(days => 1, hours => NULL)) IS NULL FROM fixed_ts",
+            &[A::TimestampArithmeticAsText],
+        ),
+        c(
             "interval_literal_plus_days",
             "SELECT id FROM events WHERE at < now() + interval '7 days'",
             &[A::NowAsText, A::TimestampArithmeticAsText],
