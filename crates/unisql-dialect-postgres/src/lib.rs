@@ -59,12 +59,50 @@ fn sqlite_timestamp_operand(f: &Function, arg: &str) -> String {
         }
         // As SQLite: a zone offset is converted to UTC and zoneless text is UTC. Fraction digits
         // past the sixth are cut, since PostgreSQL would round them, possibly into the next day.
-        // A time with no date is on 2000-01-01. The operand is written once, so a parameter is
-        // bound once.
-        _ => format!(
-            r"CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST({arg} AS TEXT), '(:\d\d\.\d{{6}})\d+', '\1'), '^(\d\d:\d\d)', '2000-01-01 \1'), '^(\d{{4}}-\d\d-\d\d)$', '\1 00:00'), '^(\d{{4}}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC'"
-        ),
+        // A time with no date is on 2000-01-01. Trailing white space is ignored, and any run of
+        // white space or `T` may separate the date from the time. The operand is written once, so
+        // a parameter is bound once.
+        _ => {
+            let text = format!(
+                r"REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST({arg} AS TEXT), '\s+$', ''), '^(\d{{4}}-\d\d-\d\d)[\sT]+$', '\1'), '^(\d{{4}}-\d\d-\d\d)[\sT]+(\d)', '\1 \2')"
+            );
+            format!(
+                r"CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE({text}, '(:\d\d\.\d{{6}})\d+', '\1'), '^(\d\d:\d\d)', '2000-01-01 \1'), '^(\d{{4}}-\d\d-\d\d)$', '\1 00:00'), '^(\d{{4}}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC'"
+            )
+        }
     }
+}
+
+/// SQLite reads a number given as the time value as a Julian day, which has no mapping here.
+/// Callers handle the `'unixepoch'` modifier first.
+fn refuse_numeric_time_value(ctx: &mut Ctx, f: &Function) -> R<()> {
+    use unisql_core::ast::{Expr, FunctionArg, Literal, UnaryOp};
+    // A misplaced 'unixepoch' is left to the modifier refusal, which names the real problem.
+    let misplaced_unixepoch = f.args.iter().skip(2).any(
+        |a| matches!(a, FunctionArg::Expr(Expr::Literal(Literal::String(s))) if s == "unixepoch"),
+    );
+    if misplaced_unixepoch {
+        return Ok(());
+    }
+    let numeric = match f.args.first() {
+        Some(FunctionArg::Expr(Expr::Literal(Literal::Number(_)))) => true,
+        Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) => {
+            s.trim().parse::<f64>().is_ok_and(f64::is_finite)
+        }
+        Some(FunctionArg::Expr(Expr::Unary {
+            op: UnaryOp::Minus | UnaryOp::Plus,
+            expr,
+        })) => matches!(**expr, Expr::Literal(Literal::Number(_))),
+        _ => false,
+    };
+    if numeric {
+        return Err(ctx.refuse(
+            "fn:date.operand",
+            "a number as the time value is a Julian day in SQLite, which is not mapped",
+            &["write the date as text, or use the 'unixepoch' modifier with seconds since 1970"],
+        ));
+    }
+    Ok(())
 }
 
 /// The date of the first argument of SQLite `date(..)`. The literal `'now'` is read by PostgreSQL
@@ -128,10 +166,14 @@ fn sqlite_datetime(
         // SQLite reads a fraction of a second above .999 as .999, which shows in a result to
         // the millisecond.
         None if f.name == "julianday" || subsec => {
+            refuse_numeric_time_value(ctx, f)?;
             let capped = format!(r"REGEXP_REPLACE(CAST({arg} AS TEXT), '(:\d\d\.999)\d+', '\1')");
             (sqlite_timestamp_operand(f, &capped), 1)
         }
-        None => (sqlite_timestamp_operand(f, arg), 1),
+        None => {
+            refuse_numeric_time_value(ctx, f)?;
+            (sqlite_timestamp_operand(f, arg), 1)
+        }
     };
     let name = strftime.map_or(f.name.as_str(), |(name, _)| name);
     let (note, format) = if let Some((_, format)) = strftime {
@@ -335,7 +377,10 @@ fn sqlite_date_modifiers(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
             )?;
             (format!("CAST({ts} AS DATE)"), 2)
         }
-        None => (sqlite_date_operand(f, arg), 1),
+        None => {
+            refuse_numeric_time_value(ctx, f)?;
+            (sqlite_date_operand(f, arg), 1)
+        }
     };
     for i in first..f.args.len() {
         let (leaf, text) = if let Some(days) = literal_day_shift(f, i) {
@@ -567,6 +612,9 @@ impl Target for Postgres {
                     return Err(refuse_date_modifier(ctx));
                 }
                 "date" if args.len() == 1 => {
+                    if ctx.source == "sqlite" {
+                        refuse_numeric_time_value(ctx, f)?;
+                    }
                     ctx.note(
                         "fn:date",
                         Tier::Conditional,

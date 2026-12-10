@@ -255,7 +255,7 @@ fn:rtrim.char	rtrim(s, c) with one literal character c removes c from the end, l
 fn:trim_chars	ltrim/rtrim/btrim(s, chars) with anything but one literal character is refused: PostgreSQL strips a set of characters, MySQL has no such form.
 fn:rtrim	rtrim(s) removes trailing spaces.
 fn:date.modifier	Other SQLite date() modifiers are refused.
-fn:date.operand	SQLite date() to MySQL/MariaDB is refused unless its operand is 'now', a column, or a literal date from year 1000 with no time zone.
+fn:date.operand	SQLite date() to MySQL/MariaDB is refused unless its operand is 'now', a column, or a literal date from year 1000 with no time zone. A SQLite date or time function with a number as its time value is refused on PostgreSQL unless the 'unixepoch' modifier follows.
 temporal_arithmetic	`+` or `-` applied directly to a date, time or timestamp (not adding or subtracting an interval literal). Refused across engines: the operator is accepted everywhere and means something different.
 values_query	A VALUES query gives the listed rows, each value as written, in no guaranteed order; its column names are the engine's own.
 fn:date.column	SQLite date(column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
