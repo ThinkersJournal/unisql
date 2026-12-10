@@ -795,6 +795,35 @@ fn cases() -> Vec<Case> {
                 Expect::Refused("fn:char.args"),
             )
         },
+        c(
+            "iif_if",
+            "SELECT id, iif(id > 1, 'more', 'one'), if(id = 1 OR NOT (id < 3), id, 0), iif(id IS NULL, 1, 2), iif(id IN (1, 2) AND id BETWEEN 2 AND 3, 1, 0) FROM users",
+            &[],
+        ),
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "iif_null_condition",
+                "SELECT key, iif(n > 0, 'positive', 'other'), iif(value LIKE 'a%', 1, 0) FROM kv",
+                &[A::LikeCaseSensitivityIsConnectionSetting],
+            )
+        },
+        exp(
+            c(
+                "refuse_iif_value_condition",
+                "SELECT iif(id, 1, 0) FROM users",
+                &[],
+            ),
+            Expect::Refused("fn:iif.condition"),
+        ),
+        exp(
+            c(
+                "refuse_if_and_value",
+                "SELECT if(id > 0 AND id, 1, 0) FROM users",
+                &[],
+            ),
+            Expect::Refused("fn:if.condition"),
+        ),
         // No divergence case: this suite's PostgreSQL has the C locale, which folds ASCII only, as
         // SQLite does. Under en_US.utf8 (PostgreSQL 16, run by hand) upper('é') is 'É' and
         // lower('Σ') is 'σ', where SQLite returns both unchanged.

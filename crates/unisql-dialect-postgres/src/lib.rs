@@ -576,6 +576,25 @@ impl Target for Postgres {
                     )?;
                     return Ok(format!("({})", args[0]));
                 }
+                // SQLite takes any value as a condition, PostgreSQL only a boolean.
+                "iif" | "if"
+                    if ctx.source == "sqlite"
+                        && args.len() == 3
+                        && matches!(f.args.first(), Some(FunctionArg::Expr(c)) if is_condition(c)) =>
+                {
+                    ctx.note(format!("fn:{n}"), Tier::Exact, "-> CASE WHEN", None)?;
+                    return Ok(format!(
+                        "CASE WHEN {} THEN {} ELSE {} END",
+                        args[0], args[1], args[2]
+                    ));
+                }
+                "iif" | "if" if ctx.source == "sqlite" && args.len() == 3 => {
+                    return Err(ctx.refuse(
+                        &format!("fn:{n}.condition"),
+                        "only a comparison or other true/false test is translated as the condition (SQLite reads any value as one, PostgreSQL does not)",
+                        &["compare the value, e.g. x <> 0"],
+                    ));
+                }
                 // SQLite total() is a floating-point sum that is 0.0, not NULL, over no values.
                 "total" if ctx.source == "sqlite" && args.len() == 1 && f.over.is_none() => {
                     ctx.note(
@@ -910,4 +929,32 @@ fn text_operand(ctx: &Ctx, f: &Function) -> bool {
         FunctionArg::Expr(Expr::Literal(Literal::String(_))) => true,
         _ => false,
     })
+}
+
+/// The expression is boolean by its shape, whatever its columns hold.
+fn is_condition(e: &Expr) -> bool {
+    match e {
+        Expr::Binary { op, left, right } => match op {
+            BinaryOp::Eq
+            | BinaryOp::NotEq
+            | BinaryOp::Lt
+            | BinaryOp::LtEq
+            | BinaryOp::Gt
+            | BinaryOp::GtEq => true,
+            BinaryOp::And | BinaryOp::Or => is_condition(left) && is_condition(right),
+            _ => false,
+        },
+        Expr::Unary {
+            op: UnaryOp::Not,
+            expr,
+        }
+        | Expr::Nested(expr) => is_condition(expr),
+        Expr::IsNull { .. }
+        | Expr::InList { .. }
+        | Expr::InSubquery { .. }
+        | Expr::Between { .. }
+        | Expr::Like { .. }
+        | Expr::Exists { .. } => true,
+        _ => false,
+    }
 }

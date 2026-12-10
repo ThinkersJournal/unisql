@@ -64,6 +64,8 @@ fn:hex	SQLite hex(s) of text is the uppercase hex of its UTF-8 bytes, and the em
 fn:hex.operand	SQLite hex() of anything but a string literal or a column the schema says is text is refused for PostgreSQL, MySQL and MariaDB: SQLite reads a number as its text, the targets do not.
 fn:if	SQLite if(c, a, b) is a when c is true and b when c is false or NULL.
 fn:iif	SQLite iif(c, a, b) is a when c is true and b when c is false or NULL.
+fn:if.condition	SQLite if(c, a, b) whose c is not by its shape a true/false test is refused for PostgreSQL.
+fn:iif.condition	SQLite iif(c, a, b) whose c is not by its shape a true/false test is refused for PostgreSQL.
 fn:likely	SQLite likely(x) is x.
 fn:total	SQLite total(x) is the sum of the non-NULL values as a floating-point number, 0.0 when there are none.
 fn:unicode	SQLite unicode(s) of text is the code point of its first character, NULL for the empty string or NULL.
