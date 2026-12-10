@@ -730,6 +730,15 @@ pub fn literal_count(f: &Function, i: usize) -> Option<u64> {
     }
 }
 
+/// `substr(s, start[, length])` with a literal `start >= 1` and, if given, a literal `length >= 0`:
+/// the forms every engine reads alike. SQLite counts a negative start from the end, PostgreSQL does
+/// not.
+pub fn literal_substr_range(f: &Function) -> bool {
+    matches!(f.args.len(), 2 | 3)
+        && literal_count(f, 1).is_some_and(|p| p >= 1)
+        && (f.args.len() == 2 || literal_count(f, 2).is_some())
+}
+
 /// The argument at `i` when it is a non-empty string literal.
 pub fn literal_nonempty_string(f: &Function, i: usize) -> bool {
     matches!(

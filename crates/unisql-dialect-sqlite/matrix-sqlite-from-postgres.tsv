@@ -111,6 +111,8 @@ construct	fn:row_number	sqlite	3.54.1	schema=none	yes		tier=native;suite=postgre
 construct	fn:string_agg	sqlite	3.54.1	schema=none	yes		tier=emulated;suite=postgres-to-sqlite;test=postgres-to-sqlite::agg_order_default_nulls		postgres
 construct	fn:string_agg.order_by	sqlite	3.54.1	schema=none	yes		tier=native;suite=postgres-to-sqlite;test=postgres-to-sqlite::agg_order_default_nulls		postgres
 construct	fn:strpos	sqlite	3.54.1	schema=none	yes		tier=native;suite=postgres-to-sqlite;test=postgres-to-sqlite::strpos_position		postgres
+construct	fn:substr	sqlite	3.54.1	schema=none	yes		tier=native;suite=postgres-to-sqlite;test=postgres-to-sqlite::substr_literal_range		postgres
+construct	fn:substr.args	sqlite	3.54.1	schema=none	no	missing	suite=postgres-to-sqlite;test=postgres-to-sqlite::refuse_substr_column_start	SQLite counts a start below 1 from the end of the text, PostgreSQL does not; only a literal start >= 1 and a literal length >= 0 are mapped	postgres
 construct	fn:sum	sqlite	3.54.1	schema=none	yes		tier=native;suite=postgres-to-sqlite;test=postgres-to-sqlite::aggregates		postgres
 construct	fn:sum.order_by	sqlite	3.54.1	schema=none	no	missing	suite=postgres-to-sqlite;test=postgres-to-sqlite::refuse_agg_order_sum	this target cannot honour an ORDER BY inside this aggregate	postgres
 construct	fn:to_char	sqlite	3.54.1	schema=none	no	wrong	suite=postgres-to-sqlite;test=postgres-to-sqlite::to_char_fields	diverges from the strict contract unless accepted: allowance=timestamp_as_text	postgres
