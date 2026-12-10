@@ -343,7 +343,7 @@ PASS interval_null                same
 PASS interval_literal_plus_days   same
        -> SELECT "id" FROM "events" WHERE "at" < (datetime(CURRENT_TIMESTAMP, (7) || ' days'))
 PASS interval_literal_month       same
-       -> SELECT "id", CAST(CAST(strftime('%s', datetime("at", ((1)) || ' months', 'floor')) AS INTEGER) AS INTEGER), CAST(CAST(strftime('%s', COALESCE(datetime("at", (-((1))) || ' months', 'floor'), "at")) AS INTEGER) AS INTEGER), CAST(CAST(strftime('%s', datetime("at", ((2)) || ' months', 'floor')) AS INTEGER) AS INTEGER) FROM "fixed_ts"
+       -> SELECT "id", CAST(CAST(strftime('%s', datetime("at", ((1)) || ' months', 'floor')) AS INTEGER) AS INTEGER), CAST(CAST(strftime('%s', COALESCE(datetime("at", (-((1))) || ' months', 'floor'), "at")) AS INTEGER) AS INTEGER), CAST(CAST(strftime('%s', datetime("at", ((2)) || ' months', 'floor')) AS INTEGER) AS INTEGER), CAST(CAST(strftime('%s', datetime("at", (-((1))) || ' months', 'floor')) AS INTEGER) AS INTEGER), CAST(CAST(strftime('%s', datetime("at", (-(1)) || ' days')) AS INTEGER) AS INTEGER) FROM "fixed_ts"
 PASS interval_years_months_days   same
        -> SELECT "id", CAST(CAST(strftime('%s', datetime("at", ((1) + ((1) * 12)) || ' months', 'floor', (1) || ' days')) AS INTEGER) AS INTEGER), CAST(CAST(strftime('%s', COALESCE(datetime("at", (-(((1) * 12) + (-11))) || ' months', 'floor', (-(1)) || ' hours'), "at")) AS INTEGER) AS INTEGER), CAST(CAST(strftime('%s', datetime("at", (((4) * 12)) || ' months', 'floor')) AS INTEGER) AS INTEGER) FROM "fixed_ts"
 PASS interval_month_null          same

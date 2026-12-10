@@ -46,3 +46,17 @@ fn a_fraction_of_a_month_is_refused_on_sqlite() {
         );
     }
 }
+
+#[test]
+fn the_epoch_of_a_shifted_timestamp_is_not_a_difference() {
+    let mut options = unisql::Options::default();
+    options.allow = vec![
+        unisql::Allowance::TimestampArithmeticAsText,
+        unisql::Allowance::EpochWholeSeconds,
+    ]
+    .into_iter()
+    .collect();
+    let sql = "SELECT EXTRACT(EPOCH FROM at - interval '1 day') FROM e";
+    let out = unisql::translate(sql, "postgres", "sqlite", &options).unwrap();
+    assert!(out.sql.contains("strftime('%s', datetime("), "{}", out.sql);
+}

@@ -1370,7 +1370,7 @@ fn cases() -> Vec<Case> {
         ),
         c(
             "interval_literal_month",
-            "SELECT id, CAST(EXTRACT(EPOCH FROM at + interval '1 month') AS BIGINT), CAST(EXTRACT(EPOCH FROM coalesce(at - interval '1 month', at)) AS BIGINT), CAST(EXTRACT(EPOCH FROM at + interval '2 months') AS BIGINT) FROM fixed_ts",
+            "SELECT id, CAST(EXTRACT(EPOCH FROM at + interval '1 month') AS BIGINT), CAST(EXTRACT(EPOCH FROM coalesce(at - interval '1 month', at)) AS BIGINT), CAST(EXTRACT(EPOCH FROM at + interval '2 months') AS BIGINT), CAST(EXTRACT(EPOCH FROM at - interval '1 month') AS BIGINT), CAST(EXTRACT(EPOCH FROM (at - interval '1 day')) AS BIGINT) FROM fixed_ts",
             &[
                 A::TimestampArithmeticAsText,
                 A::EpochWholeSeconds,
