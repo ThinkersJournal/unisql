@@ -759,11 +759,15 @@ pub fn literal_day_shift(f: &Function, i: usize) -> Option<i32> {
 }
 
 /// The argument at `i` when it is a SQLite modifier of whole hours, minutes or seconds
-/// (`'+2 hours'`, `'-30 seconds'`), as the number and the plural unit.
+/// (`'+2 hours'`, `'-30 seconds'`), as the number and the plural unit. A signed clock offset
+/// (`'+01:30'`, `'-00:00:45'`) is read as seconds.
 pub fn literal_time_shift(f: &Function, i: usize) -> Option<(i32, &'static str)> {
     let Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) = f.args.get(i) else {
         return None;
     };
+    if let Some(secs) = clock_offset_seconds(s) {
+        return Some((secs, "secs"));
+    }
     let (n, unit) = s.split_once(' ')?;
     let unit = match unit {
         "hour" | "hours" => "hours",
@@ -772,6 +776,30 @@ pub fn literal_time_shift(f: &Function, i: usize) -> Option<(i32, &'static str)>
         _ => return None,
     };
     Some((n.parse().ok()?, unit))
+}
+
+/// `+HH:MM` or `-HH:MM:SS` as signed seconds: two digits each, hours to 23, the rest to 59.
+fn clock_offset_seconds(s: &str) -> Option<i32> {
+    let (sign, clock) = match s.split_at_checked(1)? {
+        ("+", rest) => (1, rest),
+        ("-", rest) => (-1, rest),
+        _ => return None,
+    };
+    let mut parts = clock.split(':');
+    let mut field = |max: i32| {
+        let p = parts.next()?;
+        if p.len() != 2 || !p.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        p.parse::<i32>().ok().filter(|n| *n <= max)
+    };
+    let hours = field(23)?;
+    let minutes = field(59)?;
+    let seconds = if clock.len() > 5 { field(59)? } else { 0 };
+    parts
+        .next()
+        .is_none()
+        .then_some(sign * (hours * 3600 + minutes * 60 + seconds))
 }
 
 /// The argument at `i` when it is a SQLite date modifier of whole months or years

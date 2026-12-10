@@ -275,7 +275,7 @@ fn sqlite_strftime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
 fn refuse_datetime_modifier(ctx: &mut Ctx, name: &str) -> Untranslatable {
     ctx.refuse(
         &format!("fn:{name}.modifier"),
-        "only up to three literal modifiers ('+N' seconds, minutes, hours, days, months or years, 'start of day', 'start of month', 'start of year' or 'weekday N') are verified",
+        "only up to three literal modifiers ('+N' seconds, minutes, hours, days, months or years, a '+HH:MM' or '+HH:MM:SS' offset, 'start of day', 'start of month', 'start of year' or 'weekday N') are verified",
         &["use such modifiers, or do the date arithmetic in the application"],
     )
 }

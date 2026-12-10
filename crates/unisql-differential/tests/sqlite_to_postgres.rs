@@ -166,6 +166,19 @@ fn cases() -> Vec<Case> {
             &[A::LenientCast],
         ),
         c(
+            "datetime_clock_offsets",
+            "SELECT id, datetime('2024-02-28 23:30:15', '+01:30'), datetime('2024-03-01', '-00:00:01'), datetime('2024-01-01 12:00:00', '-23:59:59'), time('23:00', '+02:15'), unixepoch('2024-01-01', '+00:01'), strftime('%H:%M', '2024-01-01 00:00', '-00:30') FROM users",
+            &[A::LenientCast],
+        ),
+        exp(
+            c(
+                "refuse_clock_offset_out_of_range",
+                "SELECT datetime('2024-01-31', '+01:60') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:datetime.modifier"),
+        ),
+        c(
             "datetime_date_modifiers",
             "SELECT id, datetime('2024-01-31 10:11:12', '+1 month'), datetime('2024-02-29 10:11:12', '+1 year'), datetime('2024-03-31 23:00:00', '-1 month', '+1 day'), datetime('2024-02-29 10:11:12', 'start of month'), datetime('2024-01-31 10:11:12', 'weekday 0'), datetime('2024-05-15 05:00:00', 'start of day', '-1 days') FROM users",
             &[A::LenientCast],
