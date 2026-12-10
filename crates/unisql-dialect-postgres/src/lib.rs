@@ -442,6 +442,14 @@ impl Target for Postgres {
             ));
         }
         if ctx.source == "sqlite" && matches!(n, "lower" | "upper") && args.len() == 1 {
+            if matches!(f.args.first(), Some(FunctionArg::Expr(e)) if ctx.scopes.is_non_text_column(e))
+            {
+                return Err(ctx.refuse(
+                    &format!("fn:{n}.non_text"),
+                    "PostgreSQL has this function for text only; SQLite also takes numbers",
+                    &["cast the column to text, stating the form you want"],
+                ));
+            }
             ctx.note(
                 format!("fn:{n}"),
                 Tier::Conditional,

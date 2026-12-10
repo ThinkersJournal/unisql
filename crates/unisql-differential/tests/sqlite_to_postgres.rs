@@ -690,6 +690,20 @@ fn cases() -> Vec<Case> {
             ),
             Expect::NeedsAllowance(A::AsciiOnlyCaseFolding),
         ),
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_upper_non_text", "SELECT upper(n) FROM kv", &[]),
+                Expect::Refused("fn:upper.non_text"),
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_lower_non_text", "SELECT lower(n) FROM kv", &[]),
+                Expect::Refused("fn:lower.non_text"),
+            )
+        },
         // No divergence case: this suite's PostgreSQL has the C locale, which folds ASCII only, as
         // SQLite does. Under en_US.utf8 (PostgreSQL 16, run by hand) upper('é') is 'É' and
         // lower('Σ') is 'σ', where SQLite returns both unchanged.
