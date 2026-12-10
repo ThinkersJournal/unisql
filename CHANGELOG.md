@@ -2,10 +2,13 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## 0.33.1 - 2026-12-10 (allocated by pm-assist; additive; not breaking)
+## Unreleased
 
 - **SQLite `julianday(x, ..)` to PostgreSQL**, as a `double precision` to the millisecond, with the same modifiers as `datetime`, behind `lenient_cast`.
 - **The SQLite `'unixepoch'` modifier to PostgreSQL**, as the first modifier of `date`, `datetime`, `time`, `unixepoch` and `strftime`, behind `lenient_cast`. A parameter in that position is bound as `double precision`.
+
+## 0.33.1 - 2026-12-10 (allocated by pm-assist; additive; not breaking)
+
 - **MySQL/MariaDB `DATE_FORMAT` to PostgreSQL** for a literal format of `%Y %m %d %H %i %s %S %T %j` and plain separators, behind `lenient_cast`.
 - **SQLite `strftime(fmt, x, ..)` to PostgreSQL** for a literal format of `%Y %m %d %H %M %S %j` and plain separators, or exactly `%s` or `%w`, with the same modifiers as `datetime`, behind `lenient_cast`.
 - MySQL/MariaDB `LOCATE(t, s, pos)` translates to PostgreSQL for a non-empty literal `t` and a literal `pos` of 1 or more (allowance `text_collation`), and passes through to MySQL/MariaDB.
