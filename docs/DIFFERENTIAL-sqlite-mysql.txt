@@ -1,4 +1,4 @@
-sqlite 3.54.1 -> mysql 8.4.11; cases=57
+sqlite 3.54.1 -> mysql 8.4.11; cases=59
 PASS date_column                  same
        -> SELECT `id`, DATE_FORMAT(CAST(`d` AS DATE), '%Y-%m-%d'), DATE_FORMAT(CAST(`ts` AS DATE), '%Y-%m-%d'), DATE_FORMAT(CAST(`txt` AS DATE), '%Y-%m-%d'), DATE_FORMAT(DATE_ADD(DATE_ADD(DATE_SUB(CAST(`d` AS DATE), INTERVAL DAYOFMONTH(CAST(`d` AS DATE)) - 1 DAY), INTERVAL 1 MONTH), INTERVAL DAYOFMONTH(CAST(`d` AS DATE)) - 1 DAY), '%Y-%m-%d'), DATE_FORMAT(DATE_ADD(DATE_SUB(CAST(`ts` AS DATE), INTERVAL DAYOFMONTH(CAST(`ts` AS DATE)) - 1 DAY), INTERVAL -1 DAY), '%Y-%m-%d'), DATE_FORMAT(DATE_ADD(CAST(`txt` AS DATE), INTERVAL MOD(8 - DAYOFWEEK(CAST(`txt` AS DATE)), 7) DAY), '%Y-%m-%d') FROM `events`
 PASS datetime_column              same
@@ -51,6 +51,9 @@ PASS hex_text                     same
        -> SELECT `id`, COALESCE(HEX(CONVERT(`txt` USING utf8mb4)), ''), COALESCE(HEX(CONVERT('' USING utf8mb4)), ''), COALESCE(HEX(CONVERT(' a ' USING utf8mb4)), ''), COALESCE(HEX(CONVERT('é😀' USING utf8mb4)), '') FROM `events`
 PASS char_literals                same
        -> SELECT `id`, CONVERT(0x41 USING utf8mb4), CONVERT(0x4869C3A9F09F9880 USING utf8mb4), CONVERT(0x20 USING utf8mb4) FROM `users`
+PASS concat_text                  same
+       -> SELECT `id`, CONCAT_WS('', `txt`, '-', `txt`), CONCAT_WS('', `txt`), CONCAT_WS('', '', 'é😀 ') FROM `events`
+PASS refuse_concat_number         refused `fn:concat`: the source's concat() ignores NULLs and formats non-text values its own way; MySQL CONCAT() returns NULL if any argument is NULL
 PASS refuse_unicode_number        refused `fn:unicode.operand`: only a string literal or a column the schema says is text is translated (SQLite reads a number as its text, MySQL does not)
 PASS refuse_hex_number            refused `fn:hex.operand`: only a string literal or a column the schema says is text is translated (SQLite reads a number as its text, MySQL does not)
 PASS refuse_char_column           refused `fn:char.args`: only literal code points from 1 to U+10FFFF that are not surrogates are translated

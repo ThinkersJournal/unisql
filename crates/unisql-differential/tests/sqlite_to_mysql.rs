@@ -158,6 +158,15 @@ fn cases() -> Vec<Case> {
             "char_literals",
             "SELECT id, char(65), char(72, 105, 233, 128512), char(32) FROM users",
         ),
+        text(
+            "concat_text",
+            "SELECT id, concat(txt, '-', txt), concat(txt), concat('', 'é😀 ') FROM events",
+        ),
+        refused(
+            "refuse_concat_number",
+            "SELECT concat(id, 'x') FROM users",
+            "fn:concat",
+        ),
         refused(
             "refuse_unicode_number",
             "SELECT unicode(65) FROM users",

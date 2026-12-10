@@ -1,6 +1,7 @@
 subject_kind	subject	backend	version	config	enabled	reason	metadata	note	from
 construct	fn:char	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=native;suite=sqlite-to-mariadb;test=sqlite-to-mariadb::char_literals		sqlite
 construct	fn:char.args	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no	missing	suite=sqlite-to-mariadb;test=sqlite-to-mariadb::refuse_char_column	only literal code points from 1 to U+10FFFF that are not surrogates are translated	sqlite
+construct	fn:concat	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no	missing	suite=sqlite-to-mariadb;test=sqlite-to-mariadb::refuse_concat_number	the source's concat() ignores NULLs and formats non-text values its own way; MySQL CONCAT() returns NULL if any argument is NULL	sqlite
 construct	fn:date	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=emulated;suite=sqlite-to-mariadb;test=sqlite-to-mariadb::date_chained_modifiers		sqlite
 construct	fn:date.column	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	no	wrong	suite=sqlite-to-mariadb;test=sqlite-to-mariadb::date_column	diverges from the strict contract unless accepted: allowance=date_operand_is_canonical	sqlite
 construct	fn:date.column.date_operand_is_canonical	mariadb	11.4.13	collation=utf8mb4_bin;schema=none	yes		tier=conditional;suite=sqlite-to-mariadb;test=sqlite-to-mariadb::date_column	allowance=date_operand_is_canonical	sqlite

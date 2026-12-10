@@ -935,10 +935,10 @@ impl Target for Mysql {
                 "a start before 1, a negative length or a non-literal start/length behaves differently (PostgreSQL clips the length, MySQL returns '')",
                 &["use a literal start >= 1 and a literal length >= 0"],
             )),
-            // PostgreSQL concat() skips NULLs, as CONCAT_WS('', ..) does; MySQL CONCAT() does not.
-            // Only text arguments: a boolean or number is formatted differently by the two.
+            // PostgreSQL and SQLite concat() skip NULLs, as CONCAT_WS('', ..) does; MySQL CONCAT()
+            // does not. Only text arguments: a boolean or number is formatted differently.
             "concat"
-                if ctx.source == "postgres"
+                if matches!(ctx.source, "postgres" | "sqlite")
                     && !f.args.is_empty()
                     && f.args.iter().all(|a| match a {
                         FunctionArg::Expr(e @ Expr::Column(_)) => ctx.scopes.is_text_column(e),
@@ -956,7 +956,7 @@ impl Target for Mysql {
             }
             "concat" => Err(ctx.refuse(
                 "fn:concat",
-                "PostgreSQL concat() ignores NULLs and formats non-text values its own way; MySQL CONCAT() returns NULL if any argument is NULL",
+                "the source's concat() ignores NULLs and formats non-text values its own way; MySQL CONCAT() returns NULL if any argument is NULL",
                 &["pass a Schema that says the columns are text, or use the || operator"],
             )),
             "make_interval" => Err(ctx.refuse(
