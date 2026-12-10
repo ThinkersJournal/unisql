@@ -67,9 +67,13 @@ fn:iif	SQLite iif(c, a, b) is a when c is true and b when c is false or NULL.
 fn:if.condition	SQLite if(c, a, b) whose c is not by its shape a true/false test is refused for PostgreSQL.
 fn:iif.condition	SQLite iif(c, a, b) whose c is not by its shape a true/false test is refused for PostgreSQL.
 fn:likely	SQLite likely(x) is x.
+fn:quote	SQLite quote(s) of text is s in single quotes with each single quote doubled, and the text NULL for NULL.
+fn:quote.operand	SQLite quote() of anything but a string literal or a column the schema says is text is refused for PostgreSQL: SQLite writes a number without quotes.
 fn:total	SQLite total(x) is the sum of the non-NULL values as a floating-point number, 0.0 when there are none.
 fn:unicode	SQLite unicode(s) of text is the code point of its first character, NULL for the empty string or NULL.
 fn:unicode.operand	SQLite unicode() of anything but a string literal or a column the schema says is text is refused for PostgreSQL, MySQL and MariaDB.
+fn:unhex	SQLite unhex(h) of a literal of hex digit pairs is the blob of those bytes.
+fn:unhex.args	SQLite unhex() of anything but a literal of an even number of hex digits is refused for PostgreSQL: SQLite returns NULL for other text.
 fn:unlikely	SQLite unlikely(x) is x.
 fn:var_pop	var_pop(x) is the population variance of the non-NULL inputs, NULL over no rows.
 fn:var_samp	var_samp(x) is the sample variance of the non-NULL inputs, NULL over fewer than two.
@@ -292,3 +296,5 @@ fn:unixepoch.column	SQLite unixepoch(column, ..) to MySQL/MariaDB gives what SQL
 fn:unixepoch.column.date_operand_is_canonical	fn:unixepoch.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
 fn:strftime.column	SQLite strftime(fmt, column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
 fn:strftime.column.date_operand_is_canonical	fn:strftime.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
+fn:zeroblob	SQLite zeroblob(n) with a literal n is a blob of n zero bytes.
+fn:zeroblob.args	SQLite zeroblob() with a non-literal length or one past 1000000 is refused for PostgreSQL.

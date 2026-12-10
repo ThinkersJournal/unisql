@@ -762,6 +762,52 @@ fn cases() -> Vec<Case> {
         Case {
             schema: Some(kv_schema()),
             ..c(
+                "quote_text",
+                "SELECT key, quote(value), quote(''), quote('it''s'), quote('a\\b'), quote('é😀') FROM kv",
+                &[],
+            )
+        },
+        c(
+            "quote_literal_text",
+            "SELECT id, quote('o''k') FROM users",
+            &[],
+        ),
+        c(
+            "unhex_literals",
+            "SELECT id, length(unhex('')), unhex('00ff') = x'00FF', unhex('C3A9') = x'C3A9', unhex('00') = x'01', length(unhex('00ff00')) FROM users",
+            &[],
+        ),
+        c(
+            "zeroblob_literals",
+            "SELECT id, length(zeroblob(0)), zeroblob(1) = x'00', zeroblob(3) = x'000000', zeroblob(1) = x'0000', length(zeroblob(5)) FROM users",
+            &[],
+        ),
+        exp(
+            c("refuse_quote_number", "SELECT quote(1) FROM users", &[]),
+            Expect::Refused("fn:quote.operand"),
+        ),
+        exp(
+            c("refuse_unhex_odd", "SELECT unhex('abc') FROM users", &[]),
+            Expect::Refused("fn:unhex.args"),
+        ),
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_unhex_column", "SELECT unhex(value) FROM kv", &[]),
+                Expect::Refused("fn:unhex.args"),
+            )
+        },
+        exp(
+            c(
+                "refuse_zeroblob_column",
+                "SELECT zeroblob(id) FROM users",
+                &[],
+            ),
+            Expect::Refused("fn:zeroblob.args"),
+        ),
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
                 "char_literals",
                 "SELECT key, char(65), char(72, 105, 233, 128512), char(32) FROM kv",
                 &[],

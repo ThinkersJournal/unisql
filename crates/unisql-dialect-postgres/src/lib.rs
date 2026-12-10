@@ -626,12 +626,63 @@ impl Target for Postgres {
                         args[0]
                     ));
                 }
-                "unicode" | "hex" if ctx.source == "sqlite" && args.len() == 1 => {
+                // Not PostgreSQL's quote_literal(): that writes E'..' for a backslash.
+                "quote" if ctx.source == "sqlite" && args.len() == 1 && text_operand(ctx, f) => {
+                    ctx.note(
+                        "fn:quote",
+                        Tier::Emulated,
+                        "-> the text in single quotes with each quote doubled, 'NULL' for NULL",
+                        None,
+                    )?;
+                    return Ok(format!(
+                        "COALESCE('''' || REPLACE({}, '''', '''''') || '''', 'NULL')",
+                        args[0]
+                    ));
+                }
+                "unicode" | "hex" | "quote" if ctx.source == "sqlite" && args.len() == 1 => {
                     return Err(ctx.refuse(
                         &format!("fn:{n}.operand"),
-                        "only a string literal or a column the schema says is text is translated (SQLite reads a number as its text)",
+                        "only a string literal or a column the schema says is text is translated (SQLite treats a number differently)",
                         &["pass a Schema that says the column is text"],
                     ));
+                }
+                // SQLite unhex() is NULL for text that is not hex, where DECODE fails.
+                "unhex" if ctx.source == "sqlite" && args.len() == 1 => {
+                    let hex = match f.args.first() {
+                        Some(FunctionArg::Expr(Expr::Literal(Literal::String(s))))
+                            if s.len() % 2 == 0 && s.bytes().all(|b| b.is_ascii_hexdigit()) =>
+                        {
+                            s
+                        }
+                        _ => {
+                            return Err(ctx.refuse(
+                                "fn:unhex.args",
+                                "only a literal of an even number of hex digits is translated",
+                                &["use a literal of hex digit pairs"],
+                            ));
+                        }
+                    };
+                    ctx.note(
+                        "fn:unhex",
+                        Tier::Exact,
+                        "a literal of hex digit pairs",
+                        None,
+                    )?;
+                    return Ok(format!("DECODE('{hex}', 'hex')"));
+                }
+                "zeroblob" if ctx.source == "sqlite" && args.len() == 1 => {
+                    let Some(len) = unisql_core::target::literal_count(f, 0)
+                        .and_then(|n| u32::try_from(n).ok())
+                        .filter(|n| *n <= 1_000_000)
+                    else {
+                        return Err(ctx.refuse(
+                            "fn:zeroblob.args",
+                            "only a literal length from 0 to 1000000 is translated",
+                            &["use a literal length"],
+                        ));
+                    };
+                    ctx.note("fn:zeroblob", Tier::Exact, "a literal length", None)?;
+                    return Ok(format!("DECODE(REPEAT('00', {len}), 'hex')"));
                 }
                 // SQLite char(n, ..) of literal code points.
                 "char" if ctx.source == "sqlite" && !args.is_empty() => {

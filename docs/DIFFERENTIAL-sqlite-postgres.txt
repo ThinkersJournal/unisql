@@ -1,4 +1,4 @@
-sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=124
+sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=132
 PASS hex_literal_compare          same
        -> SELECT "id", '\x41'::bytea = '\x41'::bytea, '\x41'::bytea = '\x42'::bytea, '\x4142'::bytea = '\x4142'::bytea FROM "users"
 PASS date_day_modifier            same
@@ -195,10 +195,22 @@ PASS unicode_text                 same
        -> SELECT "key", NULLIF(ASCII("value"), 0), NULLIF(ASCII(''), 0), NULLIF(ASCII(' '), 0), NULLIF(ASCII('é'), 0), NULLIF(ASCII('😀x'), 0) FROM "kv"
 PASS hex_text                     same
        -> SELECT "key", COALESCE(UPPER(ENCODE(CONVERT_TO("value", 'UTF8'), 'hex')), ''), COALESCE(UPPER(ENCODE(CONVERT_TO('', 'UTF8'), 'hex')), ''), COALESCE(UPPER(ENCODE(CONVERT_TO(' a ', 'UTF8'), 'hex')), ''), COALESCE(UPPER(ENCODE(CONVERT_TO('é😀', 'UTF8'), 'hex')), '') FROM "kv"
+PASS quote_text                   same
+       -> SELECT "key", COALESCE('''' || REPLACE("value", '''', '''''') || '''', 'NULL'), COALESCE('''' || REPLACE('', '''', '''''') || '''', 'NULL'), COALESCE('''' || REPLACE('it''s', '''', '''''') || '''', 'NULL'), COALESCE('''' || REPLACE('a\b', '''', '''''') || '''', 'NULL'), COALESCE('''' || REPLACE('é😀', '''', '''''') || '''', 'NULL') FROM "kv"
+PASS quote_literal_text           same
+       -> SELECT "id", COALESCE('''' || REPLACE('o''k', '''', '''''') || '''', 'NULL') FROM "users"
+PASS unhex_literals               same
+       -> SELECT "id", LENGTH(DECODE('', 'hex')), DECODE('00ff', 'hex') = '\x00ff'::bytea, DECODE('C3A9', 'hex') = '\xc3a9'::bytea, DECODE('00', 'hex') = '\x01'::bytea, LENGTH(DECODE('00ff00', 'hex')) FROM "users"
+PASS zeroblob_literals            same
+       -> SELECT "id", LENGTH(DECODE(REPEAT('00', 0), 'hex')), DECODE(REPEAT('00', 1), 'hex') = '\x00'::bytea, DECODE(REPEAT('00', 3), 'hex') = '\x000000'::bytea, DECODE(REPEAT('00', 1), 'hex') = '\x0000'::bytea, LENGTH(DECODE(REPEAT('00', 5), 'hex')) FROM "users"
+PASS refuse_quote_number          refused `fn:quote.operand`: only a string literal or a column the schema says is text is translated (SQLite treats a number differently)
+PASS refuse_unhex_odd             refused `fn:unhex.args`: only a literal of an even number of hex digits is translated
+PASS refuse_unhex_column          refused `fn:unhex.args`: only a literal of an even number of hex digits is translated
+PASS refuse_zeroblob_column       refused `fn:zeroblob.args`: only a literal length from 0 to 1000000 is translated
 PASS char_literals                same
        -> SELECT "key", (CHR(65)), (CHR(72) || CHR(105) || CHR(233) || CHR(128512)), (CHR(32)) FROM "kv"
-PASS refuse_unicode_number        refused `fn:unicode.operand`: only a string literal or a column the schema says is text is translated (SQLite reads a number as its text)
-PASS refuse_hex_number            refused `fn:hex.operand`: only a string literal or a column the schema says is text is translated (SQLite reads a number as its text)
+PASS refuse_unicode_number        refused `fn:unicode.operand`: only a string literal or a column the schema says is text is translated (SQLite treats a number differently)
+PASS refuse_hex_number            refused `fn:hex.operand`: only a string literal or a column the schema says is text is translated (SQLite treats a number differently)
 PASS refuse_char_column           refused `fn:char.args`: only literal code points from 1 to U+10FFFF that are not surrogates are translated
 PASS refuse_char_zero             refused `fn:char.args`: only literal code points from 1 to U+10FFFF that are not surrogates are translated
 PASS iif_if                       same
@@ -257,6 +269,7 @@ MATRIX (construct, tier) from 84 passing translated cases:
   fn:min                       exact
   fn:now                       conditional
   fn:now                       exact
+  fn:quote                     emulated
   fn:rank                      exact
   fn:replace                   exact
   fn:strftime                  conditional
@@ -266,8 +279,10 @@ MATRIX (construct, tier) from 84 passing translated cases:
   fn:substr                    exact
   fn:sum                       exact
   fn:time                      conditional
+  fn:unhex                     exact
   fn:unixepoch                 conditional
   fn:upper                     conditional
+  fn:zeroblob                  exact
   ilike                        exact
   insert_ignore                conditional
   join:inner_join              exact
