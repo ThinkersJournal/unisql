@@ -55,7 +55,7 @@ fn base_of_allowance_leaf(leaf: &str) -> Option<&str> {
 fn every_matrix_leaf_has_a_contract_and_every_contract_a_leaf() {
     let contracts = contracts();
     let (leaves, files) = matrix_leaves();
-    assert_eq!(files, 7, "expected the seven matrix files");
+    assert_eq!(files, 9, "expected the nine matrix files");
     assert!(leaves.len() > 60, "only {} leaves read", leaves.len());
 
     let mut missing = Vec::new();

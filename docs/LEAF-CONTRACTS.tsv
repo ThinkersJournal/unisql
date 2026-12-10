@@ -70,7 +70,10 @@ fn:time	time(x, ..) is the UTC time of day of x as 'HH:MM:SS' text, with the mod
 fn:time.modifier	Other SQLite time() modifiers are refused.
 fn:unixepoch	unixepoch(x, ..) is the whole seconds from 1970-01-01 UTC to x, with the modifiers applied left to right.
 fn:unixepoch.modifier	Other SQLite unixepoch() modifiers are refused.
+fn:julianday	julianday(x, ..) is the Julian day number of x in UTC, to the millisecond, with the modifiers applied left to right.
+fn:julianday.modifier	Other SQLite julianday() modifiers are refused.
 fn:date.days	date(x, 'N days') is the date of x moved by N days.
+fn:date.unixepoch	date(x, 'unixepoch') is the UTC date x seconds after 1970-01-01 00:00:00.
 fn:date.weekday	date(x, 'weekday N') is the first date on or after x that falls on weekday N (0 is Sunday).
 fn:date.start_of	date(x, 'start of day'), 'start of month' or 'start of year' is the first day of that day, month or year of x.
 fn:date.months	date(x, 'N months') or 'N years' moves the month of x and keeps its day of month; a day past the end of that month carries into the next.
@@ -247,5 +250,6 @@ fn:rtrim.char	rtrim(s, c) with one literal character c removes c from the end, l
 fn:trim_chars	ltrim/rtrim/btrim(s, chars) with anything but one literal character is refused: PostgreSQL strips a set of characters, MySQL has no such form.
 fn:rtrim	rtrim(s) removes trailing spaces.
 fn:date.modifier	Other SQLite date() modifiers are refused.
+fn:date.operand	SQLite date() to MySQL/MariaDB is refused unless its operand is 'now' or a literal date from year 1000 with no time zone.
 temporal_arithmetic	`+` or `-` applied directly to a date, time or timestamp (not adding or subtracting an interval literal). Refused across engines: the operator is accepted everywhere and means something different.
 values_query	A VALUES query gives the listed rows, each value as written, in no guaranteed order; its column names are the engine's own.

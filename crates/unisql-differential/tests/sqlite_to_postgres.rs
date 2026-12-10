@@ -120,6 +120,11 @@ fn cases() -> Vec<Case> {
             "SELECT id, date('2024-02-15', 'start of month', '+1 month', '-1 day'), date('2024-01-31', '+1 month', '+1 month'), date('2024-01-31', '+1 day', '+1 month'), date('2024-03-31', '-1 month', 'start of month'), date('2023-12-31 23:59:59', '+1 year', 'start of year', '-1 days') FROM users",
             &[A::LenientCast],
         ),
+        c(
+            "date_time_modifiers",
+            "SELECT id, date('2024-02-28 23:30:00', '+1 hour'), date('2024-03-01', '-1 seconds'), date('2024-01-31', '+36 hours', '+1 month'), date('2024-12-31 23:00', '+01:00'), date('2024-01-01 00:10', '-00:11'), date(1709251199, 'unixepoch', '+1 second') FROM users",
+            &[A::LenientCast],
+        ),
         // 2024-01-28 is a Sunday, so the seven dates after it cover every starting weekday.
         c(
             "date_weekday_modifier",
@@ -140,9 +145,56 @@ fn cases() -> Vec<Case> {
             &[A::LenientCast],
         ),
         c(
+            "unixepoch_modifier_operand",
+            "SELECT id, datetime(0, 'unixepoch'), datetime(1700000000, 'unixepoch'), datetime(-1, 'unixepoch'), datetime(1.9996, 'unixepoch'), datetime('1700000000', 'unixepoch', '+1 day'), date(1709251199, 'unixepoch'), date(1709251199, 'unixepoch', '+1 day'), time(86399, 'unixepoch'), unixepoch(1700000000, 'unixepoch'), strftime('%Y-%m-%d %H:%M', 1700000000, 'unixepoch') FROM users",
+            &[A::LenientCast],
+        ),
+        p(
+            c(
+                "unixepoch_modifier_param",
+                "SELECT id, datetime(?, 'unixepoch') FROM users",
+                &[A::LenientCast],
+            ),
+            vec![Param::Real(1700000000.5)],
+        ),
+        exp(
+            c(
+                "refuse_unixepoch_modifier_late",
+                "SELECT datetime(0, '+1 day', 'unixepoch') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:datetime.modifier"),
+        ),
+        c(
             "datetime_time_modifiers",
             "SELECT id, datetime('2024-02-28 23:30:15', '+1 hour'), datetime('2024-03-01', '-1 seconds'), datetime('2023-12-31 23:59:00', '+90 minutes'), datetime('2024-01-01 12:00:00', '-36 hours', '+5 seconds') FROM users",
             &[A::LenientCast],
+        ),
+        c(
+            "datetime_clock_offsets",
+            "SELECT id, datetime('2024-02-28 23:30:15', '+01:30'), datetime('2024-03-01', '-00:00:01'), datetime('2024-01-01 12:00:00', '-23:59:59'), time('23:00', '+02:15'), unixepoch('2024-01-01', '+00:01'), strftime('%H:%M', '2024-01-01 00:00', '-00:30') FROM users",
+            &[A::LenientCast],
+        ),
+        exp(
+            c(
+                "refuse_clock_offset_out_of_range",
+                "SELECT datetime('2024-01-31', '+01:60') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:datetime.modifier"),
+        ),
+        c(
+            "subsec_modifier",
+            "SELECT id, datetime('2024-02-29 23:59:59.999', 'subsec'), datetime('2024-02-29 23:59:59.9996', 'subsec'), datetime('2024-01-01 00:00:00.0004', 'subsec'), datetime('2024-01-01 00:00:00.0005', 'subsec'), datetime('2024-01-01', 'subsecond', '+1 second'), time('12:34:56.789', 'subsec'), time('2024-01-01 23:59:59.5', '+00:00:01', 'subsec'), unixepoch('2024-01-01 00:00:00.125', 'subsec'), unixepoch('1969-12-31 23:59:59.25', 'subsec'), datetime(1700000000.1236, 'unixepoch', 'subsec') FROM users",
+            &[A::LenientCast],
+        ),
+        exp(
+            c(
+                "refuse_strftime_subsec",
+                "SELECT strftime('%Y', '2024-01-01', 'subsec') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:strftime.modifier"),
         ),
         c(
             "datetime_date_modifiers",
@@ -178,10 +230,23 @@ fn cases() -> Vec<Case> {
         exp(
             c(
                 "refuse_unixepoch_modifier",
-                "SELECT unixepoch('2024-01-31', 'subsec') FROM users",
+                "SELECT unixepoch('2024-01-31', 'localtime') FROM users",
                 &[A::LenientCast],
             ),
             Expect::Refused("fn:unixepoch.modifier"),
+        ),
+        c(
+            "julianday_modifiers",
+            "SELECT id, julianday('2000-01-01 12:00'), julianday('1970-01-01'), julianday('2024-02-29 23:59:59.999'), julianday('2024-02-29 23:59:59.9996'), julianday('1969-07-20 20:17:40+02:00'), julianday('2024-01-31', '+1 month', '-30 seconds'), julianday(1700000000, 'unixepoch'), julianday('2024-03-01') - julianday('2024-02-01') FROM users",
+            &[A::LenientCast],
+        ),
+        exp(
+            c(
+                "refuse_julianday_modifier",
+                "SELECT julianday('2024-01-31', 'localtime') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:julianday.modifier"),
         ),
         // ---- placeholders in every SQLite form
         p(
