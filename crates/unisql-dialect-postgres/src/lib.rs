@@ -81,6 +81,24 @@ fn sqlite_date_operand(f: &Function, arg: &str) -> String {
     }
 }
 
+/// The UTC timestamp of `x` when the first modifier is `'unixepoch'`: `x` is seconds since 1970,
+/// kept to the nearest millisecond as SQLite keeps it. SQLite gives NULL for the modifier anywhere
+/// else, so it is read only there.
+fn sqlite_unixepoch_operand(f: &Function, arg: &str) -> Option<String> {
+    use unisql_core::ast::{Expr, FunctionArg, Literal};
+    let literal = |i: usize| match f.args.get(i) {
+        Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) => Some(s.as_str()),
+        _ => None,
+    };
+    if literal(1) != Some("unixepoch") || literal(0).is_some_and(|s| s.eq_ignore_ascii_case("now"))
+    {
+        return None;
+    }
+    Some(format!(
+        "(TO_TIMESTAMP(CAST(FLOOR(CAST(CAST({arg} AS DOUBLE PRECISION) AS NUMERIC) * 1000 + 0.5) / 1000 AS DOUBLE PRECISION)) AT TIME ZONE 'UTC')"
+    ))
+}
+
 /// SQLite `datetime(x, m1, ..)` and `time(x, m1, ..)`: as `date`, keeping the time of day, which
 /// hours, minutes and seconds also move.
 fn sqlite_datetime(
@@ -93,7 +111,10 @@ fn sqlite_datetime(
         literal_day_shift, literal_month_shift, literal_start_of, literal_time_shift,
         literal_weekday,
     };
-    let mut d = sqlite_timestamp_operand(f, arg);
+    let (mut d, first) = match sqlite_unixepoch_operand(f, arg) {
+        Some(d) => (d, 2),
+        None => (sqlite_timestamp_operand(f, arg), 1),
+    };
     let name = strftime.map_or(f.name.as_str(), |(name, _)| name);
     let (note, format) = if let Some((_, format)) = strftime {
         (
@@ -122,7 +143,7 @@ fn sqlite_datetime(
         note,
         Some(Allowance::LenientCast),
     )?;
-    for i in 1..f.args.len() {
+    for i in first..f.args.len() {
         if i > MAX_DATE_MODIFIERS {
             return Err(refuse_datetime_modifier(ctx, name));
         }
@@ -248,8 +269,19 @@ fn sqlite_date_modifiers(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
     use unisql_core::target::{
         literal_day_shift, literal_month_shift, literal_start_of, literal_weekday,
     };
-    let mut d = sqlite_date_operand(f, arg);
-    for i in 1..f.args.len() {
+    let (mut d, first) = match sqlite_unixepoch_operand(f, arg) {
+        Some(ts) => {
+            ctx.note(
+                "fn:date.unixepoch",
+                Tier::Conditional,
+                "-> the UTC date of that many seconds since 1970; an operand that is not a number is NULL in the source and an error here",
+                Some(Allowance::LenientCast),
+            )?;
+            (format!("CAST({ts} AS DATE)"), 2)
+        }
+        None => (sqlite_date_operand(f, arg), 1),
+    };
+    for i in first..f.args.len() {
         let (leaf, text) = if let Some(days) = literal_day_shift(f, i) {
             let sign = if days < 0 { '-' } else { '+' };
             d = format!("({d} {sign} {})", days.unsigned_abs());

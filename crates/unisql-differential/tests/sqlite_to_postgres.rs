@@ -140,6 +140,27 @@ fn cases() -> Vec<Case> {
             &[A::LenientCast],
         ),
         c(
+            "unixepoch_modifier_operand",
+            "SELECT id, datetime(0, 'unixepoch'), datetime(1700000000, 'unixepoch'), datetime(-1, 'unixepoch'), datetime(1.9996, 'unixepoch'), datetime('1700000000', 'unixepoch', '+1 day'), date(1709251199, 'unixepoch'), date(1709251199, 'unixepoch', '+1 day'), time(86399, 'unixepoch'), unixepoch(1700000000, 'unixepoch'), strftime('%Y-%m-%d %H:%M', 1700000000, 'unixepoch') FROM users",
+            &[A::LenientCast],
+        ),
+        p(
+            c(
+                "unixepoch_modifier_param",
+                "SELECT id, datetime(?, 'unixepoch') FROM users",
+                &[A::LenientCast],
+            ),
+            vec![Param::Real(1700000000.5)],
+        ),
+        exp(
+            c(
+                "refuse_unixepoch_modifier_late",
+                "SELECT datetime(0, '+1 day', 'unixepoch') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:datetime.modifier"),
+        ),
+        c(
             "datetime_time_modifiers",
             "SELECT id, datetime('2024-02-28 23:30:15', '+1 hour'), datetime('2024-03-01', '-1 seconds'), datetime('2023-12-31 23:59:00', '+90 minutes'), datetime('2024-01-01 12:00:00', '-36 hours', '+5 seconds') FROM users",
             &[A::LenientCast],

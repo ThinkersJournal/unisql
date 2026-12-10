@@ -71,6 +71,7 @@ fn:time.modifier	Other SQLite time() modifiers are refused.
 fn:unixepoch	unixepoch(x, ..) is the whole seconds from 1970-01-01 UTC to x, with the modifiers applied left to right.
 fn:unixepoch.modifier	Other SQLite unixepoch() modifiers are refused.
 fn:date.days	date(x, 'N days') is the date of x moved by N days.
+fn:date.unixepoch	date(x, 'unixepoch') is the UTC date x seconds after 1970-01-01 00:00:00.
 fn:date.weekday	date(x, 'weekday N') is the first date on or after x that falls on weekday N (0 is Sunday).
 fn:date.start_of	date(x, 'start of day'), 'start of month' or 'start of year' is the first day of that day, month or year of x.
 fn:date.months	date(x, 'N months') or 'N years' moves the month of x and keeps its day of month; a day past the end of that month carries into the next.
