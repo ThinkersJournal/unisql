@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased (**Breaking**)
+## 0.35.0 - 2026-12-10 (allocated by pm-assist; **Breaking**)
 
 - **SQLite date and time functions to PostgreSQL** accept trailing white space, and any run of white space or `T` between the date and the time, in a text time value.
 - **Breaking: a number written as the time value is refused** (`fn:date.operand`) unless the `'unixepoch'` modifier follows. Write the date as text, or give seconds since 1970 with `'unixepoch'`.
