@@ -4,6 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## 0.35.1 - 2026-12-11 (allocated by pm-assist)
 
+- **MySQL/MariaDB `YEAR`, `MONTH`, `DAY`, `DAYOFMONTH`, `QUARTER` and `DAYOFYEAR` of a column to SQLite**, behind the allowance `date_operand_is_canonical`. Other operands are refused.
 - **Fixed: PostgreSQL `EXTRACT(EPOCH FROM timestamp +/- INTERVAL ..)`** is read as the epoch of a timestamp. With `-` it was taken for the difference of two timestamps and refused.
 - **PostgreSQL `timestamp +/- make_interval(years|months => ..)` and `interval 'N months'` to SQLite** (3.46 or later), keeping the result inside the target month as PostgreSQL does. A fraction of a month or year is refused.
 - **SQLite `datetime()`, `time()` and `unixepoch()` to MySQL and MariaDB** for `'now'` or a literal date, with up to three modifiers: those of `date()` there, and whole hours, minutes, seconds and clock offsets.

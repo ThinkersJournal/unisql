@@ -708,8 +708,13 @@ line" FROM users WHERE name <> "nobody""#,
     }
     if matches!(dir, Dir::MysqlToSqlite) {
         v.push(exp(
-            c("refuse_year", "SELECT YEAR('2024-05-06')"),
-            Expect::Refused("fn:year"),
+            c("refuse_year_literal", "SELECT YEAR('2024-05-06')"),
+            Expect::Refused("fn:date_field.operand"),
+        ));
+        v.push(c_only(
+            "date_fields_column",
+            "SELECT id, YEAR(at), MONTH(at), DAY(at), DAYOFMONTH(at), QUARTER(at), DAYOFYEAR(at) FROM events ORDER BY id",
+            &[A::DateOperandIsCanonical, A::TextCollation],
         ));
         v.push(exp(
             c("refuse_ceil", "SELECT CEIL(score) FROM users"),

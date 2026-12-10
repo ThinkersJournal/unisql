@@ -315,6 +315,35 @@ impl Target for Sqlite {
             ));
         }
         match n {
+            "year" | "month" | "day" | "dayofmonth" | "quarter" | "dayofyear"
+                if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>
+            {
+                if !matches!(f.args.first(), Some(FunctionArg::Expr(Expr::Column(_)))) {
+                    return Err(ctx.refuse(
+                        "fn:date_field.operand",
+                        "SQLite reads some values as dates that MySQL does not, so only a column operand is mapped",
+                        &["pass a column holding canonical dates or timestamps"],
+                    ));
+                }
+                ctx.note(
+                    format!("fn:{n}"),
+                    Tier::Conditional,
+                    "the column holds canonical dates or timestamps",
+                    Some(Allowance::DateOperandIsCanonical),
+                )?;
+                let piece = match n {
+                    "year" => "%Y",
+                    "month" | "quarter" => "%m",
+                    "dayofyear" => "%j",
+                    _ => "%d",
+                };
+                let field = format!("CAST(strftime('{piece}', {}) AS INTEGER)", args[0]);
+                return Ok(if n == "quarter" {
+                    format!("(({field} + 2) / 3)")
+                } else {
+                    field
+                });
+            }
             "utc_timestamp" => {
                 let (text, allow2) = match unisql_core::target::utc_timestamp_precision(f) {
                     Some(0) => ("datetime('now')", None),

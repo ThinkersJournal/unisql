@@ -1,4 +1,4 @@
-mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=122
+mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=123
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -197,7 +197,9 @@ PASS odku_row_alias             same
        -> INSERT INTO "kv" ("k", "v", "n") VALUES ('a', 'al', 7) ON CONFLICT ("k") DO UPDATE SET "v" = COALESCE(EXCLUDED."v", "kv"."v"), "n" = "kv"."n" + EXCLUDED."n"
 PASS delete_join                refused `delete_using`: this target has no multi-table DELETE
 PASS insert_default             refused `insert.default_value`: SQLite has no DEFAULT keyword in VALUES
-PASS refuse_year                refused `fn:year`: no verified mapping for this function on SQLite yet
+PASS refuse_year_literal        refused `fn:date_field.operand`: SQLite reads some values as dates that MySQL does not, so only a column operand is mapped
+PASS date_fields_column         same
+       -> SELECT "id", CAST(strftime('%Y', "at") AS INTEGER), CAST(strftime('%m', "at") AS INTEGER), CAST(strftime('%d', "at") AS INTEGER), CAST(strftime('%d', "at") AS INTEGER), ((CAST(strftime('%m', "at") AS INTEGER) + 2) / 3), CAST(strftime('%j', "at") AS INTEGER) FROM "events" ORDER BY "id"
 PASS refuse_ceil                refused `fn:ceil`: SQLite's ceil/floor exist only when it is built with its math functions
 PASS refuse_floor               refused `fn:floor`: SQLite's ceil/floor exist only when it is built with its math functions
 PASS refuse_rollup              refused `group_by.rollup`: SQLite has no ROLLUP
@@ -215,7 +217,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 92 passing translated cases:
+MATRIX (construct, tier) from 93 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -233,12 +235,17 @@ MATRIX (construct, tier) from 92 passing translated cases:
   fn:current_date              conditional
   fn:date                      conditional
   fn:datediff                  conditional
+  fn:day                       conditional
+  fn:dayofmonth                conditional
+  fn:dayofyear                 conditional
   fn:left                      exact
   fn:make_interval             exact
   fn:max                       conditional
   fn:min                       conditional
+  fn:month                     conditional
   fn:now                       conditional
   fn:octet_length              emulated
+  fn:quarter                   conditional
   fn:rank                      exact
   fn:repeat                    emulated
   fn:right                     exact
@@ -252,6 +259,7 @@ MATRIX (construct, tier) from 92 passing translated cases:
   fn:sum                       exact
   fn:utc_date                  conditional
   fn:utc_timestamp             conditional
+  fn:year                      conditional
   insert_ignore                conditional
   interval_arithmetic          conditional
   join.natural                 exact
