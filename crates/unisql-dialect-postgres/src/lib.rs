@@ -566,6 +566,32 @@ impl Target for Postgres {
                         args[0], args[1]
                     ));
                 }
+                // Both skip NULL arguments. Only text: a boolean or a double is written
+                // differently by the two.
+                "concat"
+                    if ctx.source == "sqlite"
+                        && !f.args.is_empty()
+                        && f.args.iter().all(|a| match a {
+                            FunctionArg::Expr(e @ Expr::Column(_)) => ctx.scopes.is_text_column(e),
+                            FunctionArg::Expr(Expr::Literal(Literal::String(_))) => true,
+                            _ => false,
+                        }) =>
+                {
+                    ctx.note(
+                        "fn:concat.text",
+                        Tier::Exact,
+                        "every argument is text",
+                        None,
+                    )?;
+                    return Ok(format!("CONCAT({})", args.join(", ")));
+                }
+                "concat" if ctx.source == "sqlite" => {
+                    return Err(ctx.refuse(
+                        "fn:concat",
+                        "only string literals and columns the schema says are text are translated: SQLite and PostgreSQL write other values differently",
+                        &["pass a Schema that says the columns are text"],
+                    ));
+                }
                 "concat_ws" if args.len() >= 2 => {
                     // Both skip NULL arguments; a NULL separator gives NULL.
                     ctx.note("fn:concat_ws", Tier::Exact, "", None)?;

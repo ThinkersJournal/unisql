@@ -4,7 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## 0.35.1 - 2026-12-11 (allocated by pm-assist)
 
-- **SQLite `concat()` to MySQL and MariaDB** where every argument is a string literal or a column the schema says is text.
+- **SQLite `concat()` to PostgreSQL, MySQL and MariaDB** where every argument is a string literal or a column the schema says is text.
 - **SQLite `likely()`, `unlikely()`, three-argument `iif()`/`if()`, `total()`, `unicode()`, `hex()` and `char()` to MySQL and MariaDB.** `unicode()` and `hex()` take a string literal or a column the schema says is text; `char()` takes literal code points.
 - **Fixed (Breaking): SQLite `upper()` and `lower()` to PostgreSQL now need the allowance `ascii_only_case_folding`.** SQLite folds ASCII letters only and PostgreSQL folds others too, so non-ASCII text gave different results with no warning.
 - **Fixed: SQLite `upper()` and `lower()` of a column the schema says is not text are refused for PostgreSQL** (`fn:upper.non_text`, `fn:lower.non_text`). PostgreSQL rejected the translated statement.

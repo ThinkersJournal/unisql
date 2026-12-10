@@ -704,6 +704,21 @@ fn cases() -> Vec<Case> {
                 Expect::Refused("fn:lower.non_text"),
             )
         },
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "concat_text",
+                "SELECT key, concat(value, '-', key), concat(value), concat('', 'é😀 ') FROM kv",
+                &[],
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_concat_number", "SELECT concat(n, 'x') FROM kv", &[]),
+                Expect::Refused("fn:concat"),
+            )
+        },
         // No divergence case: this suite's PostgreSQL has the C locale, which folds ASCII only, as
         // SQLite does. Under en_US.utf8 (PostgreSQL 16, run by hand) upper('é') is 'É' and
         // lower('Σ') is 'σ', where SQLite returns both unchanged.
