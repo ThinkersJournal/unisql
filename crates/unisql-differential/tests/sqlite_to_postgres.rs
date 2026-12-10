@@ -667,6 +667,38 @@ fn cases() -> Vec<Case> {
             Expect::Refused("temporal_arithmetic"),
         ),
         exp(
+            c("refuse_scalar_min", "SELECT min(id, 3) FROM users", COLL),
+            Expect::Refused("fn:min.scalar"),
+        ),
+        exp(
+            c("refuse_scalar_max", "SELECT max(id, 3, 5) FROM users", COLL),
+            Expect::Refused("fn:max.scalar"),
+        ),
+        exp(
+            c(
+                "upper_needs_allowance",
+                "SELECT upper(name) FROM users",
+                &[],
+            ),
+            Expect::NeedsAllowance(A::AsciiOnlyCaseFolding),
+        ),
+        exp(
+            c(
+                "lower_needs_allowance",
+                "SELECT lower(name) FROM users",
+                &[],
+            ),
+            Expect::NeedsAllowance(A::AsciiOnlyCaseFolding),
+        ),
+        // No divergence case: this suite's PostgreSQL has the C locale, which folds ASCII only, as
+        // SQLite does. Under en_US.utf8 (PostgreSQL 16, run by hand) upper('é') is 'É' and
+        // lower('Σ') is 'σ', where SQLite returns both unchanged.
+        c(
+            "case_folding_ascii_and_null",
+            "SELECT upper(email), lower(email), upper(city), upper(''), lower(NULL) FROM users",
+            &[A::AsciiOnlyCaseFolding],
+        ),
+        exp(
             c("refuse_random", "SELECT random()", &[]),
             Expect::Refused("fn:random"),
         ),

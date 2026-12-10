@@ -441,6 +441,15 @@ impl Target for Postgres {
                 &["use a literal start >= 1 and a literal length >= 0"],
             ));
         }
+        if ctx.source == "sqlite" && matches!(n, "lower" | "upper") && args.len() == 1 {
+            ctx.note(
+                format!("fn:{n}"),
+                Tier::Conditional,
+                "SQLite folds ASCII only; PostgreSQL also folds other letters",
+                Some(Allowance::AsciiOnlyCaseFolding),
+            )?;
+            return Ok(format!("{}({})", n.to_uppercase(), args[0]));
+        }
         if ctx.source != "postgres" {
             // MySQL/MariaDB date and time functions with a verified PostgreSQL spelling.
             match n {

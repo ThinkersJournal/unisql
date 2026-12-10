@@ -1533,6 +1533,18 @@ impl Printer<'_> {
                 if !f.order_by.is_empty() {
                     c.agg_order = Some(self.order_items(&f.order_by, c)?);
                 }
+                // Two or more arguments make SQLite's min/max a scalar function. No other
+                // dialect has that spelling, so it is only written back to SQLite.
+                if matches!(f.name.as_str(), "min" | "max")
+                    && f.args.len() > 1
+                    && !(c.source == "sqlite" && self.t.name() == "sqlite")
+                {
+                    return Err(c.refuse(
+                        &format!("fn:{}.scalar", f.name),
+                        "min/max of two or more arguments is SQLite's scalar function; elsewhere these names are aggregates of one",
+                        &["write it as a CASE expression that states what a NULL argument gives"],
+                    ));
+                }
                 let s = self.t.function(f, &args, c);
                 if c.agg_order.take().is_some() && s.is_ok() {
                     return Err(c.refuse(

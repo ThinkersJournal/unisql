@@ -142,8 +142,10 @@ fn:make_interval	make_interval(...) builds an interval from named parts. Refused
 fn:make_interval.standalone	make_interval(..) used on its own, not as the right operand of a timestamp +/-. Refused by every target without an interval type.
 fn:make_interval.month_year	make_interval(months|years => n) added to or subtracted from a timestamp. Refused by every target that does not give the source engine's end-of-month behaviour; the fixed-length units (secs, mins, hours, days, weeks) are `fn:make_interval`.
 fn:max	max(x) is the greatest non-NULL x under the source's ordering of x.
+fn:max.scalar	SQLite max(a, b, ..) is the greatest argument, NULL if any argument is NULL. Refused by every target other than SQLite.
 fn:md5	md5(s) is the lower-case hexadecimal MD5 digest of the bytes of s. Refused where no hashing is built in.
 fn:min	min(x) is the least non-NULL x under the source's ordering of x.
+fn:min.scalar	SQLite min(a, b, ..) is the least argument, NULL if any argument is NULL. Refused by every target other than SQLite.
 fn:now	now() is the start time of the current transaction as a timestamp with time zone.
 fn:nullif	nullif(a, b) is NULL when a = b, else a.
 fn:octet_length	octet_length(s) is the number of bytes of s in the database encoding.

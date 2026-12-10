@@ -176,6 +176,12 @@ PASS diverge_division_by_zero     diverges: sqlite returns [[Null]]; postgres er
 PASS diverge_bad_cast             diverges: sqlite returns [[Int(0)]]; postgres errors (prepare: db error)
        -> SELECT CAST('abc' AS INTEGER)
 PASS refuse_temporal_arithmetic   refused `temporal_arithmetic`: + and - on a date or time mean different things in the two engines
+PASS refuse_scalar_min            refused `fn:min.scalar`: min/max of two or more arguments is SQLite's scalar function; elsewhere these names are aggregates of one
+PASS refuse_scalar_max            refused `fn:max.scalar`: min/max of two or more arguments is SQLite's scalar function; elsewhere these names are aggregates of one
+PASS upper_needs_allowance        refused without allowance: conditional: needs allowance `ascii_only_case_folding`: SQLite folds ASCII only; PostgreSQL also folds other letters
+PASS lower_needs_allowance        refused without allowance: conditional: needs allowance `ascii_only_case_folding`: SQLite folds ASCII only; PostgreSQL also folds other letters
+PASS case_folding_ascii_and_null  same
+       -> SELECT UPPER("email"), LOWER("email"), UPPER("city"), UPPER(''), LOWER(NULL) FROM "users"
 PASS refuse_random                refused `fn:random`: no verified mapping for this function on PostgreSQL yet
 PASS refuse_typeof                refused `fn:typeof`: no verified mapping for this function on PostgreSQL yet
 PASS strftime_formats             same
@@ -216,7 +222,7 @@ MATRIX (construct, tier) from 84 passing translated cases:
   fn:datetime                  conditional
   fn:julianday                 conditional
   fn:length                    exact
-  fn:lower                     exact
+  fn:lower                     conditional
   fn:ltrim                     exact
   fn:max                       exact
   fn:min                       exact
@@ -232,7 +238,7 @@ MATRIX (construct, tier) from 84 passing translated cases:
   fn:sum                       exact
   fn:time                      conditional
   fn:unixepoch                 conditional
-  fn:upper                     exact
+  fn:upper                     conditional
   ilike                        exact
   insert_ignore                conditional
   join:inner_join              exact
