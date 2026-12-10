@@ -44,7 +44,7 @@ extract.month	EXTRACT(MONTH FROM x) is the month (1-12) of x.
 extract.epoch	EXTRACT(EPOCH FROM ts) is the number of seconds since 1970-01-01 00:00:00 UTC of the timestamp ts.
 extract.year	EXTRACT(YEAR FROM x) is the calendar year of x.
 fn:char	SQLite char(n, ..) with literal code points from 1 to U+10FFFF, none a surrogate, is the string of those characters.
-fn:char.args	SQLite char() with a non-literal argument, 0, a surrogate or a value past U+10FFFF is refused for MySQL and MariaDB.
+fn:char.args	SQLite char() with a non-literal argument, 0, a surrogate or a value past U+10FFFF is refused for PostgreSQL, MySQL and MariaDB.
 fn:current_user	current_user is the name of the role the statement runs as. Refused where it has another form (MySQL user@host) or no equivalent.
 array_subquery	ARRAY(SELECT ...) is an array of the single column of the query, in the query order. Refused where there is no array type.
 at_time_zone	ts AT TIME ZONE zone converts between timestamptz and a timestamp in the named zone. Refused where zone conversion differs or is unavailable.
@@ -61,13 +61,13 @@ division_decimal_literal	A PostgreSQL division with a decimal literal operand is
 filter_clause	`agg(...) FILTER (WHERE p)` aggregates only the rows for which p is true.
 fn:avg	avg() over non-NULL inputs gives the source's mean and NULL over no rows.
 fn:hex	SQLite hex(s) of text is the uppercase hex of its UTF-8 bytes, and the empty string for NULL.
-fn:hex.operand	SQLite hex() of anything but a string literal or a column the schema says is text is refused for MySQL and MariaDB: SQLite reads a number as its text, MySQL writes the number in base 16.
+fn:hex.operand	SQLite hex() of anything but a string literal or a column the schema says is text is refused for PostgreSQL, MySQL and MariaDB: SQLite reads a number as its text, the targets do not.
 fn:if	SQLite if(c, a, b) is a when c is true and b when c is false or NULL.
 fn:iif	SQLite iif(c, a, b) is a when c is true and b when c is false or NULL.
 fn:likely	SQLite likely(x) is x.
 fn:total	SQLite total(x) is the sum of the non-NULL values as a floating-point number, 0.0 when there are none.
 fn:unicode	SQLite unicode(s) of text is the code point of its first character, NULL for the empty string or NULL.
-fn:unicode.operand	SQLite unicode() of anything but a string literal or a column the schema says is text is refused for MySQL and MariaDB.
+fn:unicode.operand	SQLite unicode() of anything but a string literal or a column the schema says is text is refused for PostgreSQL, MySQL and MariaDB.
 fn:unlikely	SQLite unlikely(x) is x.
 fn:var_pop	var_pop(x) is the population variance of the non-NULL inputs, NULL over no rows.
 fn:var_samp	var_samp(x) is the sample variance of the non-NULL inputs, NULL over fewer than two.

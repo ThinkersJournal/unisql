@@ -719,6 +719,82 @@ fn cases() -> Vec<Case> {
                 Expect::Refused("fn:concat"),
             )
         },
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "likely_hints",
+                "SELECT key, likely(n), unlikely(n + 1) * 2 FROM kv WHERE likely(n IS NOT NULL)",
+                &[],
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "total_rows",
+                "SELECT total(n), total(DISTINCT n) FROM kv",
+                &[],
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "total_no_rows",
+                "SELECT total(n) FROM kv WHERE key = 'no such key'",
+                &[],
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "unicode_text",
+                "SELECT key, unicode(value), unicode(''), unicode(' '), unicode('é'), unicode('😀x') FROM kv",
+                &[],
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "hex_text",
+                "SELECT key, hex(value), hex(''), hex(' a '), hex('é😀') FROM kv",
+                &[],
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "char_literals",
+                "SELECT key, char(65), char(72, 105, 233, 128512), char(32) FROM kv",
+                &[],
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_unicode_number", "SELECT unicode(n) FROM kv", &[]),
+                Expect::Refused("fn:unicode.operand"),
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_hex_number", "SELECT hex(255) FROM kv", &[]),
+                Expect::Refused("fn:hex.operand"),
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_char_column", "SELECT char(n) FROM kv", &[]),
+                Expect::Refused("fn:char.args"),
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_char_zero", "SELECT char(0) FROM kv", &[]),
+                Expect::Refused("fn:char.args"),
+            )
+        },
         // No divergence case: this suite's PostgreSQL has the C locale, which folds ASCII only, as
         // SQLite does. Under en_US.utf8 (PostgreSQL 16, run by hand) upper('é') is 'É' and
         // lower('Σ') is 'σ', where SQLite returns both unchanged.

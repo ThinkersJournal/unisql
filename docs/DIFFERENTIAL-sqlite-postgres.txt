@@ -1,4 +1,4 @@
-sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=110
+sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=120
 PASS hex_literal_compare          same
        -> SELECT "id", '\x41'::bytea = '\x41'::bytea, '\x41'::bytea = '\x42'::bytea, '\x4142'::bytea = '\x4142'::bytea FROM "users"
 PASS date_day_modifier            same
@@ -185,6 +185,22 @@ PASS refuse_lower_non_text        refused `fn:lower.non_text`: PostgreSQL has th
 PASS concat_text                  same
        -> SELECT "key", CONCAT("value", '-', "key"), CONCAT("value"), CONCAT('', 'é😀 ') FROM "kv"
 PASS refuse_concat_number         refused `fn:concat`: only string literals and columns the schema says are text are translated: SQLite and PostgreSQL write other values differently
+PASS likely_hints                 same
+       -> SELECT "key", ("n"), ("n" + 1) * 2 FROM "kv" WHERE ("n" IS NOT NULL)
+PASS total_rows                   same
+       -> SELECT COALESCE(SUM(CAST("n" AS DOUBLE PRECISION)), 0), COALESCE(SUM(DISTINCT CAST("n" AS DOUBLE PRECISION)), 0) FROM "kv"
+PASS total_no_rows                same
+       -> SELECT COALESCE(SUM(CAST("n" AS DOUBLE PRECISION)), 0) FROM "kv" WHERE "key" = 'no such key'
+PASS unicode_text                 same
+       -> SELECT "key", NULLIF(ASCII("value"), 0), NULLIF(ASCII(''), 0), NULLIF(ASCII(' '), 0), NULLIF(ASCII('é'), 0), NULLIF(ASCII('😀x'), 0) FROM "kv"
+PASS hex_text                     same
+       -> SELECT "key", COALESCE(UPPER(ENCODE(CONVERT_TO("value", 'UTF8'), 'hex')), ''), COALESCE(UPPER(ENCODE(CONVERT_TO('', 'UTF8'), 'hex')), ''), COALESCE(UPPER(ENCODE(CONVERT_TO(' a ', 'UTF8'), 'hex')), ''), COALESCE(UPPER(ENCODE(CONVERT_TO('é😀', 'UTF8'), 'hex')), '') FROM "kv"
+PASS char_literals                same
+       -> SELECT "key", (CHR(65)), (CHR(72) || CHR(105) || CHR(233) || CHR(128512)), (CHR(32)) FROM "kv"
+PASS refuse_unicode_number        refused `fn:unicode.operand`: only a string literal or a column the schema says is text is translated (SQLite reads a number as its text)
+PASS refuse_hex_number            refused `fn:hex.operand`: only a string literal or a column the schema says is text is translated (SQLite reads a number as its text)
+PASS refuse_char_column           refused `fn:char.args`: only literal code points from 1 to U+10FFFF that are not surrogates are translated
+PASS refuse_char_zero             refused `fn:char.args`: only literal code points from 1 to U+10FFFF that are not surrogates are translated
 PASS case_folding_ascii_and_null  same
        -> SELECT UPPER("email"), LOWER("email"), UPPER("city"), UPPER(''), LOWER(NULL) FROM "users"
 PASS refuse_random                refused `fn:random`: no verified mapping for this function on PostgreSQL yet

@@ -566,16 +566,79 @@ impl Target for Postgres {
                         args[0], args[1]
                     ));
                 }
+                // SQLite's planner hints return their argument.
+                "likely" | "unlikely" if ctx.source == "sqlite" && args.len() == 1 => {
+                    ctx.note(
+                        format!("fn:{n}"),
+                        Tier::Exact,
+                        "a planner hint: the argument",
+                        None,
+                    )?;
+                    return Ok(format!("({})", args[0]));
+                }
+                // SQLite total() is a floating-point sum that is 0.0, not NULL, over no values.
+                "total" if ctx.source == "sqlite" && args.len() == 1 && f.over.is_none() => {
+                    ctx.note(
+                        "fn:total",
+                        Tier::Emulated,
+                        "-> COALESCE(SUM(CAST(x AS DOUBLE PRECISION)), 0): a double, 0 over no values",
+                        None,
+                    )?;
+                    let distinct = if f.distinct { "DISTINCT " } else { "" };
+                    return Ok(format!(
+                        "COALESCE(SUM({distinct}CAST({} AS DOUBLE PRECISION)), 0)",
+                        args[0]
+                    ));
+                }
+                // ascii('') is 0, and no other text starts with code point 0.
+                "unicode" if ctx.source == "sqlite" && args.len() == 1 && text_operand(ctx, f) => {
+                    ctx.note("fn:unicode", Tier::Emulated, "-> NULLIF(ASCII(s), 0)", None)?;
+                    return Ok(format!("NULLIF(ASCII({}), 0)", args[0]));
+                }
+                "hex" if ctx.source == "sqlite" && args.len() == 1 && text_operand(ctx, f) => {
+                    ctx.note(
+                        "fn:hex",
+                        Tier::Emulated,
+                        "-> the UTF-8 bytes in uppercase hex, '' for NULL",
+                        None,
+                    )?;
+                    return Ok(format!(
+                        "COALESCE(UPPER(ENCODE(CONVERT_TO({}, 'UTF8'), 'hex')), '')",
+                        args[0]
+                    ));
+                }
+                "unicode" | "hex" if ctx.source == "sqlite" && args.len() == 1 => {
+                    return Err(ctx.refuse(
+                        &format!("fn:{n}.operand"),
+                        "only a string literal or a column the schema says is text is translated (SQLite reads a number as its text)",
+                        &["pass a Schema that says the column is text"],
+                    ));
+                }
+                // SQLite char(n, ..) of literal code points.
+                "char" if ctx.source == "sqlite" && !args.is_empty() => {
+                    let points: Option<Vec<String>> = (0..f.args.len())
+                        .map(|i| {
+                            unisql_core::target::literal_count(f, i)
+                                .and_then(|n| u32::try_from(n).ok())
+                                .and_then(char::from_u32)
+                                .filter(|c| *c != '\0')
+                                .map(|c| format!("CHR({})", u32::from(c)))
+                        })
+                        .collect();
+                    let Some(points) = points else {
+                        return Err(ctx.refuse(
+                            "fn:char.args",
+                            "only literal code points from 1 to U+10FFFF that are not surrogates are translated",
+                            &["use literal code points"],
+                        ));
+                    };
+                    ctx.note("fn:char", Tier::Exact, "literal code points", None)?;
+                    return Ok(format!("({})", points.join(" || ")));
+                }
                 // Both skip NULL arguments. Only text: a boolean or a double is written
                 // differently by the two.
                 "concat"
-                    if ctx.source == "sqlite"
-                        && !f.args.is_empty()
-                        && f.args.iter().all(|a| match a {
-                            FunctionArg::Expr(e @ Expr::Column(_)) => ctx.scopes.is_text_column(e),
-                            FunctionArg::Expr(Expr::Literal(Literal::String(_))) => true,
-                            _ => false,
-                        }) =>
+                    if ctx.source == "sqlite" && !f.args.is_empty() && text_operand(ctx, f) =>
                 {
                     ctx.note(
                         "fn:concat.text",
@@ -838,4 +901,13 @@ impl Target for Postgres {
             " NULLS LAST".to_string()
         })
     }
+}
+
+/// Every argument is a string literal or a column the schema says is text.
+fn text_operand(ctx: &Ctx, f: &Function) -> bool {
+    f.args.iter().all(|a| match a {
+        FunctionArg::Expr(e @ Expr::Column(_)) => ctx.scopes.is_text_column(e),
+        FunctionArg::Expr(Expr::Literal(Literal::String(_))) => true,
+        _ => false,
+    })
 }
