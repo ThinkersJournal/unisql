@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased
+## 0.33.1 - 2026-12-10 (allocated by pm-assist; additive; not breaking)
 
 - **MySQL/MariaDB `DATE_FORMAT` to PostgreSQL** for a literal format of `%Y %m %d %H %i %s %S %T %j` and plain separators, behind `lenient_cast`.
 - **SQLite `strftime(fmt, x, ..)` to PostgreSQL** for a literal format of `%Y %m %d %H %M %S %j` and plain separators, or exactly `%s` or `%w`, with the same modifiers as `datetime`, behind `lenient_cast`.
