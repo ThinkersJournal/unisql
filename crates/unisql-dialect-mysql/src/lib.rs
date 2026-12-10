@@ -63,10 +63,10 @@ fn literal_date(s: &str) -> Option<(&str, String)> {
     Some((date, format!("{h:02}:{m:02}:{s:02}")))
 }
 
-/// SQLite `date(x, m1, ..)`, `datetime`, `time` and `unixepoch` for `x` that is `'now'` or a
-/// literal date: each modifier applies to the value the one before it gave. All but `date` keep
+/// SQLite `date(x, m1, ..)`, `datetime`, `time` and `unixepoch` for `x` that is `'now'`, a
+/// literal date or a column: each modifier applies to the value the one before it gave. All but `date` keep
 /// the time of day, which hours, minutes and seconds also move.
-fn sqlite_date(ctx: &mut Ctx, f: &Function) -> R<String> {
+fn sqlite_date(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
     use unisql_core::target::{
         literal_day_shift, literal_month_shift, literal_start_of, literal_time_shift,
         literal_weekday,
@@ -94,12 +94,22 @@ fn sqlite_date(ctx: &mut Ctx, f: &Function) -> R<String> {
                 })
             }
         }
+        Some(FunctionArg::Expr(Expr::Column(_))) => {
+            ctx.note(
+                format!("fn:{name}.column"),
+                Tier::Conditional,
+                "the column holds canonical UTC dates or timestamps",
+                Some(Allowance::DateOperandIsCanonical),
+            )?;
+            let ty = if with_time { "DATETIME" } else { "DATE" };
+            Some(format!("CAST({arg} AS {ty})"))
+        }
         _ => None,
     };
     let Some(mut d) = operand else {
         return Err(ctx.refuse(
             &format!("fn:{name}.operand"),
-            "only 'now' or a literal date from year 1000, with no time zone, is verified on MySQL/MariaDB",
+            "only 'now', a column, or a literal date from year 1000 with no time zone, is verified on MySQL/MariaDB",
             &["compute the date in the application and bind it"],
         ));
     };
@@ -536,7 +546,7 @@ impl Target for Mysql {
             "date" | "datetime" | "time" | "unixepoch"
                 if ctx.source == "sqlite" && !args.is_empty() =>
             {
-                sqlite_date(ctx, f)
+                sqlite_date(ctx, f, &args[0])
             }
             // A MySQL/MariaDB source's own date/time functions are the identity.
             "utc_timestamp" | "utc_date" | "datediff" | "date" | "concat_ws" | "left" | "right"

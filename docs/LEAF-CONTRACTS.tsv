@@ -66,13 +66,13 @@ fn:stddev_samp	stddev_samp(x) is the sample standard deviation of the non-NULL i
 fn:stddev	stddev(x) is PostgreSQL's sample standard deviation.
 fn:datetime	datetime(x, ..) is the UTC date and time of x as 'YYYY-MM-DD HH:MM:SS' text, with the modifiers applied left to right.
 fn:datetime.modifier	Other SQLite datetime() modifiers are refused.
-fn:datetime.operand	SQLite datetime() to MySQL/MariaDB is refused unless its operand is 'now' or a literal date from year 1000 with no time zone.
+fn:datetime.operand	SQLite datetime() to MySQL/MariaDB is refused unless its operand is 'now', a column, or a literal date from year 1000 with no time zone.
 fn:time	time(x, ..) is the UTC time of day of x as 'HH:MM:SS' text, with the modifiers applied left to right.
 fn:time.modifier	Other SQLite time() modifiers are refused.
-fn:time.operand	SQLite time() to MySQL/MariaDB is refused unless its operand is 'now' or a literal date from year 1000 with no time zone.
+fn:time.operand	SQLite time() to MySQL/MariaDB is refused unless its operand is 'now', a column, or a literal date from year 1000 with no time zone.
 fn:unixepoch	unixepoch(x, ..) is the whole seconds from 1970-01-01 UTC to x, with the modifiers applied left to right.
 fn:unixepoch.modifier	Other SQLite unixepoch() modifiers are refused.
-fn:unixepoch.operand	SQLite unixepoch() to MySQL/MariaDB is refused unless its operand is 'now' or a literal date from year 1000 with no time zone.
+fn:unixepoch.operand	SQLite unixepoch() to MySQL/MariaDB is refused unless its operand is 'now', a column, or a literal date from year 1000 with no time zone.
 fn:julianday	julianday(x, ..) is the Julian day number of x in UTC, to the millisecond, with the modifiers applied left to right.
 fn:julianday.modifier	Other SQLite julianday() modifiers are refused.
 fn:date.days	date(x, 'N days') is the date of x moved by N days.
@@ -253,6 +253,14 @@ fn:rtrim.char	rtrim(s, c) with one literal character c removes c from the end, l
 fn:trim_chars	ltrim/rtrim/btrim(s, chars) with anything but one literal character is refused: PostgreSQL strips a set of characters, MySQL has no such form.
 fn:rtrim	rtrim(s) removes trailing spaces.
 fn:date.modifier	Other SQLite date() modifiers are refused.
-fn:date.operand	SQLite date() to MySQL/MariaDB is refused unless its operand is 'now' or a literal date from year 1000 with no time zone.
+fn:date.operand	SQLite date() to MySQL/MariaDB is refused unless its operand is 'now', a column, or a literal date from year 1000 with no time zone.
 temporal_arithmetic	`+` or `-` applied directly to a date, time or timestamp (not adding or subtracting an interval literal). Refused across engines: the operator is accepted everywhere and means something different.
 values_query	A VALUES query gives the listed rows, each value as written, in no guaranteed order; its column names are the engine's own.
+fn:date.column	SQLite date(column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
+fn:date.column.date_operand_is_canonical	fn:date.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
+fn:datetime.column	SQLite datetime(column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
+fn:datetime.column.date_operand_is_canonical	fn:datetime.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
+fn:time.column	SQLite time(column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
+fn:time.column.date_operand_is_canonical	fn:time.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
+fn:unixepoch.column	SQLite unixepoch(column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
+fn:unixepoch.column.date_operand_is_canonical	fn:unixepoch.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.

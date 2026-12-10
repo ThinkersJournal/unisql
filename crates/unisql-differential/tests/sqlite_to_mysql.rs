@@ -6,13 +6,20 @@
 
 use std::fmt::Write as _;
 
+use unisql::Allowance;
 use unisql_differential::{Case, Dir, Engines, Expect, run_case_dir};
 
 const LITE: &str = "CREATE TABLE users (id integer PRIMARY KEY, joined text NOT NULL);
-INSERT INTO users VALUES (1,'2024-02-29');";
+INSERT INTO users VALUES (1,'2024-02-29');
+CREATE TABLE events (id integer PRIMARY KEY, d date, ts timestamp, txt text);
+INSERT INTO events VALUES (1,'2024-01-31','2024-01-31 23:59:59','2024-02-29 00:00:00'),
+(2,'1000-01-01','2024-02-29 13:14:15','2023-12-31'),(3,NULL,NULL,NULL);";
 
 const MYSQL: &str = "CREATE TABLE users (id integer PRIMARY KEY, joined varchar(32) NOT NULL);
-INSERT INTO users VALUES (1,'2024-02-29');";
+INSERT INTO users VALUES (1,'2024-02-29');
+CREATE TABLE events (id integer PRIMARY KEY, d date, ts datetime, txt varchar(32));
+INSERT INTO events VALUES (1,'2024-01-31','2024-01-31 23:59:59','2024-02-29 00:00:00'),
+(2,'1000-01-01','2024-02-29 13:14:15','2023-12-31'),(3,NULL,NULL,NULL);";
 
 fn c(name: &'static str, sql: &'static str) -> Case {
     Case {
@@ -34,8 +41,30 @@ fn refused(name: &'static str, sql: &'static str, leaf: &'static str) -> Case {
     x
 }
 
+fn column(name: &'static str, sql: &'static str) -> Case {
+    let mut x = c(name, sql);
+    x.allow = vec![Allowance::DateOperandIsCanonical];
+    x
+}
+
 fn cases() -> Vec<Case> {
     vec![
+        column(
+            "date_column",
+            "SELECT id, date(d), date(ts), date(txt), date(d, '+1 month'), date(ts, 'start of month', '-1 day'), date(txt, 'weekday 0') FROM events",
+        ),
+        column(
+            "datetime_column",
+            "SELECT id, datetime(d), datetime(ts), datetime(txt), datetime(ts, '+1 second'), datetime(txt, '+1 year') FROM events",
+        ),
+        column(
+            "time_column",
+            "SELECT id, time(d), time(ts), time(txt), time(ts, '+90 minutes') FROM events",
+        ),
+        column(
+            "unixepoch_column",
+            "SELECT id, unixepoch(d), unixepoch(ts), unixepoch(txt), unixepoch(ts, '+1 day') FROM events",
+        ),
         c(
             "date_literal",
             "SELECT id, date('2024-02-29'), date('2024-02-29 23:59:59'), date('2024-02-29T00:00'), date('1000-01-01') FROM users",
@@ -91,8 +120,8 @@ fn cases() -> Vec<Case> {
             "SELECT id, datetime('2024-01-31 23:30:00', '+1 hour', '+1 month', 'start of month'), datetime('2024-02-15 10:00:00', 'start of month', '-1 second', '+1 month') FROM users",
         ),
         refused(
-            "refuse_datetime_column",
-            "SELECT datetime(joined) FROM users",
+            "refuse_datetime_operand",
+            "SELECT datetime('yesterday') FROM users",
             "fn:datetime.operand",
         ),
         refused(
@@ -113,8 +142,8 @@ fn cases() -> Vec<Case> {
             "SELECT id, time('2024-01-31 23:30:00', '+1 hour', '+1 month', '+5 minutes') FROM users",
         ),
         refused(
-            "refuse_time_column",
-            "SELECT time(joined) FROM users",
+            "refuse_time_operand",
+            "SELECT time('yesterday') FROM users",
             "fn:time.operand",
         ),
         refused(
@@ -131,8 +160,8 @@ fn cases() -> Vec<Case> {
             "SELECT id, unixepoch('2024-01-31 10:11:12', '+1 month', '-30 seconds'), unixepoch('2024-01-01', '+01:30'), unixepoch('2024-02-15', 'start of year', 'weekday 0', '+36 hours') FROM users",
         ),
         refused(
-            "refuse_unixepoch_column",
-            "SELECT unixepoch(joined) FROM users",
+            "refuse_unixepoch_operand",
+            "SELECT unixepoch('yesterday') FROM users",
             "fn:unixepoch.operand",
         ),
         refused(
@@ -141,8 +170,8 @@ fn cases() -> Vec<Case> {
             "fn:unixepoch.modifier",
         ),
         refused(
-            "refuse_date_column",
-            "SELECT date(joined) FROM users",
+            "refuse_date_operand",
+            "SELECT date('yesterday') FROM users",
             "fn:date.operand",
         ),
         refused(
