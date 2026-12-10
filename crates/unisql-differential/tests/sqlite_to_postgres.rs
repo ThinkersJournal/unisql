@@ -204,6 +204,19 @@ fn cases() -> Vec<Case> {
             ),
             Expect::Refused("fn:unixepoch.modifier"),
         ),
+        c(
+            "julianday_modifiers",
+            "SELECT id, julianday('2000-01-01 12:00'), julianday('1970-01-01'), julianday('2024-02-29 23:59:59.999'), julianday('2024-02-29 23:59:59.9996'), julianday('1969-07-20 20:17:40+02:00'), julianday('2024-01-31', '+1 month', '-30 seconds'), julianday(1700000000, 'unixepoch'), julianday('2024-03-01') - julianday('2024-02-01') FROM users",
+            &[A::LenientCast],
+        ),
+        exp(
+            c(
+                "refuse_julianday_modifier",
+                "SELECT julianday('2024-01-31', 'localtime') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:julianday.modifier"),
+        ),
         // ---- placeholders in every SQLite form
         p(
             c(

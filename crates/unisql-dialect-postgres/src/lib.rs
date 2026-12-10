@@ -113,6 +113,12 @@ fn sqlite_datetime(
     };
     let (mut d, first) = match sqlite_unixepoch_operand(f, arg) {
         Some(d) => (d, 2),
+        // SQLite reads a fraction of a second above .999 as .999, which shows in a result to
+        // the millisecond.
+        None if f.name == "julianday" => {
+            let capped = format!(r"REGEXP_REPLACE(CAST({arg} AS TEXT), '(:\d\d\.999)\d+', '\1')");
+            (sqlite_timestamp_operand(f, &capped), 1)
+        }
         None => (sqlite_timestamp_operand(f, arg), 1),
     };
     let name = strftime.map_or(f.name.as_str(), |(name, _)| name);
@@ -120,6 +126,11 @@ fn sqlite_datetime(
         (
             "the UTC date and time as text in the given format like the source; an unparsable operand is NULL in the source and an error here",
             format,
+        )
+    } else if f.name == "julianday" {
+        (
+            "the Julian day number as a double, to the millisecond like the source; an unparsable operand is NULL in the source and an error here",
+            "J",
         )
     } else if f.name == "unixepoch" {
         (
@@ -166,7 +177,12 @@ fn sqlite_datetime(
             return Err(refuse_datetime_modifier(ctx, name));
         };
     }
-    Ok(if format == "%s" {
+    Ok(if format == "J" && strftime.is_none() {
+        // As SQLite: whole milliseconds since the Julian epoch, divided by those in a day.
+        format!(
+            "(CAST(FLOOR(EXTRACT(EPOCH FROM {d}) * 1000 + 0.5) + 210866760000000 AS DOUBLE PRECISION) / 86400000)"
+        )
+    } else if format == "%s" {
         format!("CAST(CAST(FLOOR(EXTRACT(EPOCH FROM {d})) AS BIGINT) AS TEXT)")
     } else if format == "%w" {
         format!("CAST(CAST(EXTRACT(DOW FROM {d}) AS INTEGER) AS TEXT)")
@@ -490,7 +506,9 @@ impl Target for Postgres {
                 {
                     return sqlite_date_modifiers(ctx, f, &args[0]);
                 }
-                "datetime" | "time" | "unixepoch" if ctx.source == "sqlite" && !args.is_empty() => {
+                "datetime" | "time" | "unixepoch" | "julianday"
+                    if ctx.source == "sqlite" && !args.is_empty() =>
+                {
                     return sqlite_datetime(ctx, f, &args[0], None);
                 }
                 "strftime" if ctx.source == "sqlite" && args.len() > 1 => {
