@@ -63,7 +63,7 @@ fn literal_date(s: &str) -> Option<(&str, String)> {
     Some((date, format!("{h:02}:{m:02}:{s:02}")))
 }
 
-/// SQLite `date(x, m1, ..)`, `datetime`, `time` and `unixepoch` for `x` that is `'now'`, a
+/// SQLite `date(x, m1, ..)`, `datetime`, `time`, `unixepoch` and `julianday` for `x` that is `'now'`, a
 /// literal date or a column: each modifier applies to the value the one before it gave. All but `date` keep
 /// the time of day, which hours, minutes and seconds also move.
 fn sqlite_date(ctx: &mut Ctx, f: &Function, arg: &str, strftime: Option<&str>) -> R<String> {
@@ -123,6 +123,9 @@ fn sqlite_date(ctx: &mut Ctx, f: &Function, arg: &str, strftime: Option<&str>) -
             "unixepoch" => {
                 "-> whole seconds since 1970-01-01 UTC like the source; 'now' is the UTC time"
             }
+            "julianday" => {
+                "-> the Julian day number as a double like the source; 'now' is the UTC time, to the second"
+            }
             _ => "-> YYYY-MM-DD text like the source; 'now' is the UTC date",
         },
         None,
@@ -169,7 +172,7 @@ fn sqlite_date(ctx: &mut Ctx, f: &Function, arg: &str, strftime: Option<&str>) -
         } else {
             return Err(refuse_date_modifier(ctx, name));
         };
-        // datetime(), time(), unixepoch() and strftime() have one leaf for the function and all its modifiers, as to PostgreSQL.
+        // Every function but date() has one leaf for the function and all its modifiers, as to PostgreSQL.
         if !with_time {
             ctx.note(format!("fn:date.{leaf}"), Tier::Emulated, "", None)?;
         }
@@ -178,6 +181,13 @@ fn sqlite_date(ctx: &mut Ctx, f: &Function, arg: &str, strftime: Option<&str>) -
     let epoch = |d: &str| format!("TIMESTAMPDIFF(SECOND, CAST('1970-01-01' AS DATETIME), {d})");
     let format = match name {
         "unixepoch" => return Ok(epoch(&d)),
+        // As SQLite: whole milliseconds since the Julian epoch, divided by those in a day.
+        "julianday" => {
+            return Ok(format!(
+                "(({} * 1000 + 210866760000000) / 86400000E0)",
+                epoch(&d)
+            ));
+        }
         "strftime" => match strftime {
             Some("%s") => return Ok(format!("CAST({} AS CHAR)", epoch(&d))),
             // DAYOFWEEK is 1 for Sunday, SQLite's %w is 0.
@@ -239,7 +249,7 @@ fn sqlite_strftime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
 fn refuse_date_modifier(ctx: &mut Ctx, name: &str) -> Untranslatable {
     ctx.refuse(
         &format!("fn:{name}.modifier"),
-        "on MySQL/MariaDB only up to three literal modifiers ('+N days', months or years, 'start of day', 'start of month', 'start of year' or 'weekday N', and in datetime(), time(), unixepoch() and strftime() also hours, minutes or seconds) are verified",
+        "on MySQL/MariaDB only up to three literal modifiers ('+N days', months or years, 'start of day', 'start of month', 'start of year' or 'weekday N', and in datetime(), time(), unixepoch(), julianday() and strftime() also hours, minutes or seconds) are verified",
         &["use such modifiers, or do the date arithmetic in the application"],
     )
 }
@@ -592,7 +602,7 @@ impl Target for Mysql {
                     _ => format!("CAST(DATE_FORMAT({ts}, '{fmt}') AS DATETIME)"),
                 })
             }
-            "date" | "datetime" | "time" | "unixepoch"
+            "date" | "datetime" | "time" | "unixepoch" | "julianday"
                 if ctx.source == "sqlite" && !args.is_empty() =>
             {
                 sqlite_date(ctx, f, &args[0], None)

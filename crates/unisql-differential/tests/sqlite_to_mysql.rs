@@ -170,6 +170,28 @@ fn cases() -> Vec<Case> {
             "fn:unixepoch.modifier",
         ),
         column(
+            "julianday_column",
+            "SELECT id, julianday(d), julianday(ts), julianday(txt), julianday(ts, '+1 second'), julianday(txt) - julianday(d) FROM events",
+        ),
+        c(
+            "julianday_literal",
+            "SELECT id, julianday('2000-01-01 12:00:00'), julianday('2024-02-29 23:59:59'), julianday('1969-12-31 00:00:01'), julianday('1000-01-01'), julianday('9999-12-31 23:59:59'), julianday('now', 'start of day') FROM users",
+        ),
+        c(
+            "julianday_modifiers",
+            "SELECT id, julianday('2024-01-31 10:11:12', '+1 month', '-30 seconds'), julianday('2024-02-15', 'start of year', 'weekday 0', '+36 hours'), julianday('2024-03-01') - julianday('2024-02-01') FROM users",
+        ),
+        refused(
+            "refuse_julianday_operand",
+            "SELECT julianday('yesterday') FROM users",
+            "fn:julianday.operand",
+        ),
+        refused(
+            "refuse_julianday_modifier",
+            "SELECT julianday('2024-01-01', 'subsec') FROM users",
+            "fn:julianday.modifier",
+        ),
+        column(
             "strftime_column",
             "SELECT id, strftime('%Y/%m/%d', d), strftime('%H:%M:%S', ts), strftime('%j', txt), strftime('%s', ts), strftime('%w', d), strftime('%Y-%m', ts, '+1 month') FROM events",
         ),

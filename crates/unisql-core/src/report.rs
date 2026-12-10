@@ -161,7 +161,7 @@ pub enum Allowance {
     /// PostgreSQL stores: nesting past 100 levels, a lone surrogate or a number past the `double`
     /// range on MySQL, and nesting past 1000 levels on SQLite.
     JsonInputLimitsDiffer,
-    /// A column given to SQLite `date`, `datetime`, `time` or `unixepoch` holds only NULL or a real
+    /// A column given to SQLite `date`, `datetime`, `time`, `unixepoch`, `julianday` or `strftime` holds only NULL or a real
     /// date from year 1000, as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM:SS` in UTC; on MySQL and MariaDB it
     /// is that text, a `DATE` or a `DATETIME`, not a `TIMESTAMP`. Other values SQLite reads (a zone
     /// offset, a fraction, a Julian day number) give a different result or NULL.

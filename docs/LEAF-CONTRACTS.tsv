@@ -75,6 +75,7 @@ fn:unixepoch.modifier	Other SQLite unixepoch() modifiers are refused.
 fn:unixepoch.operand	SQLite unixepoch() to MySQL/MariaDB is refused unless its operand is 'now', a column, or a literal date from year 1000 with no time zone.
 fn:julianday	julianday(x, ..) is the Julian day number of x in UTC, to the millisecond, with the modifiers applied left to right.
 fn:julianday.modifier	Other SQLite julianday() modifiers are refused.
+fn:julianday.operand	SQLite julianday() to MySQL/MariaDB is refused unless its operand is 'now', a column, or a literal date from year 1000 with no time zone.
 fn:date.days	date(x, 'N days') is the date of x moved by N days.
 fn:date.unixepoch	date(x, 'unixepoch') is the UTC date x seconds after 1970-01-01 00:00:00.
 fn:date.weekday	date(x, 'weekday N') is the first date on or after x that falls on weekday N (0 is Sunday).
@@ -263,6 +264,8 @@ fn:datetime.column	SQLite datetime(column, ..) to MySQL/MariaDB gives what SQLit
 fn:datetime.column.date_operand_is_canonical	fn:datetime.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
 fn:time.column	SQLite time(column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
 fn:time.column.date_operand_is_canonical	fn:time.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
+fn:julianday.column	SQLite julianday(column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
+fn:julianday.column.date_operand_is_canonical	fn:julianday.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
 fn:unixepoch.column	SQLite unixepoch(column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
 fn:unixepoch.column.date_operand_is_canonical	fn:unixepoch.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
 fn:strftime.column	SQLite strftime(fmt, column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
