@@ -4,6 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## Unreleased
 
+- **The SQLite `'subsec'` modifier to PostgreSQL** in `datetime`, `time` and `unixepoch`, behind `lenient_cast`.
 - **SQLite `date()` with hour, minute, second or clock-offset modifiers to PostgreSQL**, behind `lenient_cast`.
 - **SQLite clock-offset modifiers to PostgreSQL** (`'+HH:MM'`, `'-HH:MM:SS'`) in `datetime`, `time`, `unixepoch`, `strftime` and `julianday`, behind `lenient_cast`.
 - **SQLite `julianday(x, ..)` to PostgreSQL**, as a `double precision` to the millisecond, with the same modifiers as `datetime`, behind `lenient_cast`.

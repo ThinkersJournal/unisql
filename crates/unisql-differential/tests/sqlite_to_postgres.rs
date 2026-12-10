@@ -184,6 +184,19 @@ fn cases() -> Vec<Case> {
             Expect::Refused("fn:datetime.modifier"),
         ),
         c(
+            "subsec_modifier",
+            "SELECT id, datetime('2024-02-29 23:59:59.999', 'subsec'), datetime('2024-02-29 23:59:59.9996', 'subsec'), datetime('2024-01-01 00:00:00.0004', 'subsec'), datetime('2024-01-01 00:00:00.0005', 'subsec'), datetime('2024-01-01', 'subsecond', '+1 second'), time('12:34:56.789', 'subsec'), time('2024-01-01 23:59:59.5', '+00:00:01', 'subsec'), unixepoch('2024-01-01 00:00:00.125', 'subsec'), unixepoch('1969-12-31 23:59:59.25', 'subsec'), datetime(1700000000.1236, 'unixepoch', 'subsec') FROM users",
+            &[A::LenientCast],
+        ),
+        exp(
+            c(
+                "refuse_strftime_subsec",
+                "SELECT strftime('%Y', '2024-01-01', 'subsec') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:strftime.modifier"),
+        ),
+        c(
             "datetime_date_modifiers",
             "SELECT id, datetime('2024-01-31 10:11:12', '+1 month'), datetime('2024-02-29 10:11:12', '+1 year'), datetime('2024-03-31 23:00:00', '-1 month', '+1 day'), datetime('2024-02-29 10:11:12', 'start of month'), datetime('2024-01-31 10:11:12', 'weekday 0'), datetime('2024-05-15 05:00:00', 'start of day', '-1 days') FROM users",
             &[A::LenientCast],
@@ -217,7 +230,7 @@ fn cases() -> Vec<Case> {
         exp(
             c(
                 "refuse_unixepoch_modifier",
-                "SELECT unixepoch('2024-01-31', 'subsec') FROM users",
+                "SELECT unixepoch('2024-01-31', 'localtime') FROM users",
                 &[A::LenientCast],
             ),
             Expect::Refused("fn:unixepoch.modifier"),

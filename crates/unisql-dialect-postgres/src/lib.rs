@@ -99,6 +99,15 @@ fn sqlite_unixepoch_operand(f: &Function, arg: &str) -> Option<String> {
     ))
 }
 
+/// Whether the argument at `i` is the SQLite modifier `'subsec'` or `'subsecond'`.
+fn sqlite_is_subsec(f: &Function, i: usize) -> bool {
+    use unisql_core::ast::{Expr, FunctionArg, Literal};
+    matches!(
+        f.args.get(i),
+        Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) if s == "subsec" || s == "subsecond"
+    )
+}
+
 /// SQLite `datetime(x, m1, ..)` and `time(x, m1, ..)`: as `date`, keeping the time of day, which
 /// hours, minutes and seconds also move.
 fn sqlite_datetime(
@@ -111,11 +120,14 @@ fn sqlite_datetime(
         literal_day_shift, literal_month_shift, literal_start_of, literal_time_shift,
         literal_weekday,
     };
+    let subsec = strftime.is_none()
+        && matches!(f.name.as_str(), "datetime" | "time" | "unixepoch")
+        && (1..f.args.len()).any(|i| sqlite_is_subsec(f, i));
     let (mut d, first) = match sqlite_unixepoch_operand(f, arg) {
         Some(d) => (d, 2),
         // SQLite reads a fraction of a second above .999 as .999, which shows in a result to
         // the millisecond.
-        None if f.name == "julianday" => {
+        None if f.name == "julianday" || subsec => {
             let capped = format!(r"REGEXP_REPLACE(CAST({arg} AS TEXT), '(:\d\d\.999)\d+', '\1')");
             (sqlite_timestamp_operand(f, &capped), 1)
         }
@@ -131,6 +143,20 @@ fn sqlite_datetime(
         (
             "the Julian day number as a double, to the millisecond like the source; an unparsable operand is NULL in the source and an error here",
             "J",
+        )
+    } else if subsec && f.name == "unixepoch" {
+        (
+            "seconds since 1970-01-01 UTC as a double, to the millisecond like the source; an unparsable operand is NULL in the source and an error here",
+            "",
+        )
+    } else if subsec {
+        (
+            "the UTC date and time or time as text with milliseconds like the source; an unparsable operand is NULL in the source and an error here",
+            if f.name == "time" {
+                "HH24:MI:SS.MS"
+            } else {
+                "YYYY-MM-DD HH24:MI:SS.MS"
+            },
         )
     } else if f.name == "unixepoch" {
         (
@@ -157,6 +183,9 @@ fn sqlite_datetime(
     for i in first..f.args.len() {
         if i > MAX_DATE_MODIFIERS {
             return Err(refuse_datetime_modifier(ctx, name));
+        }
+        if subsec && sqlite_is_subsec(f, i) {
+            continue;
         }
         d = if let Some((n, unit)) = literal_time_shift(f, i) {
             format!("({d} + MAKE_INTERVAL({unit} => {n}))")
@@ -186,6 +215,11 @@ fn sqlite_datetime(
         format!("CAST(CAST(FLOOR(EXTRACT(EPOCH FROM {d})) AS BIGINT) AS TEXT)")
     } else if format == "%w" {
         format!("CAST(CAST(EXTRACT(DOW FROM {d}) AS INTEGER) AS TEXT)")
+    } else if format.is_empty() && subsec {
+        format!("(CAST(FLOOR(EXTRACT(EPOCH FROM {d}) * 1000 + 0.5) AS DOUBLE PRECISION) / 1000)")
+    } else if subsec {
+        // TO_CHAR cuts at the millisecond and SQLite rounds to it.
+        format!("TO_CHAR({d} + MAKE_INTERVAL(secs => 0.0005), '{format}')")
     } else if format.is_empty() {
         format!("CAST(FLOOR(EXTRACT(EPOCH FROM {d})) AS BIGINT)")
     } else {
@@ -275,7 +309,7 @@ fn sqlite_strftime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
 fn refuse_datetime_modifier(ctx: &mut Ctx, name: &str) -> Untranslatable {
     ctx.refuse(
         &format!("fn:{name}.modifier"),
-        "only up to three literal modifiers ('+N' seconds, minutes, hours, days, months or years, a '+HH:MM' or '+HH:MM:SS' offset, 'start of day', 'start of month', 'start of year' or 'weekday N') are verified",
+        "only up to three literal modifiers ('+N' seconds, minutes, hours, days, months or years, a '+HH:MM' or '+HH:MM:SS' offset, 'start of day', 'start of month', 'start of year' or 'weekday N', and 'subsec' in datetime, time and unixepoch) are verified",
         &["use such modifiers, or do the date arithmetic in the application"],
     )
 }
