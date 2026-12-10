@@ -3,7 +3,7 @@
 
 use unisql_core::ast::*;
 use unisql_core::report::{Allowance, ParamBinding, Tier, Untranslatable};
-use unisql_core::target::{Ctx, PORTABLE_FUNCTIONS, generic_call_ordered};
+use unisql_core::target::{Ctx, Escape, PORTABLE_FUNCTIONS, generic_call_ordered};
 use unisql_core::{Read, ReadError, Target};
 
 type R<T> = Result<T, Untranslatable>;
@@ -424,6 +424,32 @@ fn sqlite_date_modifiers(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
 impl Target for Postgres {
     fn name(&self) -> &'static str {
         "postgres"
+    }
+
+    fn like(
+        &self,
+        lhs: &str,
+        rhs: &str,
+        negated: bool,
+        ci: bool,
+        esc: Escape<'_>,
+        ctx: &mut Ctx,
+    ) -> R<String> {
+        ctx.note(if ci { "ilike" } else { "like" }, Tier::Exact, "", None)?;
+        // SQLite's LIKE folds ASCII letters only; ILIKE folds only those under the C collation.
+        let lhs = if ci && ctx.source == "sqlite" {
+            format!("({lhs}) COLLATE \"C\"")
+        } else {
+            lhs.to_string()
+        };
+        let kw = if ci { "ILIKE" } else { "LIKE" };
+        let not = if negated { "NOT " } else { "" };
+        let tail = match esc {
+            Escape::Default => String::new(),
+            Escape::None => " ESCAPE ''".to_string(),
+            Escape::Custom(c) => format!(" ESCAPE {c}"),
+        };
+        Ok(format!("{lhs} {not}{kw} {rhs}{tail}"))
     }
 
     fn create_table(&self, t: &CreateTable, ctx: &mut Ctx) -> R<String> {

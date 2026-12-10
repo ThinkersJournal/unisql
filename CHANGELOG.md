@@ -4,6 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## 0.35.1 - 2026-12-11 (allocated by pm-assist)
 
+- **Fixed: SQLite `LIKE` to PostgreSQL folds the case of ASCII letters only**, as SQLite does (`COLLATE "C"` on the left operand). Under other collations non-ASCII letters were folded too, so results could differ.
 - **SQLite `like(pattern, x)` and `like(pattern, x, escape)`** are read as `x LIKE pattern [ESCAPE escape]`, with the same allowance as the operator.
 - **SQLite `quote()`, `unhex()` and `zeroblob()` to PostgreSQL.** `quote()` takes a string literal or a column the schema says is text; `unhex()` takes a literal of hex digit pairs; `zeroblob()` takes a literal length up to 1000000.
 - **SQLite three-argument `iif()`/`if()` to PostgreSQL** where the condition is a comparison or another true/false test. A bare value as the condition is refused.

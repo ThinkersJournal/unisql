@@ -121,19 +121,19 @@ PASS limit_minus_one_offset       same
 PASS limit_offset                 same
        -> SELECT "id" FROM "users" ORDER BY "id" NULLS FIRST LIMIT 2 OFFSET 1
 PASS like_ci_default              same
-       -> SELECT "name" FROM "users" WHERE "name" ILIKE 'BOB' ESCAPE ''
+       -> SELECT "name" FROM "users" WHERE ("name") COLLATE "C" ILIKE 'BOB' ESCAPE ''
 PASS like_prefix_ci               same
-       -> SELECT "name" FROM "users" WHERE "name" ILIKE 'A%' ESCAPE ''
+       -> SELECT "name" FROM "users" WHERE ("name") COLLATE "C" ILIKE 'A%' ESCAPE ''
 PASS like_no_escape_backslash     same
-       -> SELECT "name" FROM "users" WHERE "name" ILIKE 'frank\%' ESCAPE ''
+       -> SELECT "name" FROM "users" WHERE ("name") COLLATE "C" ILIKE 'frank\%' ESCAPE ''
 PASS like_custom_escape           same
-       -> SELECT "name" FROM "users" WHERE "name" ILIKE 'Eve!_X' ESCAPE '!'
+       -> SELECT "name" FROM "users" WHERE ("name") COLLATE "C" ILIKE 'Eve!_X' ESCAPE '!'
 PASS not_like                     same
-       -> SELECT "id" FROM "users" WHERE "name" NOT ILIKE '%A%' ESCAPE ''
+       -> SELECT "id" FROM "users" WHERE ("name") COLLATE "C" NOT ILIKE '%A%' ESCAPE ''
 PASS like_function                same
-       -> SELECT "id", "name" ILIKE 'A%' ESCAPE '', "name" ILIKE 'eve!_x' ESCAPE '!', NOT ("name" ILIKE '%a%' ESCAPE '') FROM "users"
+       -> SELECT "id", ("name") COLLATE "C" ILIKE 'A%' ESCAPE '', ("name") COLLATE "C" ILIKE 'eve!_x' ESCAPE '!', NOT (("name") COLLATE "C" ILIKE '%a%' ESCAPE '') FROM "users"
 PASS like_function_params         same
-       -> SELECT "id" FROM "users" WHERE ("name" ILIKE $1 ESCAPE '') AND ("id" <> $2)
+       -> SELECT "id" FROM "users" WHERE (("name") COLLATE "C" ILIKE $1 ESCAPE '') AND ("id" <> $2)
 PASS ifnull_coalesce              same
        -> SELECT "id", COALESCE("city", 'none') FROM "users"
 PASS group_concat_sep             same
@@ -220,7 +220,7 @@ PASS refuse_char_zero             refused `fn:char.args`: only literal code poin
 PASS iif_if                       same
        -> SELECT "id", CASE WHEN "id" > 1 THEN 'more' ELSE 'one' END, CASE WHEN ("id" = 1) OR (NOT ("id" < 3)) THEN "id" ELSE 0 END, CASE WHEN "id" IS NULL THEN 1 ELSE 2 END, CASE WHEN ("id" IN (1, 2)) AND ("id" BETWEEN 2 AND 3) THEN 1 ELSE 0 END FROM "users"
 PASS iif_null_condition           same
-       -> SELECT "key", CASE WHEN "n" > 0 THEN 'positive' ELSE 'other' END, CASE WHEN "value" ILIKE 'a%' ESCAPE '' THEN 1 ELSE 0 END FROM "kv"
+       -> SELECT "key", CASE WHEN "n" > 0 THEN 'positive' ELSE 'other' END, CASE WHEN ("value") COLLATE "C" ILIKE 'a%' ESCAPE '' THEN 1 ELSE 0 END FROM "kv"
 PASS refuse_iif_value_condition   refused `fn:iif.condition`: only a comparison or other true/false test is translated as the condition (SQLite reads any value as one, PostgreSQL does not)
 PASS refuse_if_and_value          refused `fn:if.condition`: only a comparison or other true/false test is translated as the condition (SQLite reads any value as one, PostgreSQL does not)
 PASS case_folding_ascii_and_null  same
