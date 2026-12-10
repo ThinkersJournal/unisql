@@ -1,4 +1,4 @@
-sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=132
+sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=134
 PASS hex_literal_compare          same
        -> SELECT "id", '\x41'::bytea = '\x41'::bytea, '\x41'::bytea = '\x42'::bytea, '\x4142'::bytea = '\x4142'::bytea FROM "users"
 PASS date_day_modifier            same
@@ -130,6 +130,10 @@ PASS like_custom_escape           same
        -> SELECT "name" FROM "users" WHERE "name" ILIKE 'Eve!_X' ESCAPE '!'
 PASS not_like                     same
        -> SELECT "id" FROM "users" WHERE "name" NOT ILIKE '%A%' ESCAPE ''
+PASS like_function                same
+       -> SELECT "id", "name" ILIKE 'A%' ESCAPE '', "name" ILIKE 'eve!_x' ESCAPE '!', NOT ("name" ILIKE '%a%' ESCAPE '') FROM "users"
+PASS like_function_params         same
+       -> SELECT "id" FROM "users" WHERE ("name" ILIKE $1 ESCAPE '') AND ("id" <> $2)
 PASS ifnull_coalesce              same
        -> SELECT "id", COALESCE("city", 'none') FROM "users"
 PASS group_concat_sep             same

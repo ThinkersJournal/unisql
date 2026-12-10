@@ -499,6 +499,19 @@ fn cases() -> Vec<Case> {
             "SELECT id FROM users WHERE name NOT LIKE '%A%'",
             &like,
         ),
+        c(
+            "like_function",
+            "SELECT id, like('A%', name), like('eve!_x', name, '!'), NOT like('%a%', name) FROM users",
+            &like,
+        ),
+        p(
+            c(
+                "like_function_params",
+                "SELECT id FROM users WHERE like(?, name) AND id <> ?",
+                &like,
+            ),
+            vec![Param::Text("%A%"), Param::Int(1)],
+        ),
         // ---- function renames and mappings
         c(
             "ifnull_coalesce",
