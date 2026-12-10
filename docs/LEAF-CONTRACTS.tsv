@@ -154,6 +154,7 @@ fn:row_number	row_number() OVER (...) numbers the rows of a partition from 1 in 
 fn:strftime	strftime(fmt, x, ..) is the UTC date and time of x, with the modifiers applied left to right, as text in the SQLite format fmt.
 fn:strftime.format	A strftime format that is not a literal of %Y, %m, %d, %H, %M, %S, %j and the separators - : / . _ , space and T, or exactly %s or %w, is refused.
 fn:strftime.modifier	Other SQLite strftime() modifiers are refused.
+fn:strftime.operand	SQLite strftime() to MySQL/MariaDB is refused unless its time operand is 'now', a column, or a literal date from year 1000 with no time zone.
 fn:string_agg	string_agg(x, sep) concatenates the non-NULL x with sep between them; NULL over no rows.
 fn:string_agg.order_by	string_agg(x, sep ORDER BY k) concatenates in the order given by k.
 fn:substr	substr(s, start[, len]) is the substring from the 1-based start. Mapped for a literal start >= 1 and a literal len >= 0.
@@ -264,3 +265,5 @@ fn:time.column	SQLite time(column, ..) to MySQL/MariaDB gives what SQLite gives 
 fn:time.column.date_operand_is_canonical	fn:time.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
 fn:unixepoch.column	SQLite unixepoch(column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
 fn:unixepoch.column.date_operand_is_canonical	fn:unixepoch.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
+fn:strftime.column	SQLite strftime(fmt, column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
+fn:strftime.column.date_operand_is_canonical	fn:strftime.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.

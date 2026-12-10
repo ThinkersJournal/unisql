@@ -169,6 +169,33 @@ fn cases() -> Vec<Case> {
             "SELECT unixepoch('2024-01-01', 'subsec') FROM users",
             "fn:unixepoch.modifier",
         ),
+        column(
+            "strftime_column",
+            "SELECT id, strftime('%Y/%m/%d', d), strftime('%H:%M:%S', ts), strftime('%j', txt), strftime('%s', ts), strftime('%w', d), strftime('%Y-%m', ts, '+1 month') FROM events",
+        ),
+        c(
+            "strftime_literal",
+            "SELECT id, strftime('%Y-%m-%dT%H:%M:%S', '2024-02-29 23:59:59'), strftime('%d.%m.%Y, %H_%M', '2024-01-05 07:08'), strftime('%j', '2024-12-31'), strftime('%s', '1969-12-31 23:59:59'), strftime('%w', '2024-01-28'), strftime('%w', '2024-02-03'), strftime('%Y %j', 'now', 'start of year') FROM users",
+        ),
+        c(
+            "strftime_modifiers",
+            "SELECT id, strftime('%Y-%m-%d %H:%M', '2024-01-31 23:30:00', '+1 hour', '+1 month', 'start of month'), strftime('%s', '2024-02-15', 'weekday 0', '+36 hours') FROM users",
+        ),
+        refused(
+            "refuse_strftime_format",
+            "SELECT strftime('%f', '2024-01-01') FROM users",
+            "fn:strftime.format",
+        ),
+        refused(
+            "refuse_strftime_operand",
+            "SELECT strftime('%Y', 'yesterday') FROM users",
+            "fn:strftime.operand",
+        ),
+        refused(
+            "refuse_strftime_modifier",
+            "SELECT strftime('%Y', '2024-01-01', 'subsec') FROM users",
+            "fn:strftime.modifier",
+        ),
         refused(
             "refuse_date_operand",
             "SELECT date('yesterday') FROM users",
