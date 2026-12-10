@@ -63,9 +63,9 @@ fn literal_date(s: &str) -> Option<(&str, String)> {
     Some((date, format!("{h:02}:{m:02}:{s:02}")))
 }
 
-/// SQLite `date(x, m1, ..)`, `datetime(x, m1, ..)` and `time(x, m1, ..)` for `x` that is `'now'`
-/// or a literal date: each modifier applies to the value the one before it gave. `datetime` and
-/// `time` keep the time of day, which hours, minutes and seconds also move.
+/// SQLite `date(x, m1, ..)`, `datetime`, `time` and `unixepoch` for `x` that is `'now'` or a
+/// literal date: each modifier applies to the value the one before it gave. All but `date` keep
+/// the time of day, which hours, minutes and seconds also move.
 fn sqlite_date(ctx: &mut Ctx, f: &Function) -> R<String> {
     use unisql_core::target::{
         literal_day_shift, literal_month_shift, literal_start_of, literal_time_shift,
@@ -109,6 +109,9 @@ fn sqlite_date(ctx: &mut Ctx, f: &Function) -> R<String> {
         match name {
             "datetime" => "-> 'YYYY-MM-DD HH:MM:SS' text like the source; 'now' is the UTC time",
             "time" => "-> 'HH:MM:SS' text like the source; 'now' is the UTC time",
+            "unixepoch" => {
+                "-> whole seconds since 1970-01-01 UTC like the source; 'now' is the UTC time"
+            }
             _ => "-> YYYY-MM-DD text like the source; 'now' is the UTC date",
         },
         None,
@@ -155,12 +158,18 @@ fn sqlite_date(ctx: &mut Ctx, f: &Function) -> R<String> {
         } else {
             return Err(refuse_date_modifier(ctx, name));
         };
-        // datetime() and time() have one leaf for the function and all its modifiers, as to PostgreSQL.
+        // datetime(), time() and unixepoch() have one leaf for the function and all its modifiers, as to PostgreSQL.
         if !with_time {
             ctx.note(format!("fn:date.{leaf}"), Tier::Emulated, "", None)?;
         }
     }
     let format = match name {
+        // UNIX_TIMESTAMP reads its argument in the session time zone; the difference does not.
+        "unixepoch" => {
+            return Ok(format!(
+                "TIMESTAMPDIFF(SECOND, CAST('1970-01-01' AS DATETIME), {d})"
+            ));
+        }
         "datetime" => "%Y-%m-%d %H:%i:%s",
         "time" => "%H:%i:%s",
         _ => "%Y-%m-%d",
@@ -171,7 +180,7 @@ fn sqlite_date(ctx: &mut Ctx, f: &Function) -> R<String> {
 fn refuse_date_modifier(ctx: &mut Ctx, name: &str) -> Untranslatable {
     ctx.refuse(
         &format!("fn:{name}.modifier"),
-        "on MySQL/MariaDB only up to three literal modifiers ('+N days', months or years, 'start of day', 'start of month', 'start of year' or 'weekday N', and in datetime() and time() also hours, minutes or seconds) are verified",
+        "on MySQL/MariaDB only up to three literal modifiers ('+N days', months or years, 'start of day', 'start of month', 'start of year' or 'weekday N', and in datetime(), time() and unixepoch() also hours, minutes or seconds) are verified",
         &["use such modifiers, or do the date arithmetic in the application"],
     )
 }
@@ -524,7 +533,9 @@ impl Target for Mysql {
                     _ => format!("CAST(DATE_FORMAT({ts}, '{fmt}') AS DATETIME)"),
                 })
             }
-            "date" | "datetime" | "time" if ctx.source == "sqlite" && !args.is_empty() => {
+            "date" | "datetime" | "time" | "unixepoch"
+                if ctx.source == "sqlite" && !args.is_empty() =>
+            {
                 sqlite_date(ctx, f)
             }
             // A MySQL/MariaDB source's own date/time functions are the identity.

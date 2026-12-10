@@ -122,6 +122,24 @@ fn cases() -> Vec<Case> {
             "SELECT time('2024-01-01', 'subsec') FROM users",
             "fn:time.modifier",
         ),
+        c(
+            "unixepoch_literal",
+            "SELECT id, unixepoch('1970-01-01'), unixepoch('2024-02-29 23:59:59'), unixepoch('1969-12-31 23:59:59'), unixepoch('1000-01-01'), unixepoch('9999-12-31 23:59:59'), unixepoch('now', 'start of day') FROM users",
+        ),
+        c(
+            "unixepoch_modifiers",
+            "SELECT id, unixepoch('2024-01-31 10:11:12', '+1 month', '-30 seconds'), unixepoch('2024-01-01', '+01:30'), unixepoch('2024-02-15', 'start of year', 'weekday 0', '+36 hours') FROM users",
+        ),
+        refused(
+            "refuse_unixepoch_column",
+            "SELECT unixepoch(joined) FROM users",
+            "fn:unixepoch.operand",
+        ),
+        refused(
+            "refuse_unixepoch_modifier",
+            "SELECT unixepoch('2024-01-01', 'subsec') FROM users",
+            "fn:unixepoch.modifier",
+        ),
         refused(
             "refuse_date_column",
             "SELECT date(joined) FROM users",
