@@ -140,6 +140,48 @@ fn cases() -> Vec<Case> {
             Expect::Refused("fn:date.modifier"),
         ),
         c(
+            "date_operand_spacing",
+            "SELECT id, CAST(date('2024-02-09 ') AS TEXT), CAST(date('2024-02-09  12:00:00') AS TEXT), CAST(date('2024-02-09T') AS TEXT), CAST(date('2024-02-09 T 12:00') AS TEXT), CAST(date('2024-02-09\t12:00 \n') AS TEXT), CAST(date('2024-02-09 12:00:00+05:00  ') AS TEXT) FROM users",
+            &[A::LenientCast],
+        ),
+        c(
+            "datetime_operand_spacing",
+            "SELECT id, datetime('2024-02-09 '), datetime('2024-02-09  12:00:00'), time('12:30 '), unixepoch('2024-02-09\t\t12:00'), strftime('%Y-%m-%d %H:%M', '2024-02-09TT12:00  '), date('2024-02-09 ', '+1 day') FROM users",
+            &[A::LenientCast],
+        ),
+        exp(
+            c(
+                "refuse_date_numeric_operand",
+                "SELECT date(2460000.5) FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:date.operand"),
+        ),
+        exp(
+            c(
+                "refuse_date_numeric_text_operand",
+                "SELECT date('2460000.5', '+1 day') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:date.operand"),
+        ),
+        exp(
+            c(
+                "refuse_datetime_numeric_operand",
+                "SELECT datetime(-1) FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:date.operand"),
+        ),
+        exp(
+            c(
+                "refuse_julianday_numeric_operand",
+                "SELECT julianday(2460000) FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:date.operand"),
+        ),
+        c(
             "datetime_plain",
             "SELECT id, datetime('2024-02-29'), datetime('2024-02-29 23:59:59.999'), datetime('2024-01-01 01:00:00+05:00'), datetime('2024-01-01T23:30Z') FROM users",
             &[A::LenientCast],
