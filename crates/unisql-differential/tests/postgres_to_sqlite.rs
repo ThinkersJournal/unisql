@@ -1368,13 +1368,28 @@ fn cases() -> Vec<Case> {
             "SELECT id FROM events WHERE at < now() + interval '7 days'",
             &[A::NowAsText, A::TimestampArithmeticAsText],
         ),
-        exp(
-            c(
-                "refuse_interval_literal_month",
-                "SELECT now() - interval '1 month'",
-                &[A::NowAsText, A::TimestampArithmeticAsText],
-            ),
-            Expect::Refused("fn:make_interval.month_year"),
+        c(
+            "interval_literal_month",
+            "SELECT id, CAST(EXTRACT(EPOCH FROM at + interval '1 month') AS BIGINT), CAST(EXTRACT(EPOCH FROM coalesce(at - interval '1 month', at)) AS BIGINT), CAST(EXTRACT(EPOCH FROM at + interval '2 months') AS BIGINT) FROM fixed_ts",
+            &[
+                A::TimestampArithmeticAsText,
+                A::EpochWholeSeconds,
+                A::LenientCast,
+            ],
+        ),
+        c(
+            "interval_years_months_days",
+            "SELECT id, CAST(EXTRACT(EPOCH FROM at + make_interval(days => 1, months => 1, years => 1)) AS BIGINT), CAST(EXTRACT(EPOCH FROM coalesce(at - make_interval(years => 1, months => -11, hours => 1), at)) AS BIGINT), CAST(EXTRACT(EPOCH FROM at + make_interval(years => 4)) AS BIGINT) FROM fixed_ts",
+            &[
+                A::TimestampArithmeticAsText,
+                A::EpochWholeSeconds,
+                A::LenientCast,
+            ],
+        ),
+        c(
+            "interval_month_null",
+            "SELECT id, (at + make_interval(months => NULL)) IS NULL, (at - make_interval(years => NULL, days => 1)) IS NULL, (at + make_interval(years => 1, months => NULL)) IS NULL FROM fixed_ts",
+            &[A::TimestampArithmeticAsText],
         ),
         exp(
             c(
@@ -1391,14 +1406,6 @@ fn cases() -> Vec<Case> {
                 &[A::NowAsText],
             ),
             Expect::NeedsAllowance(A::TimestampArithmeticAsText),
-        ),
-        exp(
-            c(
-                "refuse_interval_months",
-                "SELECT now() - make_interval(months => 1)",
-                &[A::NowAsText, A::TimestampArithmeticAsText],
-            ),
-            Expect::Refused("fn:make_interval.month_year"),
         ),
         exp(
             c(

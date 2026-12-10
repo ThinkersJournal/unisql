@@ -26,3 +26,23 @@ fn arithmetic_on_a_date_or_time_is_refused() {
     }
     unisql::translate("SELECT n + 1 FROM e", "postgres", "sqlite", &options).unwrap();
 }
+
+#[test]
+fn a_fraction_of_a_month_is_refused_on_sqlite() {
+    let mut options = unisql::Options::default();
+    options.allow = vec![unisql::Allowance::TimestampArithmeticAsText]
+        .into_iter()
+        .collect();
+    let whole = "SELECT at + interval '1 month' FROM e";
+    unisql::translate(whole, "postgres", "sqlite", &options).unwrap();
+    for sql in [
+        "SELECT at + interval '1.5 months' FROM e",
+        "SELECT at - interval '0.5 years' FROM e",
+    ] {
+        let err = unisql::translate(sql, "postgres", "sqlite", &options).unwrap_err();
+        assert!(
+            err.to_string().contains("fn:make_interval.month_year"),
+            "{sql}: {err}"
+        );
+    }
+}
