@@ -710,13 +710,15 @@ pub enum Dir {
     MysqlToPg,
     MysqlToSqlite,
     MariadbToPg,
+    SqliteToMysql,
+    SqliteToMariadb,
 }
 
 impl Dir {
     pub fn source(self) -> &'static str {
         match self {
             Dir::PgToSqlite | Dir::PgToMysql | Dir::PgToMariadb => "postgres",
-            Dir::SqliteToPg => "sqlite",
+            Dir::SqliteToPg | Dir::SqliteToMysql | Dir::SqliteToMariadb => "sqlite",
             Dir::MysqlToPg | Dir::MysqlToSqlite => "mysql",
             Dir::MariadbToPg => "mariadb",
         }
@@ -725,8 +727,8 @@ impl Dir {
         match self {
             Dir::PgToSqlite => "sqlite",
             Dir::SqliteToPg => "postgres",
-            Dir::PgToMysql => "mysql",
-            Dir::PgToMariadb => "mariadb",
+            Dir::PgToMysql | Dir::SqliteToMysql => "mysql",
+            Dir::PgToMariadb | Dir::SqliteToMariadb => "mariadb",
             Dir::MysqlToPg | Dir::MariadbToPg => "postgres",
             Dir::MysqlToSqlite => "sqlite",
         }

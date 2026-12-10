@@ -4,6 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## Unreleased
 
+- **SQLite `date()` to MySQL and MariaDB** for `'now'` or a literal date, with up to three modifiers: whole days, months, years, start of day, month or year, and `weekday N`. Other operands are refused.
 - **The SQLite `'subsec'` modifier to PostgreSQL** in `datetime`, `time` and `unixepoch`, behind `lenient_cast`.
 - **SQLite `date()` with hour, minute, second or clock-offset modifiers to PostgreSQL**, behind `lenient_cast`.
 - **SQLite clock-offset modifiers to PostgreSQL** (`'+HH:MM'`, `'-HH:MM:SS'`) in `datetime`, `time`, `unixepoch`, `strftime` and `julianday`, behind `lenient_cast`.
