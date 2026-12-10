@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased
+## 0.34.0 - 2026-12-10 (allocated by pm-assist; **Breaking**)
 
 - **Fixed (Breaking): `substr()` from SQLite to PostgreSQL and from PostgreSQL to SQLite is refused** (`fn:substr.args`) unless the start is a literal of 1 or more and any length a literal of 0 or more. SQLite counts a negative start from the end of the text and PostgreSQL does not, so the translation could return different text with no warning.
 
