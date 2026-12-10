@@ -283,8 +283,14 @@ fn refuse_datetime_modifier(ctx: &mut Ctx, name: &str) -> Untranslatable {
 /// SQLite `date(x, m1, ..)`: each modifier applies to the date the one before it gave.
 fn sqlite_date_modifiers(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
     use unisql_core::target::{
-        literal_day_shift, literal_month_shift, literal_start_of, literal_weekday,
+        literal_day_shift, literal_month_shift, literal_start_of, literal_time_shift,
+        literal_weekday,
     };
+    // A modifier that moves the time of day can move the date, so the whole chain is applied to
+    // the timestamp and the date is taken at the end.
+    if (1..f.args.len()).any(|i| literal_time_shift(f, i).is_some()) {
+        return sqlite_datetime(ctx, f, arg, Some(("date", "YYYY-MM-DD")));
+    }
     let (mut d, first) = match sqlite_unixepoch_operand(f, arg) {
         Some(ts) => {
             ctx.note(

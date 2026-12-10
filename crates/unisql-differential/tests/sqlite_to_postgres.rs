@@ -120,6 +120,11 @@ fn cases() -> Vec<Case> {
             "SELECT id, date('2024-02-15', 'start of month', '+1 month', '-1 day'), date('2024-01-31', '+1 month', '+1 month'), date('2024-01-31', '+1 day', '+1 month'), date('2024-03-31', '-1 month', 'start of month'), date('2023-12-31 23:59:59', '+1 year', 'start of year', '-1 days') FROM users",
             &[A::LenientCast],
         ),
+        c(
+            "date_time_modifiers",
+            "SELECT id, date('2024-02-28 23:30:00', '+1 hour'), date('2024-03-01', '-1 seconds'), date('2024-01-31', '+36 hours', '+1 month'), date('2024-12-31 23:00', '+01:00'), date('2024-01-01 00:10', '-00:11'), date(1709251199, 'unixepoch', '+1 second') FROM users",
+            &[A::LenientCast],
+        ),
         // 2024-01-28 is a Sunday, so the seven dates after it cover every starting weekday.
         c(
             "date_weekday_modifier",
