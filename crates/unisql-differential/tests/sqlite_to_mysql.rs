@@ -47,6 +47,12 @@ fn column(name: &'static str, sql: &'static str) -> Case {
     x
 }
 
+fn text(name: &'static str, sql: &'static str) -> Case {
+    let mut x = c(name, sql);
+    x.schema = Some(unisql::Schema::new().with_column("events", "txt", unisql::Column::text()));
+    x
+}
+
 fn cases() -> Vec<Case> {
     vec![
         column(
@@ -118,6 +124,59 @@ fn cases() -> Vec<Case> {
         c(
             "datetime_chained_modifiers",
             "SELECT id, datetime('2024-01-31 23:30:00', '+1 hour', '+1 month', 'start of month'), datetime('2024-02-15 10:00:00', 'start of month', '-1 second', '+1 month') FROM users",
+        ),
+        c(
+            "likely_hints",
+            "SELECT id, likely(id), unlikely(id + 1) * 2 FROM users WHERE likely(id > 0)",
+        ),
+        c(
+            "iif_if",
+            "SELECT id, iif(d IS NULL, 'none', 'some'), if(id > 1, id, 0), iif(NULL, 1, 2), iif(txt, 1, 0) FROM events",
+        ),
+        c(
+            "total_rows",
+            "SELECT total(id), total(DISTINCT id) FROM events",
+        ),
+        c(
+            "total_no_rows",
+            "SELECT total(id) FROM events WHERE id > 100",
+        ),
+        c(
+            "unicode_literal",
+            "SELECT id, unicode('A'), unicode('') FROM users",
+        ),
+        c("hex_literal", "SELECT id, hex('Az'), hex('') FROM users"),
+        text(
+            "unicode_text",
+            "SELECT id, unicode(txt), unicode(''), unicode(' '), unicode('é'), unicode('😀x') FROM events",
+        ),
+        text(
+            "hex_text",
+            "SELECT id, hex(txt), hex(''), hex(' a '), hex('é😀') FROM events",
+        ),
+        c(
+            "char_literals",
+            "SELECT id, char(65), char(72, 105, 233, 128512), char(32) FROM users",
+        ),
+        refused(
+            "refuse_unicode_number",
+            "SELECT unicode(65) FROM users",
+            "fn:unicode.operand",
+        ),
+        refused(
+            "refuse_hex_number",
+            "SELECT hex(255) FROM users",
+            "fn:hex.operand",
+        ),
+        refused(
+            "refuse_char_column",
+            "SELECT char(id) FROM users",
+            "fn:char.args",
+        ),
+        refused(
+            "refuse_char_zero",
+            "SELECT char(0) FROM users",
+            "fn:char.args",
         ),
         refused(
             "refuse_datetime_operand",

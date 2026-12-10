@@ -4,6 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## 0.35.1 - 2026-12-11 (allocated by pm-assist)
 
+- **SQLite `likely()`, `unlikely()`, three-argument `iif()`/`if()`, `total()`, `unicode()`, `hex()` and `char()` to MySQL and MariaDB.** `unicode()` and `hex()` take a string literal or a column the schema says is text; `char()` takes literal code points.
 - **Fixed (Breaking): SQLite `upper()` and `lower()` to PostgreSQL now need the allowance `ascii_only_case_folding`.** SQLite folds ASCII letters only and PostgreSQL folds others too, so non-ASCII text gave different results with no warning.
 - **Fixed: `min()` and `max()` with two or more arguments are refused** (`fn:min.scalar`, `fn:max.scalar`) except from SQLite to SQLite. PostgreSQL, MySQL and MariaDB were given a call they reject.
 - **MySQL/MariaDB `YEAR`, `MONTH`, `DAY`, `DAYOFMONTH`, `QUARTER` and `DAYOFYEAR` of a column to SQLite**, behind the allowance `date_operand_is_canonical`. Other operands are refused.

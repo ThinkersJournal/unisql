@@ -317,6 +317,15 @@ fn zoned(ctx: &Ctx, exact: &'static str, from_postgres: &'static str) -> (Tier, 
     }
 }
 
+/// True when the first argument is a string literal or a column the schema says is text.
+fn text_operand(ctx: &Ctx, f: &Function) -> bool {
+    match f.args.first() {
+        Some(FunctionArg::Expr(Expr::Literal(Literal::String(_)))) => true,
+        Some(FunctionArg::Expr(e)) => ctx.scopes.is_text_column(e),
+        _ => false,
+    }
+}
+
 impl Target for Mysql {
     fn create_table(&self, t: &CreateTable, ctx: &mut Ctx) -> R<String> {
         create::create_table(self, t, ctx)
@@ -609,6 +618,80 @@ impl Target for Mysql {
             }
             "strftime" if ctx.source == "sqlite" && args.len() > 1 => {
                 sqlite_strftime(ctx, f, &args[1])
+            }
+            // SQLite's planner hints return their argument.
+            "likely" | "unlikely" if ctx.source == "sqlite" && args.len() == 1 => {
+                ctx.note(format!("fn:{n}"), Tier::Exact, "a planner hint: the argument", None)?;
+                Ok(format!("({})", args[0]))
+            }
+            // SQLite iif/if with three arguments is a searched CASE.
+            "iif" | "if" if ctx.source == "sqlite" && args.len() == 3 => {
+                ctx.note(format!("fn:{n}"), Tier::Exact, "-> CASE WHEN", None)?;
+                Ok(format!("CASE WHEN {} THEN {} ELSE {} END", args[0], args[1], args[2]))
+            }
+            // SQLite total() is a floating-point sum that is 0.0, not NULL, over no values.
+            "total" if ctx.source == "sqlite" && args.len() == 1 && f.over.is_none() => {
+                ctx.note(
+                    "fn:total",
+                    Tier::Emulated,
+                    "-> COALESCE(SUM((x) + 0e0), 0e0): a double, 0 over no values",
+                    None,
+                )?;
+                let distinct = if f.distinct { "DISTINCT " } else { "" };
+                Ok(format!("COALESCE(SUM({distinct}({}) + 0e0), 0e0)", args[0]))
+            }
+            // SQLite unicode(s) is the first code point, NULL for ''. HEX(..) of nothing converts
+            // to 0, and no other text SQLite reads starts with code point 0.
+            "unicode" if ctx.source == "sqlite" && args.len() == 1 && text_operand(ctx, f) => {
+                ctx.note(
+                    "fn:unicode",
+                    Tier::Emulated,
+                    "-> the code point of the first character via UTF-32, NULL for ''",
+                    None,
+                )?;
+                Ok(format!(
+                    "NULLIF(CAST(CONV(CONCAT('0', HEX(CONVERT(LEFT({}, 1) USING utf32))), 16, 10) AS UNSIGNED), 0)",
+                    args[0]
+                ))
+            }
+            // SQLite hex(s) is the hex of the UTF-8 bytes, and '' for NULL. MySQL HEX() of a number
+            // is the number in base 16, so only text is translated.
+            "hex" if ctx.source == "sqlite" && args.len() == 1 && text_operand(ctx, f) => {
+                ctx.note(
+                    "fn:hex",
+                    Tier::Emulated,
+                    "-> COALESCE(HEX(CONVERT(s USING utf8mb4)), ''): the UTF-8 bytes, '' for NULL",
+                    None,
+                )?;
+                Ok(format!("COALESCE(HEX(CONVERT({} USING utf8mb4)), '')", args[0]))
+            }
+            "unicode" | "hex" if ctx.source == "sqlite" && args.len() == 1 => Err(ctx.refuse(
+                &format!("fn:{n}.operand"),
+                "only a string literal or a column the schema says is text is translated (SQLite reads a number as its text, MySQL does not)",
+                &["pass a Schema that says the column is text"],
+            )),
+            // SQLite char(n, ..) of literal code points, written as their UTF-8 bytes.
+            "char" if ctx.source == "sqlite" && !args.is_empty() => {
+                let text: Option<String> = (0..f.args.len())
+                    .map(|i| {
+                        unisql_core::target::literal_count(f, i)
+                            .and_then(|n| u32::try_from(n).ok())
+                            .and_then(char::from_u32)
+                            .filter(|c| *c != '\0')
+                    })
+                    .collect();
+                match text {
+                    Some(s) => {
+                        let hex: String = s.bytes().map(|x| format!("{x:02X}")).collect();
+                        ctx.note("fn:char", Tier::Exact, "literal code points written as their UTF-8 bytes", None)?;
+                        Ok(format!("CONVERT(0x{hex} USING utf8mb4)"))
+                    }
+                    None => Err(ctx.refuse(
+                        "fn:char.args",
+                        "only literal code points from 1 to U+10FFFF that are not surrogates are translated",
+                        &["use literal code points"],
+                    )),
+                }
             }
             // A MySQL/MariaDB source's own date/time functions are the identity.
             "utc_timestamp" | "utc_date" | "datediff" | "date" | "concat_ws" | "left" | "right"
