@@ -20,8 +20,9 @@ type R<T> = Result<T, Untranslatable>;
 const MAX_DATE_MODIFIERS: usize = 3;
 
 /// A literal `YYYY-MM-DD`, alone or followed by a zoneless `HH:MM[:SS]`, that is a real date from
-/// year 1000: the date part. A zone offset can move the date, and the engines disagree on one.
-fn literal_date(s: &str) -> Option<&str> {
+/// year 1000: the date part and the time as `HH:MM:SS`, midnight when absent. A zone offset can
+/// move the date, and the engines disagree on one.
+fn literal_date(s: &str) -> Option<(&str, String)> {
     let (date, time) = match s.split_once([' ', 'T']) {
         Some((date, time)) => (date, Some(time)),
         None => (s, None),
@@ -46,89 +47,131 @@ fn literal_date(s: &str) -> Option<&str> {
     if parts.next().is_some() || year < 1000 || !(1..=days).contains(&day) {
         return None;
     }
+    let mut clock = (0, 0, 0);
     if let Some(time) = time {
         let mut fields = time.split(':');
-        number(fields.next()?, 2).filter(|h| *h < 24)?;
-        number(fields.next()?, 2).filter(|m| *m < 60)?;
+        clock.0 = number(fields.next()?, 2).filter(|h| *h < 24)?;
+        clock.1 = number(fields.next()?, 2).filter(|m| *m < 60)?;
         if let Some(seconds) = fields.next() {
-            number(seconds, 2).filter(|s| *s < 60)?;
+            clock.2 = number(seconds, 2).filter(|s| *s < 60)?;
         }
         if fields.next().is_some() {
             return None;
         }
     }
-    Some(date)
+    let (h, m, s) = clock;
+    Some((date, format!("{h:02}:{m:02}:{s:02}")))
 }
 
-/// SQLite `date(x, m1, ..)` for `x` that is `'now'` or a literal date: each modifier applies to the
-/// date the one before it gave.
+/// SQLite `date(x, m1, ..)` and `datetime(x, m1, ..)` for `x` that is `'now'` or a literal date:
+/// each modifier applies to the value the one before it gave. `datetime` keeps the time of day,
+/// which hours, minutes and seconds also move.
 fn sqlite_date(ctx: &mut Ctx, f: &Function) -> R<String> {
     use unisql_core::target::{
-        literal_day_shift, literal_month_shift, literal_start_of, literal_weekday,
+        literal_day_shift, literal_month_shift, literal_start_of, literal_time_shift,
+        literal_weekday,
     };
+    let name = f.name.as_str();
+    let with_time = name == "datetime";
     let operand = match f.args.first() {
         Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) => {
             if s.eq_ignore_ascii_case("now") {
-                Some("UTC_DATE()".to_string())
+                Some(
+                    if with_time {
+                        "UTC_TIMESTAMP()"
+                    } else {
+                        "UTC_DATE()"
+                    }
+                    .to_string(),
+                )
             } else {
-                literal_date(s).map(|d| format!("CAST('{d}' AS DATE)"))
+                literal_date(s).map(|(d, t)| {
+                    if with_time {
+                        format!("CAST('{d} {t}' AS DATETIME)")
+                    } else {
+                        format!("CAST('{d}' AS DATE)")
+                    }
+                })
             }
         }
         _ => None,
     };
     let Some(mut d) = operand else {
         return Err(ctx.refuse(
-            "fn:date.operand",
+            &format!("fn:{name}.operand"),
             "only 'now' or a literal date from year 1000, with no time zone, is verified on MySQL/MariaDB",
             &["compute the date in the application and bind it"],
         ));
     };
     ctx.note(
-        "fn:date",
+        format!("fn:{name}"),
         Tier::Emulated,
-        "-> YYYY-MM-DD text like the source; 'now' is the UTC date",
+        if with_time {
+            "-> 'YYYY-MM-DD HH:MM:SS' text like the source; 'now' is the UTC time"
+        } else {
+            "-> YYYY-MM-DD text like the source; 'now' is the UTC date"
+        },
         None,
     )?;
     for i in 1..f.args.len() {
         if i > MAX_DATE_MODIFIERS {
-            return Err(refuse_date_modifier(ctx));
+            return Err(refuse_date_modifier(ctx, name));
         }
-        let leaf = if let Some(days) = literal_day_shift(f, i) {
+        let leaf = if let Some((n, unit)) = literal_time_shift(f, i).filter(|_| with_time) {
+            let unit = match unit {
+                "hours" => "HOUR",
+                "mins" => "MINUTE",
+                _ => "SECOND",
+            };
+            d = format!("DATE_ADD({d}, INTERVAL {n} {unit})");
+            "time"
+        } else if let Some(days) = literal_day_shift(f, i) {
             d = format!("DATE_ADD({d}, INTERVAL {days} DAY)");
-            "fn:date.days"
+            "days"
         } else if let Some(months) = literal_month_shift(f, i) {
             // MySQL stops at the end of a short month and SQLite runs into the next one, so the
             // month is moved from its first day and the days added back.
             d = format!(
                 "DATE_ADD(DATE_ADD(DATE_SUB({d}, INTERVAL DAYOFMONTH({d}) - 1 DAY), INTERVAL {months} MONTH), INTERVAL DAYOFMONTH({d}) - 1 DAY)"
             );
-            "fn:date.months"
+            "months"
         } else if let Some(unit) = literal_start_of(f, i) {
+            if with_time {
+                d = format!("CAST(CAST({d} AS DATE) AS DATETIME)");
+            }
             match unit {
                 "month" => d = format!("DATE_SUB({d}, INTERVAL DAYOFMONTH({d}) - 1 DAY)"),
                 "year" => d = format!("DATE_SUB({d}, INTERVAL DAYOFYEAR({d}) - 1 DAY)"),
                 _ => {}
             }
-            "fn:date.start_of"
+            "start_of"
         } else if let Some(day) = literal_weekday(f, i) {
             // DAYOFWEEK is 1 for Sunday.
             d = format!(
                 "DATE_ADD({d}, INTERVAL MOD({} - DAYOFWEEK({d}), 7) DAY)",
                 day + 8
             );
-            "fn:date.weekday"
+            "weekday"
         } else {
-            return Err(refuse_date_modifier(ctx));
+            return Err(refuse_date_modifier(ctx, name));
         };
-        ctx.note(leaf, Tier::Emulated, "", None)?;
+        // datetime() has one leaf for the function and all its modifiers, as to PostgreSQL.
+        if !with_time {
+            ctx.note(format!("fn:date.{leaf}"), Tier::Emulated, "", None)?;
+        }
     }
-    Ok(format!("DATE_FORMAT({d}, '%Y-%m-%d')"))
+    let format = if with_time {
+        "%Y-%m-%d %H:%i:%s"
+    } else {
+        "%Y-%m-%d"
+    };
+    Ok(format!("DATE_FORMAT({d}, '{format}')"))
 }
 
-fn refuse_date_modifier(ctx: &mut Ctx) -> Untranslatable {
+fn refuse_date_modifier(ctx: &mut Ctx, name: &str) -> Untranslatable {
     ctx.refuse(
-        "fn:date.modifier",
-        "on MySQL/MariaDB only up to three literal modifiers ('+N days', months or years, 'start of day', 'start of month', 'start of year' or 'weekday N') are verified",
+        &format!("fn:{name}.modifier"),
+        "on MySQL/MariaDB only up to three literal modifiers ('+N days', months or years, 'start of day', 'start of month', 'start of year' or 'weekday N', and in datetime() also hours, minutes or seconds) are verified",
         &["use such modifiers, or do the date arithmetic in the application"],
     )
 }
@@ -481,7 +524,7 @@ impl Target for Mysql {
                     _ => format!("CAST(DATE_FORMAT({ts}, '{fmt}') AS DATETIME)"),
                 })
             }
-            "date" if ctx.source == "sqlite" && !args.is_empty() => sqlite_date(ctx, f),
+            "date" | "datetime" if ctx.source == "sqlite" && !args.is_empty() => sqlite_date(ctx, f),
             // A MySQL/MariaDB source's own date/time functions are the identity.
             "utc_timestamp" | "utc_date" | "datediff" | "date" | "concat_ws" | "left" | "right"
             | "lpad" | "rpad" | "repeat" | "reverse" | "year" | "month" | "day" | "dayofmonth"

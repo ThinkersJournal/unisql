@@ -66,6 +66,7 @@ fn:stddev_samp	stddev_samp(x) is the sample standard deviation of the non-NULL i
 fn:stddev	stddev(x) is PostgreSQL's sample standard deviation.
 fn:datetime	datetime(x, ..) is the UTC date and time of x as 'YYYY-MM-DD HH:MM:SS' text, with the modifiers applied left to right.
 fn:datetime.modifier	Other SQLite datetime() modifiers are refused.
+fn:datetime.operand	SQLite datetime() to MySQL/MariaDB is refused unless its operand is 'now' or a literal date from year 1000 with no time zone.
 fn:time	time(x, ..) is the UTC time of day of x as 'HH:MM:SS' text, with the modifiers applied left to right.
 fn:time.modifier	Other SQLite time() modifiers are refused.
 fn:unixepoch	unixepoch(x, ..) is the whole seconds from 1970-01-01 UTC to x, with the modifiers applied left to right.

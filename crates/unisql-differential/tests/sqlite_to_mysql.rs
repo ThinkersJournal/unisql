@@ -65,6 +65,41 @@ fn cases() -> Vec<Case> {
             "date_chained_modifiers",
             "SELECT id, date('2024-02-15', 'start of month', '+1 month', '-1 day'), date('2024-01-31', '+1 month', '+1 month'), date('2024-01-31', '+1 day', '+1 month'), date('2024-02-15', 'start of month', 'weekday 2', '+7 days') FROM users",
         ),
+        c(
+            "datetime_literal",
+            "SELECT id, datetime('2024-02-29'), datetime('2024-02-29 23:59:59'), datetime('2024-02-29T07:05'), datetime('1000-01-01') FROM users",
+        ),
+        // 'start of day' is the only form of 'now' that does not change while the case runs.
+        c(
+            "datetime_now",
+            "SELECT id, datetime('now', 'start of day'), datetime('NOW', 'start of day', '-7 days') FROM users",
+        ),
+        c(
+            "datetime_time_modifier",
+            "SELECT id, datetime('2024-02-28 23:00:00', '+1 hour'), datetime('2024-01-01', '-1 second'), datetime('2024-01-01 12:00', '+90 minutes'), datetime('2024-01-01', '+36 hours'), datetime('2024-01-01', '+01:30'), datetime('2024-01-01', '-00:00:45') FROM users",
+        ),
+        c(
+            "datetime_date_modifiers",
+            "SELECT id, datetime('2024-01-31 13:14:15', '+1 month'), datetime('2024-02-29 13:14:15', '+1 year'), datetime('2024-02-29 13:14:15', '-1 day'), datetime('2024-01-29 13:14:15', 'weekday 0') FROM users",
+        ),
+        c(
+            "datetime_start_of_modifier",
+            "SELECT id, datetime('2024-02-29 13:14:15', 'start of day'), datetime('2024-02-29 13:14:15', 'start of month'), datetime('2024-02-29 13:14:15', 'start of year') FROM users",
+        ),
+        c(
+            "datetime_chained_modifiers",
+            "SELECT id, datetime('2024-01-31 23:30:00', '+1 hour', '+1 month', 'start of month'), datetime('2024-02-15 10:00:00', 'start of month', '-1 second', '+1 month') FROM users",
+        ),
+        refused(
+            "refuse_datetime_column",
+            "SELECT datetime(joined) FROM users",
+            "fn:datetime.operand",
+        ),
+        refused(
+            "refuse_datetime_modifier",
+            "SELECT datetime('2024-01-01', 'subsec') FROM users",
+            "fn:datetime.modifier",
+        ),
         refused(
             "refuse_date_column",
             "SELECT date(joined) FROM users",
