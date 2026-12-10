@@ -205,7 +205,8 @@ impl Target for Sqlite {
                 None => format!("({value})"),
             };
             let signed = if minus { format!("(-{v})") } else { v };
-            mods.push(format!("printf('%+f {sql_unit}', {signed})"));
+            // Concatenation keeps a NULL value NULL, and so the result; printf() reads it as 0.
+            mods.push(format!("{signed} || ' {sql_unit}'"));
         }
         ctx.note(
             "interval_arithmetic",

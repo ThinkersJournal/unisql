@@ -1,4 +1,4 @@
-postgres 16.15 (Debian 16.15-1.pgdg13+2) -> sqlite 3.54.1; cases=204
+postgres 16.15 (Debian 16.15-1.pgdg13+2) -> sqlite 3.54.1; cases=205
 PASS select_param                 same
        -> SELECT "id", "name" FROM "users" WHERE "id" = ?1
 PASS select_equals_text           same
@@ -327,19 +327,21 @@ PASS diverge_json_boolean         diverges: postgres [[Text("true")]] vs sqlite 
        -> SELECT CAST("data" ->> 't' AS TEXT) FROM "docs" WHERE "id" = 1
 PASS gate_json                    refused without allowance: conditional: needs allowance `json_scalar_affinity`: SQLite ->> keeps the scalar's type (true -> 1); cast to TEXT here, but a JSON boolean still reads '1' where PostgreSQL reads 'true'. Requires SQLite >= 3.38
 PASS interval_secs                same
-       -> SELECT "id" FROM "events" WHERE "at" > (datetime(CURRENT_TIMESTAMP, printf('%+f seconds', (-(?1)))))
+       -> SELECT "id" FROM "events" WHERE "at" > (datetime(CURRENT_TIMESTAMP, (-(?1)) || ' seconds'))
 PASS interval_wide                same
-       -> SELECT "id" FROM "events" WHERE "at" > (datetime(CURRENT_TIMESTAMP, printf('%+f seconds', (-(?1)))))
+       -> SELECT "id" FROM "events" WHERE "at" > (datetime(CURRENT_TIMESTAMP, (-(?1)) || ' seconds'))
 PASS interval_mins                same
-       -> SELECT "id" FROM "events" WHERE "at" > (datetime(CURRENT_TIMESTAMP, printf('%+f minutes', (-(?1)))))
+       -> SELECT "id" FROM "events" WHERE "at" > (datetime(CURRENT_TIMESTAMP, (-(?1)) || ' minutes'))
 PASS interval_literal_minute      same
-       -> SELECT "id" FROM "events" WHERE "at" > (datetime(CURRENT_TIMESTAMP, printf('%+f minutes', (-(1)))))
+       -> SELECT "id" FROM "events" WHERE "at" > (datetime(CURRENT_TIMESTAMP, (-(1)) || ' minutes'))
 PASS interval_literal_minutes     same
-       -> SELECT "id" FROM "events" WHERE "at" > (datetime(CURRENT_TIMESTAMP, printf('%+f minutes', (-(5)))))
+       -> SELECT "id" FROM "events" WHERE "at" > (datetime(CURRENT_TIMESTAMP, (-(5)) || ' minutes'))
 PASS interval_literal_hours       same
-       -> SELECT "id" FROM "events" WHERE "at" > (datetime(CURRENT_TIMESTAMP, printf('%+f hours', (-(2)))))
+       -> SELECT "id" FROM "events" WHERE "at" > (datetime(CURRENT_TIMESTAMP, (-(2)) || ' hours'))
+PASS interval_null                same
+       -> SELECT "id", (datetime("at", (-(NULL)) || ' seconds')) IS NULL, (datetime("at", ((NULL) * 7) || ' days')) IS NULL, (datetime("at", (1) || ' days', (NULL) || ' hours')) IS NULL FROM "fixed_ts"
 PASS interval_literal_plus_days   same
-       -> SELECT "id" FROM "events" WHERE "at" < (datetime(CURRENT_TIMESTAMP, printf('%+f days', (7))))
+       -> SELECT "id" FROM "events" WHERE "at" < (datetime(CURRENT_TIMESTAMP, (7) || ' days'))
 PASS refuse_interval_literal_month refused `fn:make_interval.month_year`: make_interval(months => ..): month/year arithmetic differs between the engines
 PASS ir_interval_compound         not in IR `interval`: only a single `<number> <unit>` interval is in the IR
 PASS gate_interval                refused without allowance: conditional: needs allowance `timestamp_arithmetic_as_text`: timestamp +/- make_interval(..) becomes datetime(ts, modifiers): text, whole seconds, UTC
@@ -353,7 +355,7 @@ PASS refuse_to_regclass           refused `fn:to_regclass`: PostgreSQL catalog/s
 PASS refuse_sha256                refused `fn:convert_to`: SQLite has no built-in hashing/encoding functions; the result would depend on a host-registered function or extension, which UniSQL cannot assume
 PASS refuse_regexp_replace        refused `fn:regexp_replace`: no built-in regular-expression or split function in SQLite
 
-MATRIX (construct, tier) from 148 passing translated cases:
+MATRIX (construct, tier) from 149 passing translated cases:
   array_param                  conditional
   bitwise                      conditional
   boolean_literal              conditional
