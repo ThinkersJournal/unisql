@@ -64,6 +64,12 @@ fn:variance	variance(x) is PostgreSQL's sample variance.
 fn:stddev_pop	stddev_pop(x) is the population standard deviation of the non-NULL inputs, NULL over no rows.
 fn:stddev_samp	stddev_samp(x) is the sample standard deviation of the non-NULL inputs, NULL over fewer than two.
 fn:stddev	stddev(x) is PostgreSQL's sample standard deviation.
+fn:datetime	datetime(x, ..) is the UTC date and time of x as 'YYYY-MM-DD HH:MM:SS' text, with the modifiers applied left to right.
+fn:datetime.modifier	Other SQLite datetime() modifiers are refused.
+fn:time	time(x, ..) is the UTC time of day of x as 'HH:MM:SS' text, with the modifiers applied left to right.
+fn:time.modifier	Other SQLite time() modifiers are refused.
+fn:unixepoch	unixepoch(x, ..) is the whole seconds from 1970-01-01 UTC to x, with the modifiers applied left to right.
+fn:unixepoch.modifier	Other SQLite unixepoch() modifiers are refused.
 fn:date.days	date(x, 'N days') is the date of x moved by N days.
 fn:date.weekday	date(x, 'weekday N') is the first date on or after x that falls on weekday N (0 is Sunday).
 fn:date.start_of	date(x, 'start of day'), 'start of month' or 'start of year' is the first day of that day, month or year of x.
@@ -89,7 +95,8 @@ fn:concat	concat(a, b, ...) treats NULL arguments as empty strings. Refused wher
 fn:convert_to	convert_to(s, enc) returns the bytes of s in encoding enc. Refused where no such function is built in.
 fn:count	count(x) counts non-NULL x; count(*) counts rows.
 fn:current_schema	current_schema() names the session's current schema. Refused where there is no such catalog.
-fn:date_format	date_format(ts, fmt) formats a timestamp by a MySQL format string. Refused: no verified mapping.
+fn:date_format	date_format(ts, fmt) is the date and time of ts as text in the MySQL format fmt.
+fn:date_format.format	A date_format format that is not a literal of %Y, %m, %d, %H, %i, %s, %S, %T, %j and the separators - : / . _ , space and T is refused.
 fn:ceil	ceil(x) (MySQL CEIL/CEILING) is the smallest integer value not less than x, NULL for NULL. Refused on SQLite, whose math functions are a compile-time option.
 fn:floor	floor(x) is the largest integer value not greater than x, NULL for NULL. Refused on SQLite, whose math functions are a compile-time option.
 insert.default_value	DEFAULT as a whole value of an INSERT .. VALUES row stores the column's declared default, NULL when it declares none. Refused on SQLite, which has no such keyword.
@@ -116,7 +123,8 @@ fn:pi	pi() is the constant pi as a double precision value (MySQL PI()).
 fn:to_hex	to_hex(n) with a non-negative integer literal (MySQL LOWER(HEX(n))) is the lowercase hexadecimal digits of n without leading zeros, "0" for 0.
 fn:to_hex.args	to_hex(x) where x is not a non-negative integer literal is refused on MySQL and MariaDB: a negative value is two's complement at the argument's width in PostgreSQL and always 64-bit in MySQL.
 fn:trunc	trunc(x[, places]) cuts x toward zero at the given number of decimal places (negative places cut left of the point), NULL for NULL (MySQL TRUNCATE(x, places)).
-fn:locate	LOCATE(t, s, pos) with a start position is not mapped (the engines differ on a start beyond the end and on a negative start).
+fn:locate	LOCATE(t, s, pos) from MySQL or MariaDB is the 1-based position of the first occurrence of t in s at or after pos, 0 if there is none, NULL if s is NULL; to PostgreSQL only a non-empty literal t and a literal pos >= 1 are mapped.
+fn:locate.start	LOCATE(t, s, pos) with an empty or non-literal t, or a pos that is not a literal of 1 or more, is not mapped to PostgreSQL.
 fn:current_date	CURRENT_DATE is the date of the current day in the session time zone.
 fn:lag	lag(x) OVER (...) is x of the previous row in the window.
 fn:lead	lead(x) OVER (...) is x of the next row in the window.
@@ -137,7 +145,9 @@ fn:rank	rank() OVER (...) is the rank with gaps of the row within its partition.
 fn:regexp_replace	regexp_replace(s, pattern, repl) replaces the first match of a POSIX pattern. Refused where there is no regular-expression function.
 fn:replace	replace(s, from, to) replaces every occurrence of from by to.
 fn:row_number	row_number() OVER (...) numbers the rows of a partition from 1 in window order.
-fn:strftime	strftime(fmt, ts) formats a timestamp by a SQLite format string. Refused: no verified mapping.
+fn:strftime	strftime(fmt, x, ..) is the UTC date and time of x, with the modifiers applied left to right, as text in the SQLite format fmt.
+fn:strftime.format	A strftime format that is not a literal of %Y, %m, %d, %H, %M, %S, %j and the separators - : / . _ , space and T, or exactly %s or %w, is refused.
+fn:strftime.modifier	Other SQLite strftime() modifiers are refused.
 fn:string_agg	string_agg(x, sep) concatenates the non-NULL x with sep between them; NULL over no rows.
 fn:string_agg.order_by	string_agg(x, sep ORDER BY k) concatenates in the order given by k.
 fn:substr	substr(s, start[, len]) is the substring from the 1-based start. Mapped for a literal start >= 1 and a literal len >= 0.

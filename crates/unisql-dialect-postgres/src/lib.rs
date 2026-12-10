@@ -48,6 +48,25 @@ fn refuse_date_modifier(ctx: &mut Ctx) -> Untranslatable {
 /// SQLite's clock is UTC, whatever the PostgreSQL session time zone is.
 const UTC_TODAY: &str = "CAST(NOW() AT TIME ZONE 'UTC' AS DATE)";
 
+/// The UTC timestamp of the first argument of SQLite `datetime(..)`.
+fn sqlite_timestamp_operand(f: &Function, arg: &str) -> String {
+    use unisql_core::ast::{Expr, FunctionArg, Literal};
+    match f.args.first() {
+        Some(FunctionArg::Expr(Expr::Literal(Literal::String(s))))
+            if s.eq_ignore_ascii_case("now") =>
+        {
+            "(NOW() AT TIME ZONE 'UTC')".to_string()
+        }
+        // As SQLite: a zone offset is converted to UTC and zoneless text is UTC. Fraction digits
+        // past the sixth are cut, since PostgreSQL would round them, possibly into the next day.
+        // A time with no date is on 2000-01-01. The operand is written once, so a parameter is
+        // bound once.
+        _ => format!(
+            r"CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST({arg} AS TEXT), '(:\d\d\.\d{{6}})\d+', '\1'), '^(\d\d:\d\d)', '2000-01-01 \1'), '^(\d{{4}}-\d\d-\d\d)$', '\1 00:00'), '^(\d{{4}}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC'"
+        ),
+    }
+}
+
 /// The date of the first argument of SQLite `date(..)`. The literal `'now'` is read by PostgreSQL
 /// too, but as the date in the session time zone.
 fn sqlite_date_operand(f: &Function, arg: &str) -> String {
@@ -58,13 +77,170 @@ fn sqlite_date_operand(f: &Function, arg: &str) -> String {
         {
             UTC_TODAY.to_string()
         }
-        // As SQLite: a zone offset is converted to UTC and zoneless text is UTC. Fraction digits
-        // past the sixth are cut, since PostgreSQL would round them, possibly into the next day.
-        // The operand is written once, so a parameter is bound once.
-        _ => format!(
-            r"CAST(CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST({arg} AS TEXT), '(:\d\d\.\d{{6}})\d+', '\1'), '^(\d{{4}}-\d\d-\d\d)$', '\1 00:00'), '^(\d{{4}}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?)$', '\1+00') AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS DATE)"
-        ),
+        _ => format!("CAST({} AS DATE)", sqlite_timestamp_operand(f, arg)),
     }
+}
+
+/// SQLite `datetime(x, m1, ..)` and `time(x, m1, ..)`: as `date`, keeping the time of day, which
+/// hours, minutes and seconds also move.
+fn sqlite_datetime(
+    ctx: &mut Ctx,
+    f: &Function,
+    arg: &str,
+    strftime: Option<(&str, &str)>,
+) -> R<String> {
+    use unisql_core::target::{
+        literal_day_shift, literal_month_shift, literal_start_of, literal_time_shift,
+        literal_weekday,
+    };
+    let mut d = sqlite_timestamp_operand(f, arg);
+    let name = strftime.map_or(f.name.as_str(), |(name, _)| name);
+    let (note, format) = if let Some((_, format)) = strftime {
+        (
+            "the UTC date and time as text in the given format like the source; an unparsable operand is NULL in the source and an error here",
+            format,
+        )
+    } else if f.name == "unixepoch" {
+        (
+            "whole seconds since 1970-01-01 UTC as an integer like the source; an unparsable operand is NULL in the source and an error here",
+            "",
+        )
+    } else if f.name == "time" {
+        (
+            "the UTC time of day as 'HH:MM:SS' text like the source; an unparsable operand is NULL in the source and an error here",
+            "HH24:MI:SS",
+        )
+    } else {
+        (
+            "the UTC date and time as 'YYYY-MM-DD HH:MM:SS' text like the source; an unparsable operand is NULL in the source and an error here",
+            "YYYY-MM-DD HH24:MI:SS",
+        )
+    };
+    ctx.note(
+        format!("fn:{name}"),
+        Tier::Conditional,
+        note,
+        Some(Allowance::LenientCast),
+    )?;
+    for i in 1..f.args.len() {
+        if i > MAX_DATE_MODIFIERS {
+            return Err(refuse_datetime_modifier(ctx, name));
+        }
+        d = if let Some((n, unit)) = literal_time_shift(f, i) {
+            format!("({d} + MAKE_INTERVAL({unit} => {n}))")
+        } else if let Some(days) = literal_day_shift(f, i) {
+            format!("({d} + MAKE_INTERVAL(days => {days}))")
+        } else if let Some(months) = literal_month_shift(f, i) {
+            format!(
+                "(DATE_TRUNC('month', {d}) + MAKE_INTERVAL(months => {months}) + ({d} - DATE_TRUNC('month', {d})))"
+            )
+        } else if let Some(unit) = literal_start_of(f, i) {
+            format!("DATE_TRUNC('{unit}', {d})")
+        } else if let Some(day) = literal_weekday(f, i) {
+            format!(
+                "({d} + MAKE_INTERVAL(days => MOD({} - CAST(EXTRACT(DOW FROM {d}) AS INTEGER), 7)))",
+                day + 7
+            )
+        } else {
+            return Err(refuse_datetime_modifier(ctx, name));
+        };
+    }
+    Ok(if format == "%s" {
+        format!("CAST(CAST(FLOOR(EXTRACT(EPOCH FROM {d})) AS BIGINT) AS TEXT)")
+    } else if format == "%w" {
+        format!("CAST(CAST(EXTRACT(DOW FROM {d}) AS INTEGER) AS TEXT)")
+    } else if format.is_empty() {
+        format!("CAST(FLOOR(EXTRACT(EPOCH FROM {d})) AS BIGINT)")
+    } else {
+        format!("TO_CHAR({d}, '{format}')")
+    })
+}
+
+/// The `TO_CHAR` format for a SQLite `strftime` format of `%Y %m %d %H %M %S %j` and separators.
+/// Separators are quoted so `TO_CHAR` never reads them as part of a pattern.
+fn sqlite_strftime_format(f: &Function) -> Option<String> {
+    use unisql_core::ast::{Expr, FunctionArg, Literal};
+    let Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) = f.args.first() else {
+        return None;
+    };
+    // The whole format `%s` (epoch seconds) or `%w` (weekday, 0 is Sunday), as text.
+    if s == "%s" || s == "%w" {
+        return Some(s.clone());
+    }
+    let mut out = String::new();
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '%' => out.push_str(match chars.next()? {
+                'Y' => "YYYY",
+                'm' => "MM",
+                'd' => "DD",
+                'H' => "HH24",
+                'M' => "MI",
+                'S' => "SS",
+                'j' => "DDD",
+                _ => return None,
+            }),
+            '-' | ':' | '/' | '.' | '_' | ' ' | ',' | 'T' => {
+                out.extend(['"', c, '"']);
+            }
+            _ => return None,
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// The `TO_CHAR` format for a MySQL `DATE_FORMAT` format of `%Y %m %d %H %i %s %S %T %j` and
+/// separators.
+fn mysql_date_format(f: &Function) -> Option<String> {
+    use unisql_core::ast::{Expr, FunctionArg, Literal};
+    let Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) = f.args.get(1) else {
+        return None;
+    };
+    let mut out = String::new();
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '%' => out.push_str(match chars.next()? {
+                'Y' => "YYYY",
+                'm' => "MM",
+                'd' => "DD",
+                'H' => "HH24",
+                'i' => "MI",
+                's' | 'S' => "SS",
+                'T' => r#"HH24":"MI":"SS"#,
+                'j' => "DDD",
+                _ => return None,
+            }),
+            '-' | ':' | '/' | '.' | '_' | ' ' | ',' | 'T' => {
+                out.extend(['"', c, '"']);
+            }
+            _ => return None,
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// SQLite `strftime(fmt, x, m1, ..)`: `datetime(x, m1, ..)` written with another format.
+fn sqlite_strftime(ctx: &mut Ctx, f: &Function, arg: &str) -> R<String> {
+    let Some(format) = sqlite_strftime_format(f) else {
+        return Err(ctx.refuse(
+            "fn:strftime.format",
+            "only a literal format of %Y, %m, %d, %H, %M, %S, %j and the separators - : / . _ , space and T, or exactly %s or %w, is verified",
+            &["use such a format, or format the value in the application"],
+        ));
+    };
+    let mut rest = f.clone();
+    rest.args.remove(0);
+    sqlite_datetime(ctx, &rest, arg, Some((&f.name, &format)))
+}
+
+fn refuse_datetime_modifier(ctx: &mut Ctx, name: &str) -> Untranslatable {
+    ctx.refuse(
+        &format!("fn:{name}.modifier"),
+        "only up to three literal modifiers ('+N' seconds, minutes, hours, days, months or years, 'start of day', 'start of month', 'start of year' or 'weekday N') are verified",
+        &["use such modifiers, or do the date arithmetic in the application"],
+    )
 }
 
 /// SQLite `date(x, m1, ..)`: each modifier applies to the date the one before it gave.
@@ -168,6 +344,53 @@ impl Target for Postgres {
                         args[0]
                     ));
                 }
+                "date_format" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 2 => {
+                    let Some(format) = mysql_date_format(f) else {
+                        return Err(ctx.refuse(
+                            "fn:date_format.format",
+                            "only a literal format of %Y, %m, %d, %H, %i, %s, %S, %T, %j and the separators - : / . _ , space and T is verified",
+                            &["use such a format, or format the value in the application"],
+                        ));
+                    };
+                    ctx.note(
+                        "fn:date_format",
+                        Tier::Conditional,
+                        "an unparsable operand is NULL in the source and an error here; a zone offset in a text operand is not applied here",
+                        Some(Allowance::LenientCast),
+                    )?;
+                    return Ok(format!(
+                        "TO_CHAR(CAST({} AS TIMESTAMP), '{format}')",
+                        args[0]
+                    ));
+                }
+                // A literal non-empty needle and a literal start >= 1: the cases where the source
+                // is "the position in the suffix, shifted". The subquery evaluates `s` once.
+                "locate"
+                    if matches!(ctx.source, "mysql" | "mariadb")
+                        && args.len() == 3
+                        && unisql_core::target::literal_nonempty_string(f, 0)
+                        && unisql_core::target::literal_count(f, 2)
+                            .is_some_and(|p| (1..=i32::MAX as u64).contains(&p)) =>
+                {
+                    ctx.note(
+                        "fn:locate",
+                        Tier::Conditional,
+                        "the source compares by the column collation (case-insensitive unless binary)",
+                        Some(Allowance::TextCollation),
+                    )?;
+                    let before = unisql_core::target::literal_count(f, 2).unwrap_or(1) - 1;
+                    return Ok(format!(
+                        "(SELECT CASE l.p WHEN 0 THEN 0 ELSE l.p + {before} END FROM (SELECT strpos(substr({}, {}), {}) AS p) AS l)",
+                        args[1], args[2], args[0]
+                    ));
+                }
+                "locate" if matches!(ctx.source, "mysql" | "mariadb") => {
+                    return Err(ctx.refuse(
+                        "fn:locate.start",
+                        "LOCATE with a start position is mapped only for a non-empty literal needle and a literal start >= 1",
+                        &["use a literal needle and start"],
+                    ));
+                }
                 "utc_date" if args.is_empty() => {
                     ctx.note("fn:utc_date", Tier::Emulated, "the UTC date; compared with a timestamptz it is read as midnight in the session time zone", None)?;
                     return Ok("CAST(NOW() AT TIME ZONE 'UTC' AS DATE)".to_string());
@@ -234,6 +457,12 @@ impl Target for Postgres {
                         && (2..=1 + MAX_DATE_MODIFIERS).contains(&args.len()) =>
                 {
                     return sqlite_date_modifiers(ctx, f, &args[0]);
+                }
+                "datetime" | "time" | "unixepoch" if ctx.source == "sqlite" && !args.is_empty() => {
+                    return sqlite_datetime(ctx, f, &args[0], None);
+                }
+                "strftime" if ctx.source == "sqlite" && args.len() > 1 => {
+                    return sqlite_strftime(ctx, f, &args[1]);
                 }
                 "date" if ctx.source == "sqlite" && args.len() > 1 => {
                     return Err(refuse_date_modifier(ctx));

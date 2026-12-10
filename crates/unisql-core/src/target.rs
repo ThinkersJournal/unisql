@@ -758,6 +758,22 @@ pub fn literal_day_shift(f: &Function, i: usize) -> Option<i32> {
     n.parse().ok()
 }
 
+/// The argument at `i` when it is a SQLite modifier of whole hours, minutes or seconds
+/// (`'+2 hours'`, `'-30 seconds'`), as the number and the plural unit.
+pub fn literal_time_shift(f: &Function, i: usize) -> Option<(i32, &'static str)> {
+    let Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) = f.args.get(i) else {
+        return None;
+    };
+    let (n, unit) = s.split_once(' ')?;
+    let unit = match unit {
+        "hour" | "hours" => "hours",
+        "minute" | "minutes" => "mins",
+        "second" | "seconds" => "secs",
+        _ => return None,
+    };
+    Some((n.parse().ok()?, unit))
+}
+
 /// The argument at `i` when it is a SQLite date modifier of whole months or years
 /// (`'+1 month'`, `'-2 years'`), as a number of months.
 pub fn literal_month_shift(f: &Function, i: usize) -> Option<i32> {

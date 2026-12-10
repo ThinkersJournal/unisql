@@ -2,6 +2,15 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## 0.33.1 - 2026-12-10 (allocated by pm-assist; additive; not breaking)
+
+- **MySQL/MariaDB `DATE_FORMAT` to PostgreSQL** for a literal format of `%Y %m %d %H %i %s %S %T %j` and plain separators, behind `lenient_cast`.
+- **SQLite `strftime(fmt, x, ..)` to PostgreSQL** for a literal format of `%Y %m %d %H %M %S %j` and plain separators, or exactly `%s` or `%w`, with the same modifiers as `datetime`, behind `lenient_cast`.
+- MySQL/MariaDB `LOCATE(t, s, pos)` translates to PostgreSQL for a non-empty literal `t` and a literal `pos` of 1 or more (allowance `text_collation`), and passes through to MySQL/MariaDB.
+- **SQLite `unixepoch(x, ..)` to PostgreSQL**, as a `bigint`, with the same modifiers, behind `lenient_cast`.
+- **SQLite `time(x, ..)` to PostgreSQL**, with the same modifiers as `datetime`, behind `lenient_cast`. A time with no date (`'12:30'`) is read as on 2000-01-01, as in SQLite, by `date`, `datetime` and `time`.
+- **SQLite `datetime(x, ..)` to PostgreSQL**, with up to three literal modifiers (seconds, minutes, hours, days, months, years, start of day, month or year, `weekday N`), behind `lenient_cast`.
+
 ## 0.33.0 - 2026-12-09 (allocated by pm-assist; **Breaking**)
 
 - **SQLite `date(..)` to PostgreSQL reads a zone offset in the operand** and converts to UTC, as SQLite does. A parameter inside `date(..)` is now bound as text.

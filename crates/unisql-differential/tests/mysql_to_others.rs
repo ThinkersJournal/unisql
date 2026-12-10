@@ -218,10 +218,25 @@ line" FROM users WHERE name <> "nobody""#,
         ),
         exp(
             c(
-                "refuse_locate_start",
-                "SELECT LOCATE('a', name, 2) FROM users",
+                "locate_start",
+                "SELECT id, LOCATE('a', name, 1), LOCATE('a', name, 3), LOCATE('a', name, 99), LOCATE('a', email, 2) FROM users",
             ),
-            Expect::Refused("fn:locate"),
+            if dir.target() == "sqlite" {
+                Expect::Refused("fn:locate")
+            } else {
+                Expect::Same
+            },
+        ),
+        exp(
+            c(
+                "refuse_locate_start",
+                "SELECT LOCATE('a', name, 0) FROM users",
+            ),
+            Expect::Refused(if dir.target() == "sqlite" {
+                "fn:locate"
+            } else {
+                "fn:locate.start"
+            }),
         ),
         c(
             "in_list",
@@ -658,10 +673,6 @@ line" FROM users WHERE name <> "nobody""#,
             c("refuse_utc_timestamp_precision", "SELECT UTC_TIMESTAMP(3)"),
             Expect::Refused("fn:utc_timestamp.precision"),
         ),
-        exp(
-            c("refuse_date_format", "SELECT date_format(now(), '%Y')"),
-            Expect::Refused("fn:date_format"),
-        ),
     ];
     // MariaDB has no row alias, so the source statement only runs on MySQL.
     if !matches!(dir, Dir::MariadbToPg) {
@@ -727,7 +738,28 @@ line" FROM users WHERE name <> "nobody""#,
             Expect::Refused("regexp"),
         ));
     }
+    if !matches!(dir, Dir::MysqlToPg | Dir::MariadbToPg) {
+        v.push(exp(
+            c("refuse_date_format", "SELECT date_format(now(), '%Y')"),
+            Expect::Refused("fn:date_format"),
+        ));
+    }
     if matches!(dir, Dir::MysqlToPg | Dir::MariadbToPg) {
+        v.push(c(
+            "date_format",
+            "SELECT DATE_FORMAT('2024-02-29 23:59:07.999', '%Y-%m-%d %H:%i:%s'), DATE_FORMAT('2024-03-05', '%d/%m/%Y %T'), DATE_FORMAT('2024-12-31 00:00:00', '%Y%j'), DATE_FORMAT('2024-01-01 01:02:03', '%Y-%m-%dT%H:%i, %S_.')",
+        ));
+        v.push(c(
+            "date_format_column",
+            "SELECT id, DATE_FORMAT(at, '%Y-%m-%d') FROM events ORDER BY id",
+        ));
+        v.push(exp(
+            c(
+                "refuse_date_format_format",
+                "SELECT DATE_FORMAT('2024-01-31', '%M %e')",
+            ),
+            Expect::Refused("fn:date_format.format"),
+        ));
         // MySQL `1/0` is NULL; PostgreSQL raises an error. (SQLite agrees with MySQL here.)
         v.push(exp(c("diverge_div_zero", "SELECT 1 / 0"), Expect::Diverges));
         v.push(c(

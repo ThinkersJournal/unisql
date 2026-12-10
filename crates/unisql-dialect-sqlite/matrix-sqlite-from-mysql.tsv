@@ -31,7 +31,7 @@ construct	fn:datediff.timestamp_as_text	sqlite	3.54.1	schema=none	yes		tier=cond
 construct	fn:floor	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_floor	SQLite's ceil/floor exist only when it is built with its math functions	mysql
 construct	fn:left	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::left_right_literal		mysql
 construct	fn:left.length	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_left_column	LEFT(s, n) is mapped only for a literal n >= 0	mysql
-construct	fn:locate	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_locate_start	no verified mapping for this function on SQLite yet	mysql
+construct	fn:locate	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::locate_start	no verified mapping for this function on SQLite yet	mysql
 construct	fn:make_interval	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::adddate_days		mysql
 construct	fn:make_interval.month_year	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_date_add_month	make_interval(months => ..): month/year arithmetic differs between the engines	mysql
 construct	fn:max	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::aggregates	diverges from the strict contract unless accepted: allowance=text_collation	mysql

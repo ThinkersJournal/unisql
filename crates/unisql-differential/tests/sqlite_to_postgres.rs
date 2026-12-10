@@ -134,6 +134,55 @@ fn cases() -> Vec<Case> {
             ),
             Expect::Refused("fn:date.modifier"),
         ),
+        c(
+            "datetime_plain",
+            "SELECT id, datetime('2024-02-29'), datetime('2024-02-29 23:59:59.999'), datetime('2024-01-01 01:00:00+05:00'), datetime('2024-01-01T23:30Z') FROM users",
+            &[A::LenientCast],
+        ),
+        c(
+            "datetime_time_modifiers",
+            "SELECT id, datetime('2024-02-28 23:30:15', '+1 hour'), datetime('2024-03-01', '-1 seconds'), datetime('2023-12-31 23:59:00', '+90 minutes'), datetime('2024-01-01 12:00:00', '-36 hours', '+5 seconds') FROM users",
+            &[A::LenientCast],
+        ),
+        c(
+            "datetime_date_modifiers",
+            "SELECT id, datetime('2024-01-31 10:11:12', '+1 month'), datetime('2024-02-29 10:11:12', '+1 year'), datetime('2024-03-31 23:00:00', '-1 month', '+1 day'), datetime('2024-02-29 10:11:12', 'start of month'), datetime('2024-01-31 10:11:12', 'weekday 0'), datetime('2024-05-15 05:00:00', 'start of day', '-1 days') FROM users",
+            &[A::LenientCast],
+        ),
+        exp(
+            c(
+                "refuse_datetime_modifier",
+                "SELECT datetime('2024-01-31', 'localtime') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:datetime.modifier"),
+        ),
+        c(
+            "time_modifiers",
+            "SELECT id, time('2024-02-29 23:59:59.999'), time('12:30'), time('2024-01-01 01:00:00+05:00'), time('23:30:15', '+1 hour'), time('00:00', '-1 seconds'), datetime('12:30'), date('12:30', '+1 day') FROM users",
+            &[A::LenientCast],
+        ),
+        exp(
+            c(
+                "refuse_time_modifier",
+                "SELECT time('12:30', 'localtime') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:time.modifier"),
+        ),
+        c(
+            "unixepoch_modifiers",
+            "SELECT id, unixepoch('1970-01-01'), unixepoch('2024-02-29 23:59:59.999'), unixepoch('1969-12-31 23:59:59.5'), unixepoch('2024-01-01 01:00:00+05:00'), unixepoch('2024-01-31 10:11:12', '+1 month', '-30 seconds'), unixepoch('12:30') FROM users",
+            &[A::LenientCast],
+        ),
+        exp(
+            c(
+                "refuse_unixepoch_modifier",
+                "SELECT unixepoch('2024-01-31', 'subsec') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:unixepoch.modifier"),
+        ),
         // ---- placeholders in every SQLite form
         p(
             c(
@@ -518,9 +567,31 @@ fn cases() -> Vec<Case> {
             c("refuse_typeof", "SELECT typeof(id) FROM users", &[]),
             Expect::Refused("fn:typeof"),
         ),
+        c(
+            "strftime_formats",
+            "SELECT id, strftime('%Y-%m-%d %H:%M:%S', '2024-02-29 23:59:59.999'), strftime('%d/%m/%Y', '2024-03-05'), strftime('%Y%j', '2024-12-31'), strftime('%Y-%m-%dT%H:%M', '2024-01-01 01:00:00+05:00'), strftime('%H_%M.%S, %j', '00:00:07'), strftime('%Y-%m', '2024-01-31', '+1 month', '-1 day') FROM users",
+            &[A::LenientCast],
+        ),
+        c(
+            "strftime_epoch_weekday",
+            "SELECT id, strftime('%s', '1970-01-01'), strftime('%s', '2024-02-29 23:59:59.999'), strftime('%s', '1969-12-31 23:59:59.5'), strftime('%s', '2024-01-31', '+1 day'), strftime('%w', '2024-02-25'), strftime('%w', '2024-02-29'), strftime('%w', '2024-02-29', 'weekday 0') FROM users",
+            &[A::LenientCast],
+        ),
         exp(
-            c("refuse_strftime", "SELECT strftime('%Y', 'now')", &[]),
-            Expect::Refused("fn:strftime"),
+            c(
+                "refuse_strftime_format",
+                "SELECT strftime('%W', '2024-01-31') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:strftime.format"),
+        ),
+        exp(
+            c(
+                "refuse_strftime_modifier",
+                "SELECT strftime('%Y', '2024-01-31', 'localtime') FROM users",
+                &[A::LenientCast],
+            ),
+            Expect::Refused("fn:strftime.modifier"),
         ),
         // ---- INSERT OR REPLACE: read as REPLACE INTO; an upsert over every column when the schema
         // states the table and its one unique key
