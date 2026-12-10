@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased
+## 0.33.3 - 2026-12-10 (allocated by pm-assist; fix; not breaking)
 
 - **Fixed: PostgreSQL `timestamp +/- make_interval(..)` to SQLite with a NULL value now gives NULL**, as PostgreSQL does. It returned the timestamp unchanged.
 
