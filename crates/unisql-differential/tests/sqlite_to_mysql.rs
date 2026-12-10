@@ -100,6 +100,28 @@ fn cases() -> Vec<Case> {
             "SELECT datetime('2024-01-01', 'subsec') FROM users",
             "fn:datetime.modifier",
         ),
+        c(
+            "time_literal",
+            "SELECT id, time('2024-02-29'), time('2024-02-29 23:59:59'), time('2024-02-29T07:05'), time('now', 'start of day') FROM users",
+        ),
+        c(
+            "time_modifiers",
+            "SELECT id, time('2024-02-28 23:00:00', '+1 hour'), time('2024-01-01', '-1 second'), time('2024-01-01 12:00', '+90 minutes'), time('2024-01-01', '-00:00:45'), time('2024-01-31 13:14:15', '+1 month'), time('2024-02-29 13:14:15', 'start of day') FROM users",
+        ),
+        c(
+            "time_chained_modifiers",
+            "SELECT id, time('2024-01-31 23:30:00', '+1 hour', '+1 month', '+5 minutes') FROM users",
+        ),
+        refused(
+            "refuse_time_column",
+            "SELECT time(joined) FROM users",
+            "fn:time.operand",
+        ),
+        refused(
+            "refuse_time_modifier",
+            "SELECT time('2024-01-01', 'subsec') FROM users",
+            "fn:time.modifier",
+        ),
         refused(
             "refuse_date_column",
             "SELECT date(joined) FROM users",

@@ -63,16 +63,16 @@ fn literal_date(s: &str) -> Option<(&str, String)> {
     Some((date, format!("{h:02}:{m:02}:{s:02}")))
 }
 
-/// SQLite `date(x, m1, ..)` and `datetime(x, m1, ..)` for `x` that is `'now'` or a literal date:
-/// each modifier applies to the value the one before it gave. `datetime` keeps the time of day,
-/// which hours, minutes and seconds also move.
+/// SQLite `date(x, m1, ..)`, `datetime(x, m1, ..)` and `time(x, m1, ..)` for `x` that is `'now'`
+/// or a literal date: each modifier applies to the value the one before it gave. `datetime` and
+/// `time` keep the time of day, which hours, minutes and seconds also move.
 fn sqlite_date(ctx: &mut Ctx, f: &Function) -> R<String> {
     use unisql_core::target::{
         literal_day_shift, literal_month_shift, literal_start_of, literal_time_shift,
         literal_weekday,
     };
     let name = f.name.as_str();
-    let with_time = name == "datetime";
+    let with_time = name != "date";
     let operand = match f.args.first() {
         Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) => {
             if s.eq_ignore_ascii_case("now") {
@@ -106,10 +106,10 @@ fn sqlite_date(ctx: &mut Ctx, f: &Function) -> R<String> {
     ctx.note(
         format!("fn:{name}"),
         Tier::Emulated,
-        if with_time {
-            "-> 'YYYY-MM-DD HH:MM:SS' text like the source; 'now' is the UTC time"
-        } else {
-            "-> YYYY-MM-DD text like the source; 'now' is the UTC date"
+        match name {
+            "datetime" => "-> 'YYYY-MM-DD HH:MM:SS' text like the source; 'now' is the UTC time",
+            "time" => "-> 'HH:MM:SS' text like the source; 'now' is the UTC time",
+            _ => "-> YYYY-MM-DD text like the source; 'now' is the UTC date",
         },
         None,
     )?;
@@ -155,15 +155,15 @@ fn sqlite_date(ctx: &mut Ctx, f: &Function) -> R<String> {
         } else {
             return Err(refuse_date_modifier(ctx, name));
         };
-        // datetime() has one leaf for the function and all its modifiers, as to PostgreSQL.
+        // datetime() and time() have one leaf for the function and all its modifiers, as to PostgreSQL.
         if !with_time {
             ctx.note(format!("fn:date.{leaf}"), Tier::Emulated, "", None)?;
         }
     }
-    let format = if with_time {
-        "%Y-%m-%d %H:%i:%s"
-    } else {
-        "%Y-%m-%d"
+    let format = match name {
+        "datetime" => "%Y-%m-%d %H:%i:%s",
+        "time" => "%H:%i:%s",
+        _ => "%Y-%m-%d",
     };
     Ok(format!("DATE_FORMAT({d}, '{format}')"))
 }
@@ -171,7 +171,7 @@ fn sqlite_date(ctx: &mut Ctx, f: &Function) -> R<String> {
 fn refuse_date_modifier(ctx: &mut Ctx, name: &str) -> Untranslatable {
     ctx.refuse(
         &format!("fn:{name}.modifier"),
-        "on MySQL/MariaDB only up to three literal modifiers ('+N days', months or years, 'start of day', 'start of month', 'start of year' or 'weekday N', and in datetime() also hours, minutes or seconds) are verified",
+        "on MySQL/MariaDB only up to three literal modifiers ('+N days', months or years, 'start of day', 'start of month', 'start of year' or 'weekday N', and in datetime() and time() also hours, minutes or seconds) are verified",
         &["use such modifiers, or do the date arithmetic in the application"],
     )
 }
@@ -524,7 +524,9 @@ impl Target for Mysql {
                     _ => format!("CAST(DATE_FORMAT({ts}, '{fmt}') AS DATETIME)"),
                 })
             }
-            "date" | "datetime" if ctx.source == "sqlite" && !args.is_empty() => sqlite_date(ctx, f),
+            "date" | "datetime" | "time" if ctx.source == "sqlite" && !args.is_empty() => {
+                sqlite_date(ctx, f)
+            }
             // A MySQL/MariaDB source's own date/time functions are the identity.
             "utc_timestamp" | "utc_date" | "datediff" | "date" | "concat_ws" | "left" | "right"
             | "lpad" | "rpad" | "repeat" | "reverse" | "year" | "month" | "day" | "dayofmonth"

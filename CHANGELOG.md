@@ -4,7 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## Unreleased
 
-- **SQLite `datetime()` to MySQL and MariaDB** for `'now'` or a literal date, with up to three modifiers: those of `date()` there, and whole hours, minutes, seconds and clock offsets.
+- **SQLite `datetime()` and `time()` to MySQL and MariaDB** for `'now'` or a literal date, with up to three modifiers: those of `date()` there, and whole hours, minutes, seconds and clock offsets.
 
 ## 0.33.2 - 2026-12-10 (allocated by pm-assist; additive; not breaking)
 
