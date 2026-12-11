@@ -165,6 +165,8 @@ pub enum Allowance {
     /// date from year 1000, as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM:SS` in UTC; on MySQL and MariaDB it
     /// is that text, a `DATE` or a `DATETIME`, not a `TIMESTAMP`. Other values SQLite reads (a zone
     /// offset, a fraction, a Julian day number) give a different result or NULL.
+    /// The same holds for a column given to MySQL or MariaDB `YEAR`, `MONTH`, `DAY`, `DAYOFMONTH`,
+    /// `QUARTER` or `DAYOFYEAR` and translated to SQLite.
     DateOperandIsCanonical,
 }
 

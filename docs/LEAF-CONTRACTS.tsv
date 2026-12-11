@@ -43,6 +43,8 @@ extract.minute	EXTRACT(MINUTE FROM x) is the minute (0-59) of x.
 extract.month	EXTRACT(MONTH FROM x) is the month (1-12) of x.
 extract.epoch	EXTRACT(EPOCH FROM ts) is the number of seconds since 1970-01-01 00:00:00 UTC of the timestamp ts.
 extract.year	EXTRACT(YEAR FROM x) is the calendar year of x.
+fn:char	SQLite char(n, ..) with literal code points from 1 to U+10FFFF, none a surrogate, is the string of those characters.
+fn:char.args	SQLite char() with a non-literal argument, 0, a surrogate or a value past U+10FFFF is refused for PostgreSQL, MySQL and MariaDB.
 fn:current_user	current_user is the name of the role the statement runs as. Refused where it has another form (MySQL user@host) or no equivalent.
 array_subquery	ARRAY(SELECT ...) is an array of the single column of the query, in the query order. Refused where there is no array type.
 at_time_zone	ts AT TIME ZONE zone converts between timestamptz and a timestamp in the named zone. Refused where zone conversion differs or is unavailable.
@@ -58,6 +60,21 @@ division_integer	Division of two integers truncates toward zero and yields an in
 division_decimal_literal	A PostgreSQL division with a decimal literal operand is refused toward MySQL and MariaDB: DIV would truncate it to an integer.
 filter_clause	`agg(...) FILTER (WHERE p)` aggregates only the rows for which p is true.
 fn:avg	avg() over non-NULL inputs gives the source's mean and NULL over no rows.
+fn:hex	SQLite hex(s) of text is the uppercase hex of its UTF-8 bytes, and the empty string for NULL.
+fn:hex.operand	SQLite hex() of anything but a string literal or a column the schema says is text is refused for PostgreSQL, MySQL and MariaDB: SQLite reads a number as its text, the targets do not.
+fn:if	SQLite if(c, a, b) is a when c is true and b when c is false or NULL.
+fn:iif	SQLite iif(c, a, b) is a when c is true and b when c is false or NULL.
+fn:if.condition	SQLite if(c, a, b) whose c is not by its shape a true/false test is refused for PostgreSQL.
+fn:iif.condition	SQLite iif(c, a, b) whose c is not by its shape a true/false test is refused for PostgreSQL.
+fn:likely	SQLite likely(x) is x.
+fn:quote	SQLite quote(s) of text is s in single quotes with each single quote doubled, and the text NULL for NULL.
+fn:quote.operand	SQLite quote() of anything but a string literal or a column the schema says is text is refused for PostgreSQL: SQLite writes a number without quotes.
+fn:total	SQLite total(x) is the sum of the non-NULL values as a floating-point number, 0.0 when there are none.
+fn:unicode	SQLite unicode(s) of text is the code point of its first character, NULL for the empty string or NULL.
+fn:unicode.operand	SQLite unicode() of anything but a string literal or a column the schema says is text is refused for PostgreSQL, MySQL and MariaDB.
+fn:unhex	SQLite unhex(h) of a literal of hex digit pairs is the blob of those bytes.
+fn:unhex.args	SQLite unhex() of anything but a literal of an even number of hex digits is refused for PostgreSQL: SQLite returns NULL for other text.
+fn:unlikely	SQLite unlikely(x) is x.
 fn:var_pop	var_pop(x) is the population variance of the non-NULL inputs, NULL over no rows.
 fn:var_samp	var_samp(x) is the sample variance of the non-NULL inputs, NULL over fewer than two.
 fn:variance	variance(x) is PostgreSQL's sample variance.
@@ -142,8 +159,10 @@ fn:make_interval	make_interval(...) builds an interval from named parts. Refused
 fn:make_interval.standalone	make_interval(..) used on its own, not as the right operand of a timestamp +/-. Refused by every target without an interval type.
 fn:make_interval.month_year	make_interval(months|years => n) added to or subtracted from a timestamp. Refused by every target that does not give the source engine's end-of-month behaviour; the fixed-length units (secs, mins, hours, days, weeks) are `fn:make_interval`.
 fn:max	max(x) is the greatest non-NULL x under the source's ordering of x.
+fn:max.scalar	SQLite max(a, b, ..) is the greatest argument, NULL if any argument is NULL. Refused by every target other than SQLite.
 fn:md5	md5(s) is the lower-case hexadecimal MD5 digest of the bytes of s. Refused where no hashing is built in.
 fn:min	min(x) is the least non-NULL x under the source's ordering of x.
+fn:min.scalar	SQLite min(a, b, ..) is the least argument, NULL if any argument is NULL. Refused by every target other than SQLite.
 fn:now	now() is the start time of the current transaction as a timestamp with time zone.
 fn:nullif	nullif(a, b) is NULL when a = b, else a.
 fn:octet_length	octet_length(s) is the number of bytes of s in the database encoding.
@@ -169,13 +188,20 @@ fn:to_regclass	to_regclass(name) resolves a relation name in the catalog. Refuse
 fn:typeof	typeof(x) names the storage class of x. Refused: no verified mapping.
 fn:to_timestamp	to_timestamp(seconds) is the timestamp that many seconds after 1970-01-01 00:00:00 UTC.
 fn:date	DATE(x) is the date part of the date or timestamp x. Refused where no mapping is verified.
+fn:date_field.operand	MySQL or MariaDB YEAR, MONTH, DAY, DAYOFMONTH, QUARTER or DAYOFYEAR to SQLite is refused unless its operand is a column.
 fn:datediff	DATEDIFF(a, b) is the number of whole days from the date part of b to the date part of a.
-fn:day	DAY(d) from MySQL or MariaDB is the integer day of the month of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL.
-fn:dayofmonth	DAYOFMONTH(d) from MySQL or MariaDB is the integer day of the month of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL.
-fn:dayofyear	DAYOFYEAR(d) from MySQL or MariaDB is the integer day of the year of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL.
-fn:month	MONTH(d) from MySQL or MariaDB is the integer month of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL.
-fn:quarter	QUARTER(d) from MySQL or MariaDB is the integer quarter of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL.
-fn:year	YEAR(d) from MySQL or MariaDB is the integer year of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL.
+fn:day	DAY(d) from MySQL or MariaDB is the integer day of the month of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
+fn:day.date_operand_is_canonical	fn:day to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
+fn:dayofmonth	DAYOFMONTH(d) from MySQL or MariaDB is the integer day of the month of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
+fn:dayofmonth.date_operand_is_canonical	fn:dayofmonth to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
+fn:dayofyear	DAYOFYEAR(d) from MySQL or MariaDB is the integer day of the year of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
+fn:dayofyear.date_operand_is_canonical	fn:dayofyear to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
+fn:month	MONTH(d) from MySQL or MariaDB is the integer month of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
+fn:month.date_operand_is_canonical	fn:month to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
+fn:quarter	QUARTER(d) from MySQL or MariaDB is the integer quarter of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
+fn:quarter.date_operand_is_canonical	fn:quarter to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
+fn:year	YEAR(d) from MySQL or MariaDB is the integer year of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
+fn:year.date_operand_is_canonical	fn:year to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
 fn:utc_date	UTC_DATE() is the current date in UTC.
 fn:utc_timestamp	UTC_TIMESTAMP() is the current UTC time as a timestamp without time zone, whole seconds; UTC_TIMESTAMP(6) keeps the fraction.
 fn:utc_timestamp.precision	UTC_TIMESTAMP(p) for p other than 0 and 6 is refused: only those two precisions are verified.
@@ -270,3 +296,5 @@ fn:unixepoch.column	SQLite unixepoch(column, ..) to MySQL/MariaDB gives what SQL
 fn:unixepoch.column.date_operand_is_canonical	fn:unixepoch.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
 fn:strftime.column	SQLite strftime(fmt, column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
 fn:strftime.column.date_operand_is_canonical	fn:strftime.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
+fn:zeroblob	SQLite zeroblob(n) with a literal n is a blob of n zero bytes.
+fn:zeroblob.args	SQLite zeroblob() with a non-literal length or one past 1000000 is refused for PostgreSQL.

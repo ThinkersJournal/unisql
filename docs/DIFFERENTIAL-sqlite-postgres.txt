@@ -1,4 +1,4 @@
-sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=110
+sqlite 3.54.1 -> postgres 16.15 (Debian 16.15-1.pgdg13+2); cases=143
 PASS hex_literal_compare          same
        -> SELECT "id", '\x41'::bytea = '\x41'::bytea, '\x41'::bytea = '\x42'::bytea, '\x4142'::bytea = '\x4142'::bytea FROM "users"
 PASS date_day_modifier            same
@@ -121,15 +121,19 @@ PASS limit_minus_one_offset       same
 PASS limit_offset                 same
        -> SELECT "id" FROM "users" ORDER BY "id" NULLS FIRST LIMIT 2 OFFSET 1
 PASS like_ci_default              same
-       -> SELECT "name" FROM "users" WHERE "name" ILIKE 'BOB' ESCAPE ''
+       -> SELECT "name" FROM "users" WHERE ("name") COLLATE "C" ILIKE 'BOB' ESCAPE ''
 PASS like_prefix_ci               same
-       -> SELECT "name" FROM "users" WHERE "name" ILIKE 'A%' ESCAPE ''
+       -> SELECT "name" FROM "users" WHERE ("name") COLLATE "C" ILIKE 'A%' ESCAPE ''
 PASS like_no_escape_backslash     same
-       -> SELECT "name" FROM "users" WHERE "name" ILIKE 'frank\%' ESCAPE ''
+       -> SELECT "name" FROM "users" WHERE ("name") COLLATE "C" ILIKE 'frank\%' ESCAPE ''
 PASS like_custom_escape           same
-       -> SELECT "name" FROM "users" WHERE "name" ILIKE 'Eve!_X' ESCAPE '!'
+       -> SELECT "name" FROM "users" WHERE ("name") COLLATE "C" ILIKE 'Eve!_X' ESCAPE '!'
 PASS not_like                     same
-       -> SELECT "id" FROM "users" WHERE "name" NOT ILIKE '%A%' ESCAPE ''
+       -> SELECT "id" FROM "users" WHERE ("name") COLLATE "C" NOT ILIKE '%A%' ESCAPE ''
+PASS like_function                same
+       -> SELECT "id", ("name") COLLATE "C" ILIKE 'A%' ESCAPE '', ("name") COLLATE "C" ILIKE 'eve!_x' ESCAPE '!', NOT (("name") COLLATE "C" ILIKE '%a%' ESCAPE '') FROM "users"
+PASS like_function_params         same
+       -> SELECT "id" FROM "users" WHERE (("name") COLLATE "C" ILIKE $1 ESCAPE '') AND ("id" <> $2)
 PASS ifnull_coalesce              same
        -> SELECT "id", COALESCE("city", 'none') FROM "users"
 PASS group_concat_sep             same
@@ -176,6 +180,51 @@ PASS diverge_division_by_zero     diverges: sqlite returns [[Null]]; postgres er
 PASS diverge_bad_cast             diverges: sqlite returns [[Int(0)]]; postgres errors (prepare: db error)
        -> SELECT CAST('abc' AS INTEGER)
 PASS refuse_temporal_arithmetic   refused `temporal_arithmetic`: + and - on a date or time mean different things in the two engines
+PASS refuse_scalar_min            refused `fn:min.scalar`: min/max of two or more arguments is SQLite's scalar function; elsewhere these names are aggregates of one
+PASS refuse_scalar_max            refused `fn:max.scalar`: min/max of two or more arguments is SQLite's scalar function; elsewhere these names are aggregates of one
+PASS upper_needs_allowance        refused without allowance: conditional: needs allowance `ascii_only_case_folding`: SQLite folds ASCII only; PostgreSQL also folds other letters
+PASS lower_needs_allowance        refused without allowance: conditional: needs allowance `ascii_only_case_folding`: SQLite folds ASCII only; PostgreSQL also folds other letters
+PASS refuse_upper_non_text        refused `fn:upper.non_text`: PostgreSQL has this function for text only; SQLite also takes numbers
+PASS refuse_lower_non_text        refused `fn:lower.non_text`: PostgreSQL has this function for text only; SQLite also takes numbers
+PASS concat_text                  same
+       -> SELECT "key", CONCAT("value", '-', "key"), CONCAT("value"), CONCAT('', 'é😀 ') FROM "kv"
+PASS refuse_concat_number         refused `fn:concat`: only string literals and columns the schema says are text are translated: SQLite and PostgreSQL write other values differently
+PASS likely_hints                 same
+       -> SELECT "key", ("n"), ("n" + 1) * 2 FROM "kv" WHERE ("n" IS NOT NULL)
+PASS total_rows                   same
+       -> SELECT COALESCE(SUM(CAST("n" AS DOUBLE PRECISION)), 0), COALESCE(SUM(DISTINCT CAST("n" AS DOUBLE PRECISION)), 0) FROM "kv"
+PASS total_no_rows                same
+       -> SELECT COALESCE(SUM(CAST("n" AS DOUBLE PRECISION)), 0) FROM "kv" WHERE "key" = 'no such key'
+PASS unicode_text                 same
+       -> SELECT "key", NULLIF(ASCII("value"), 0), NULLIF(ASCII(''), 0), NULLIF(ASCII(' '), 0), NULLIF(ASCII('é'), 0), NULLIF(ASCII('😀x'), 0) FROM "kv"
+PASS hex_text                     same
+       -> SELECT "key", COALESCE(UPPER(ENCODE(CONVERT_TO("value", 'UTF8'), 'hex')), ''), COALESCE(UPPER(ENCODE(CONVERT_TO('', 'UTF8'), 'hex')), ''), COALESCE(UPPER(ENCODE(CONVERT_TO(' a ', 'UTF8'), 'hex')), ''), COALESCE(UPPER(ENCODE(CONVERT_TO('é😀', 'UTF8'), 'hex')), '') FROM "kv"
+PASS quote_text                   same
+       -> SELECT "key", COALESCE('''' || REPLACE("value", '''', '''''') || '''', 'NULL'), COALESCE('''' || REPLACE('', '''', '''''') || '''', 'NULL'), COALESCE('''' || REPLACE('it''s', '''', '''''') || '''', 'NULL'), COALESCE('''' || REPLACE('a\b', '''', '''''') || '''', 'NULL'), COALESCE('''' || REPLACE('é😀', '''', '''''') || '''', 'NULL') FROM "kv"
+PASS quote_literal_text           same
+       -> SELECT "id", COALESCE('''' || REPLACE('o''k', '''', '''''') || '''', 'NULL') FROM "users"
+PASS unhex_literals               same
+       -> SELECT "id", LENGTH(DECODE('', 'hex')), DECODE('00ff', 'hex') = '\x00ff'::bytea, DECODE('C3A9', 'hex') = '\xc3a9'::bytea, DECODE('00', 'hex') = '\x01'::bytea, LENGTH(DECODE('00ff00', 'hex')) FROM "users"
+PASS zeroblob_literals            same
+       -> SELECT "id", LENGTH(DECODE(REPEAT('00', 0), 'hex')), DECODE(REPEAT('00', 1), 'hex') = '\x00'::bytea, DECODE(REPEAT('00', 3), 'hex') = '\x000000'::bytea, DECODE(REPEAT('00', 1), 'hex') = '\x0000'::bytea, LENGTH(DECODE(REPEAT('00', 5), 'hex')) FROM "users"
+PASS refuse_quote_number          refused `fn:quote.operand`: only a string literal or a column the schema says is text is translated (SQLite treats a number differently)
+PASS refuse_unhex_odd             refused `fn:unhex.args`: only a literal of an even number of hex digits is translated
+PASS refuse_unhex_column          refused `fn:unhex.args`: only a literal of an even number of hex digits is translated
+PASS refuse_zeroblob_column       refused `fn:zeroblob.args`: only a literal length from 0 to 1000000 is translated
+PASS char_literals                same
+       -> SELECT "key", (CHR(65)), (CHR(72) || CHR(105) || CHR(233) || CHR(128512)), (CHR(32)) FROM "kv"
+PASS refuse_unicode_number        refused `fn:unicode.operand`: only a string literal or a column the schema says is text is translated (SQLite treats a number differently)
+PASS refuse_hex_number            refused `fn:hex.operand`: only a string literal or a column the schema says is text is translated (SQLite treats a number differently)
+PASS refuse_char_column           refused `fn:char.args`: only literal code points from 1 to U+10FFFF that are not surrogates are translated
+PASS refuse_char_zero             refused `fn:char.args`: only literal code points from 1 to U+10FFFF that are not surrogates are translated
+PASS iif_if                       same
+       -> SELECT "id", CASE WHEN "id" > 1 THEN 'more' ELSE 'one' END, CASE WHEN ("id" = 1) OR (NOT ("id" < 3)) THEN "id" ELSE 0 END, CASE WHEN "id" IS NULL THEN 1 ELSE 2 END, CASE WHEN ("id" IN (1, 2)) AND ("id" BETWEEN 2 AND 3) THEN 1 ELSE 0 END FROM "users"
+PASS iif_null_condition           same
+       -> SELECT "key", CASE WHEN "n" > 0 THEN 'positive' ELSE 'other' END, CASE WHEN ("value") COLLATE "C" ILIKE 'a%' ESCAPE '' THEN 1 ELSE 0 END FROM "kv"
+PASS refuse_iif_value_condition   refused `fn:iif.condition`: only a comparison or other true/false test is translated as the condition (SQLite reads any value as one, PostgreSQL does not)
+PASS refuse_if_and_value          refused `fn:if.condition`: only a comparison or other true/false test is translated as the condition (SQLite reads any value as one, PostgreSQL does not)
+PASS case_folding_ascii_and_null  same
+       -> SELECT UPPER("email"), LOWER("email"), UPPER("city"), UPPER(''), LOWER(NULL) FROM "users"
 PASS refuse_random                refused `fn:random`: no verified mapping for this function on PostgreSQL yet
 PASS refuse_typeof                refused `fn:typeof`: no verified mapping for this function on PostgreSQL yet
 PASS strftime_formats             same
@@ -195,7 +244,7 @@ PASS refuse_substr_column_start   refused `fn:substr.args`: SQLite counts a star
 PASS refuse_or_replace_no_schema  refused `replace_into`: REPLACE INTO deletes conflicting rows; this target has no such statement. It can be written as an upsert only when the schema states the table's complete column list and exactly one unique key
 PASS ir_glob                      not in IR `binary_operator`: Glob (JSON/array/regex/bitwise operators are not in the IR)
 
-MATRIX (construct, tier) from 84 passing translated cases:
+MATRIX (construct, tier) from 100 passing translated cases:
   bitwise                      conditional
   cast.to_integer              conditional
   cast.to_text                 conditional
@@ -214,14 +263,17 @@ MATRIX (construct, tier) from 84 passing translated cases:
   fn:date.unixepoch            conditional
   fn:date.weekday              conditional
   fn:datetime                  conditional
+  fn:if                        exact
+  fn:iif                       exact
   fn:julianday                 conditional
   fn:length                    exact
-  fn:lower                     exact
+  fn:lower                     conditional
   fn:ltrim                     exact
   fn:max                       exact
   fn:min                       exact
   fn:now                       conditional
   fn:now                       exact
+  fn:quote                     emulated
   fn:rank                      exact
   fn:replace                   exact
   fn:strftime                  conditional
@@ -231,8 +283,10 @@ MATRIX (construct, tier) from 84 passing translated cases:
   fn:substr                    exact
   fn:sum                       exact
   fn:time                      conditional
+  fn:unhex                     exact
   fn:unixepoch                 conditional
-  fn:upper                     exact
+  fn:upper                     conditional
+  fn:zeroblob                  exact
   ilike                        exact
   insert_ignore                conditional
   join:inner_join              exact

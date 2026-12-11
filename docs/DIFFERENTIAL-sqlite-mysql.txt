@@ -1,4 +1,4 @@
-sqlite 3.54.1 -> mysql 8.4.11; cases=44
+sqlite 3.54.1 -> mysql 8.4.11; cases=59
 PASS date_column                  same
        -> SELECT `id`, DATE_FORMAT(CAST(`d` AS DATE), '%Y-%m-%d'), DATE_FORMAT(CAST(`ts` AS DATE), '%Y-%m-%d'), DATE_FORMAT(CAST(`txt` AS DATE), '%Y-%m-%d'), DATE_FORMAT(DATE_ADD(DATE_ADD(DATE_SUB(CAST(`d` AS DATE), INTERVAL DAYOFMONTH(CAST(`d` AS DATE)) - 1 DAY), INTERVAL 1 MONTH), INTERVAL DAYOFMONTH(CAST(`d` AS DATE)) - 1 DAY), '%Y-%m-%d'), DATE_FORMAT(DATE_ADD(DATE_SUB(CAST(`ts` AS DATE), INTERVAL DAYOFMONTH(CAST(`ts` AS DATE)) - 1 DAY), INTERVAL -1 DAY), '%Y-%m-%d'), DATE_FORMAT(DATE_ADD(CAST(`txt` AS DATE), INTERVAL MOD(8 - DAYOFWEEK(CAST(`txt` AS DATE)), 7) DAY), '%Y-%m-%d') FROM `events`
 PASS datetime_column              same
@@ -33,6 +33,31 @@ PASS datetime_start_of_modifier   same
        -> SELECT `id`, DATE_FORMAT(CAST(CAST(CAST('2024-02-29 13:14:15' AS DATETIME) AS DATE) AS DATETIME), '%Y-%m-%d %H:%i:%s'), DATE_FORMAT(DATE_SUB(CAST(CAST(CAST('2024-02-29 13:14:15' AS DATETIME) AS DATE) AS DATETIME), INTERVAL DAYOFMONTH(CAST(CAST(CAST('2024-02-29 13:14:15' AS DATETIME) AS DATE) AS DATETIME)) - 1 DAY), '%Y-%m-%d %H:%i:%s'), DATE_FORMAT(DATE_SUB(CAST(CAST(CAST('2024-02-29 13:14:15' AS DATETIME) AS DATE) AS DATETIME), INTERVAL DAYOFYEAR(CAST(CAST(CAST('2024-02-29 13:14:15' AS DATETIME) AS DATE) AS DATETIME)) - 1 DAY), '%Y-%m-%d %H:%i:%s') FROM `users`
 PASS datetime_chained_modifiers   same
        -> SELECT `id`, DATE_FORMAT(DATE_SUB(CAST(CAST(DATE_ADD(DATE_ADD(DATE_SUB(DATE_ADD(CAST('2024-01-31 23:30:00' AS DATETIME), INTERVAL 1 HOUR), INTERVAL DAYOFMONTH(DATE_ADD(CAST('2024-01-31 23:30:00' AS DATETIME), INTERVAL 1 HOUR)) - 1 DAY), INTERVAL 1 MONTH), INTERVAL DAYOFMONTH(DATE_ADD(CAST('2024-01-31 23:30:00' AS DATETIME), INTERVAL 1 HOUR)) - 1 DAY) AS DATE) AS DATETIME), INTERVAL DAYOFMONTH(CAST(CAST(DATE_ADD(DATE_ADD(DATE_SUB(DATE_ADD(CAST('2024-01-31 23:30:00' AS DATETIME), INTERVAL 1 HOUR), INTERVAL DAYOFMONTH(DATE_ADD(CAST('2024-01-31 23:30:00' AS DATETIME), INTERVAL 1 HOUR)) - 1 DAY), INTERVAL 1 MONTH), INTERVAL DAYOFMONTH(DATE_ADD(CAST('2024-01-31 23:30:00' AS DATETIME), INTERVAL 1 HOUR)) - 1 DAY) AS DATE) AS DATETIME)) - 1 DAY), '%Y-%m-%d %H:%i:%s'), DATE_FORMAT(DATE_ADD(DATE_ADD(DATE_SUB(DATE_ADD(DATE_SUB(CAST(CAST(CAST('2024-02-15 10:00:00' AS DATETIME) AS DATE) AS DATETIME), INTERVAL DAYOFMONTH(CAST(CAST(CAST('2024-02-15 10:00:00' AS DATETIME) AS DATE) AS DATETIME)) - 1 DAY), INTERVAL -1 SECOND), INTERVAL DAYOFMONTH(DATE_ADD(DATE_SUB(CAST(CAST(CAST('2024-02-15 10:00:00' AS DATETIME) AS DATE) AS DATETIME), INTERVAL DAYOFMONTH(CAST(CAST(CAST('2024-02-15 10:00:00' AS DATETIME) AS DATE) AS DATETIME)) - 1 DAY), INTERVAL -1 SECOND)) - 1 DAY), INTERVAL 1 MONTH), INTERVAL DAYOFMONTH(DATE_ADD(DATE_SUB(CAST(CAST(CAST('2024-02-15 10:00:00' AS DATETIME) AS DATE) AS DATETIME), INTERVAL DAYOFMONTH(CAST(CAST(CAST('2024-02-15 10:00:00' AS DATETIME) AS DATE) AS DATETIME)) - 1 DAY), INTERVAL -1 SECOND)) - 1 DAY), '%Y-%m-%d %H:%i:%s') FROM `users`
+PASS likely_hints                 same
+       -> SELECT `id`, (`id`), (`id` + 1) * 2 FROM `users` WHERE (`id` > 0)
+PASS iif_if                       same
+       -> SELECT `id`, CASE WHEN `d` IS NULL THEN 'none' ELSE 'some' END, CASE WHEN `id` > 1 THEN `id` ELSE 0 END, CASE WHEN NULL THEN 1 ELSE 2 END, CASE WHEN `txt` THEN 1 ELSE 0 END FROM `events`
+PASS total_rows                   same
+       -> SELECT COALESCE(SUM((`id`) + 0e0), 0e0), COALESCE(SUM(DISTINCT (`id`) + 0e0), 0e0) FROM `events`
+PASS total_no_rows                same
+       -> SELECT COALESCE(SUM((`id`) + 0e0), 0e0) FROM `events` WHERE `id` > 100
+PASS unicode_literal              same
+       -> SELECT `id`, NULLIF(CAST(CONV(CONCAT('0', HEX(CONVERT(LEFT('A', 1) USING utf32))), 16, 10) AS UNSIGNED), 0), NULLIF(CAST(CONV(CONCAT('0', HEX(CONVERT(LEFT('', 1) USING utf32))), 16, 10) AS UNSIGNED), 0) FROM `users`
+PASS hex_literal                  same
+       -> SELECT `id`, COALESCE(HEX(CONVERT('Az' USING utf8mb4)), ''), COALESCE(HEX(CONVERT('' USING utf8mb4)), '') FROM `users`
+PASS unicode_text                 same
+       -> SELECT `id`, NULLIF(CAST(CONV(CONCAT('0', HEX(CONVERT(LEFT(`txt`, 1) USING utf32))), 16, 10) AS UNSIGNED), 0), NULLIF(CAST(CONV(CONCAT('0', HEX(CONVERT(LEFT('', 1) USING utf32))), 16, 10) AS UNSIGNED), 0), NULLIF(CAST(CONV(CONCAT('0', HEX(CONVERT(LEFT(' ', 1) USING utf32))), 16, 10) AS UNSIGNED), 0), NULLIF(CAST(CONV(CONCAT('0', HEX(CONVERT(LEFT('é', 1) USING utf32))), 16, 10) AS UNSIGNED), 0), NULLIF(CAST(CONV(CONCAT('0', HEX(CONVERT(LEFT('😀x', 1) USING utf32))), 16, 10) AS UNSIGNED), 0) FROM `events`
+PASS hex_text                     same
+       -> SELECT `id`, COALESCE(HEX(CONVERT(`txt` USING utf8mb4)), ''), COALESCE(HEX(CONVERT('' USING utf8mb4)), ''), COALESCE(HEX(CONVERT(' a ' USING utf8mb4)), ''), COALESCE(HEX(CONVERT('é😀' USING utf8mb4)), '') FROM `events`
+PASS char_literals                same
+       -> SELECT `id`, CONVERT(0x41 USING utf8mb4), CONVERT(0x4869C3A9F09F9880 USING utf8mb4), CONVERT(0x20 USING utf8mb4) FROM `users`
+PASS concat_text                  same
+       -> SELECT `id`, CONCAT_WS('', `txt`, '-', `txt`), CONCAT_WS('', `txt`), CONCAT_WS('', '', 'é😀 ') FROM `events`
+PASS refuse_concat_number         refused `fn:concat`: the source's concat() ignores NULLs and formats non-text values its own way; MySQL CONCAT() returns NULL if any argument is NULL
+PASS refuse_unicode_number        refused `fn:unicode.operand`: only a string literal or a column the schema says is text is translated (SQLite reads a number as its text, MySQL does not)
+PASS refuse_hex_number            refused `fn:hex.operand`: only a string literal or a column the schema says is text is translated (SQLite reads a number as its text, MySQL does not)
+PASS refuse_char_column           refused `fn:char.args`: only literal code points from 1 to U+10FFFF that are not surrogates are translated
+PASS refuse_char_zero             refused `fn:char.args`: only literal code points from 1 to U+10FFFF that are not surrogates are translated
 PASS refuse_datetime_operand      refused `fn:datetime.operand`: only 'now', a column, or a literal date from year 1000 with no time zone, is verified on MySQL/MariaDB
 PASS refuse_datetime_modifier     refused `fn:datetime.modifier`: on MySQL/MariaDB only up to three literal modifiers ('+N days', months or years, 'start of day', 'start of month', 'start of year' or 'weekday N', and in datetime(), time(), unixepoch(), julianday() and strftime() also hours, minutes or seconds) are verified
 PASS time_literal                 same

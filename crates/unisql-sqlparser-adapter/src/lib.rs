@@ -2881,6 +2881,37 @@ fn function(f: sp::Function) -> R<Expr> {
             _ => {}
         }
     }
+    // SQLite `like(p, x[, e])` is `x LIKE p [ESCAPE e]`.
+    if rules().name == "sqlite"
+        && name == "like"
+        && matches!(out.len(), 2 | 3)
+        && !distinct
+        && !star
+        && filter.is_none()
+        && over.is_none()
+        && agg_order.is_empty()
+        && out.iter().all(|a| matches!(a, FunctionArg::Expr(_)))
+    {
+        add_note(
+            "like",
+            "the source LIKE is ASCII case-insensitive only while its connection setting is at the default",
+            Allowance::LikeCaseSensitivityIsConnectionSetting,
+        );
+        let mut it = out.into_iter().filter_map(|a| match a {
+            FunctionArg::Expr(e) => Some(Box::new(e)),
+            _ => None,
+        });
+        let (Some(pattern), Some(operand)) = (it.next(), it.next()) else {
+            return no("function_argument", "arguments of like()");
+        };
+        return Ok(Expr::Like {
+            expr: operand,
+            pattern,
+            negated: false,
+            case_insensitive: true,
+            escape: it.next(),
+        });
+    }
     if rules().name == "sqlite" {
         match name.as_str() {
             "ifnull" => name = "coalesce".to_string(),

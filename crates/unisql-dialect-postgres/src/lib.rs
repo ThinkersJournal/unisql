@@ -3,7 +3,7 @@
 
 use unisql_core::ast::*;
 use unisql_core::report::{Allowance, ParamBinding, Tier, Untranslatable};
-use unisql_core::target::{Ctx, PORTABLE_FUNCTIONS, generic_call_ordered};
+use unisql_core::target::{Ctx, Escape, PORTABLE_FUNCTIONS, generic_call_ordered};
 use unisql_core::{Read, ReadError, Target};
 
 type R<T> = Result<T, Untranslatable>;
@@ -426,6 +426,32 @@ impl Target for Postgres {
         "postgres"
     }
 
+    fn like(
+        &self,
+        lhs: &str,
+        rhs: &str,
+        negated: bool,
+        ci: bool,
+        esc: Escape<'_>,
+        ctx: &mut Ctx,
+    ) -> R<String> {
+        ctx.note(if ci { "ilike" } else { "like" }, Tier::Exact, "", None)?;
+        // SQLite's LIKE folds ASCII letters only; ILIKE folds only those under the C collation.
+        let lhs = if ci && ctx.source == "sqlite" {
+            format!("({lhs}) COLLATE \"C\"")
+        } else {
+            lhs.to_string()
+        };
+        let kw = if ci { "ILIKE" } else { "LIKE" };
+        let not = if negated { "NOT " } else { "" };
+        let tail = match esc {
+            Escape::Default => String::new(),
+            Escape::None => " ESCAPE ''".to_string(),
+            Escape::Custom(c) => format!(" ESCAPE {c}"),
+        };
+        Ok(format!("{lhs} {not}{kw} {rhs}{tail}"))
+    }
+
     fn create_table(&self, t: &CreateTable, ctx: &mut Ctx) -> R<String> {
         create::create_table(self, t, ctx)
     }
@@ -440,6 +466,23 @@ impl Target for Postgres {
                 "SQLite counts a start below 1 and a negative length its own way; only a literal start >= 1 and a literal length >= 0 are mapped",
                 &["use a literal start >= 1 and a literal length >= 0"],
             ));
+        }
+        if ctx.source == "sqlite" && matches!(n, "lower" | "upper") && args.len() == 1 {
+            if matches!(f.args.first(), Some(FunctionArg::Expr(e)) if ctx.scopes.is_non_text_column(e))
+            {
+                return Err(ctx.refuse(
+                    &format!("fn:{n}.non_text"),
+                    "PostgreSQL has this function for text only; SQLite also takes numbers",
+                    &["cast the column to text, stating the form you want"],
+                ));
+            }
+            ctx.note(
+                format!("fn:{n}"),
+                Tier::Conditional,
+                "SQLite folds ASCII only; PostgreSQL also folds other letters",
+                Some(Allowance::AsciiOnlyCaseFolding),
+            )?;
+            return Ok(format!("{}({})", n.to_uppercase(), args[0]));
         }
         if ctx.source != "postgres" {
             // MySQL/MariaDB date and time functions with a verified PostgreSQL spelling.
@@ -547,6 +590,165 @@ impl Target for Postgres {
                     return Ok(format!(
                         "(CAST({} AS DATE) - CAST({} AS DATE))",
                         args[0], args[1]
+                    ));
+                }
+                // SQLite's planner hints return their argument.
+                "likely" | "unlikely" if ctx.source == "sqlite" && args.len() == 1 => {
+                    ctx.note(
+                        format!("fn:{n}"),
+                        Tier::Exact,
+                        "a planner hint: the argument",
+                        None,
+                    )?;
+                    return Ok(format!("({})", args[0]));
+                }
+                // SQLite takes any value as a condition, PostgreSQL only a boolean.
+                "iif" | "if"
+                    if ctx.source == "sqlite"
+                        && args.len() == 3
+                        && matches!(f.args.first(), Some(FunctionArg::Expr(c)) if is_condition(c)) =>
+                {
+                    ctx.note(format!("fn:{n}"), Tier::Exact, "-> CASE WHEN", None)?;
+                    return Ok(format!(
+                        "CASE WHEN {} THEN {} ELSE {} END",
+                        args[0], args[1], args[2]
+                    ));
+                }
+                "iif" | "if" if ctx.source == "sqlite" && args.len() == 3 => {
+                    return Err(ctx.refuse(
+                        &format!("fn:{n}.condition"),
+                        "only a comparison or other true/false test is translated as the condition (SQLite reads any value as one, PostgreSQL does not)",
+                        &["compare the value, e.g. x <> 0"],
+                    ));
+                }
+                // SQLite total() is a floating-point sum that is 0.0, not NULL, over no values.
+                "total" if ctx.source == "sqlite" && args.len() == 1 && f.over.is_none() => {
+                    ctx.note(
+                        "fn:total",
+                        Tier::Emulated,
+                        "-> COALESCE(SUM(CAST(x AS DOUBLE PRECISION)), 0): a double, 0 over no values",
+                        None,
+                    )?;
+                    let distinct = if f.distinct { "DISTINCT " } else { "" };
+                    return Ok(format!(
+                        "COALESCE(SUM({distinct}CAST({} AS DOUBLE PRECISION)), 0)",
+                        args[0]
+                    ));
+                }
+                // ascii('') is 0, and no other text starts with code point 0.
+                "unicode" if ctx.source == "sqlite" && args.len() == 1 && text_operand(ctx, f) => {
+                    ctx.note("fn:unicode", Tier::Emulated, "-> NULLIF(ASCII(s), 0)", None)?;
+                    return Ok(format!("NULLIF(ASCII({}), 0)", args[0]));
+                }
+                "hex" if ctx.source == "sqlite" && args.len() == 1 && text_operand(ctx, f) => {
+                    ctx.note(
+                        "fn:hex",
+                        Tier::Emulated,
+                        "-> the UTF-8 bytes in uppercase hex, '' for NULL",
+                        None,
+                    )?;
+                    return Ok(format!(
+                        "COALESCE(UPPER(ENCODE(CONVERT_TO({}, 'UTF8'), 'hex')), '')",
+                        args[0]
+                    ));
+                }
+                // Not PostgreSQL's quote_literal(): that writes E'..' for a backslash.
+                "quote" if ctx.source == "sqlite" && args.len() == 1 && text_operand(ctx, f) => {
+                    ctx.note(
+                        "fn:quote",
+                        Tier::Emulated,
+                        "-> the text in single quotes with each quote doubled, 'NULL' for NULL",
+                        None,
+                    )?;
+                    return Ok(format!(
+                        "COALESCE('''' || REPLACE({}, '''', '''''') || '''', 'NULL')",
+                        args[0]
+                    ));
+                }
+                "unicode" | "hex" | "quote" if ctx.source == "sqlite" && args.len() == 1 => {
+                    return Err(ctx.refuse(
+                        &format!("fn:{n}.operand"),
+                        "only a string literal or a column the schema says is text is translated (SQLite treats a number differently)",
+                        &["pass a Schema that says the column is text"],
+                    ));
+                }
+                // SQLite unhex() is NULL for text that is not hex, where DECODE fails.
+                "unhex" if ctx.source == "sqlite" && args.len() == 1 => {
+                    let hex = match f.args.first() {
+                        Some(FunctionArg::Expr(Expr::Literal(Literal::String(s))))
+                            if s.len() % 2 == 0 && s.bytes().all(|b| b.is_ascii_hexdigit()) =>
+                        {
+                            s
+                        }
+                        _ => {
+                            return Err(ctx.refuse(
+                                "fn:unhex.args",
+                                "only a literal of an even number of hex digits is translated",
+                                &["use a literal of hex digit pairs"],
+                            ));
+                        }
+                    };
+                    ctx.note(
+                        "fn:unhex",
+                        Tier::Exact,
+                        "a literal of hex digit pairs",
+                        None,
+                    )?;
+                    return Ok(format!("DECODE('{hex}', 'hex')"));
+                }
+                "zeroblob" if ctx.source == "sqlite" && args.len() == 1 => {
+                    let Some(len) = unisql_core::target::literal_count(f, 0)
+                        .and_then(|n| u32::try_from(n).ok())
+                        .filter(|n| *n <= 1_000_000)
+                    else {
+                        return Err(ctx.refuse(
+                            "fn:zeroblob.args",
+                            "only a literal length from 0 to 1000000 is translated",
+                            &["use a literal length"],
+                        ));
+                    };
+                    ctx.note("fn:zeroblob", Tier::Exact, "a literal length", None)?;
+                    return Ok(format!("DECODE(REPEAT('00', {len}), 'hex')"));
+                }
+                // SQLite char(n, ..) of literal code points.
+                "char" if ctx.source == "sqlite" && !args.is_empty() => {
+                    let points: Option<Vec<String>> = (0..f.args.len())
+                        .map(|i| {
+                            unisql_core::target::literal_count(f, i)
+                                .and_then(|n| u32::try_from(n).ok())
+                                .and_then(char::from_u32)
+                                .filter(|c| *c != '\0')
+                                .map(|c| format!("CHR({})", u32::from(c)))
+                        })
+                        .collect();
+                    let Some(points) = points else {
+                        return Err(ctx.refuse(
+                            "fn:char.args",
+                            "only literal code points from 1 to U+10FFFF that are not surrogates are translated",
+                            &["use literal code points"],
+                        ));
+                    };
+                    ctx.note("fn:char", Tier::Exact, "literal code points", None)?;
+                    return Ok(format!("({})", points.join(" || ")));
+                }
+                // Both skip NULL arguments. Only text: a boolean or a double is written
+                // differently by the two.
+                "concat"
+                    if ctx.source == "sqlite" && !f.args.is_empty() && text_operand(ctx, f) =>
+                {
+                    ctx.note(
+                        "fn:concat.text",
+                        Tier::Exact,
+                        "every argument is text",
+                        None,
+                    )?;
+                    return Ok(format!("CONCAT({})", args.join(", ")));
+                }
+                "concat" if ctx.source == "sqlite" => {
+                    return Err(ctx.refuse(
+                        "fn:concat",
+                        "only string literals and columns the schema says are text are translated: SQLite and PostgreSQL write other values differently",
+                        &["pass a Schema that says the columns are text"],
                     ));
                 }
                 "concat_ws" if args.len() >= 2 => {
@@ -794,5 +996,42 @@ impl Target for Postgres {
         } else {
             " NULLS LAST".to_string()
         })
+    }
+}
+
+/// Every argument is a string literal or a column the schema says is text.
+fn text_operand(ctx: &Ctx, f: &Function) -> bool {
+    f.args.iter().all(|a| match a {
+        FunctionArg::Expr(e @ Expr::Column(_)) => ctx.scopes.is_text_column(e),
+        FunctionArg::Expr(Expr::Literal(Literal::String(_))) => true,
+        _ => false,
+    })
+}
+
+/// The expression is boolean by its shape, whatever its columns hold.
+fn is_condition(e: &Expr) -> bool {
+    match e {
+        Expr::Binary { op, left, right } => match op {
+            BinaryOp::Eq
+            | BinaryOp::NotEq
+            | BinaryOp::Lt
+            | BinaryOp::LtEq
+            | BinaryOp::Gt
+            | BinaryOp::GtEq => true,
+            BinaryOp::And | BinaryOp::Or => is_condition(left) && is_condition(right),
+            _ => false,
+        },
+        Expr::Unary {
+            op: UnaryOp::Not,
+            expr,
+        }
+        | Expr::Nested(expr) => is_condition(expr),
+        Expr::IsNull { .. }
+        | Expr::InList { .. }
+        | Expr::InSubquery { .. }
+        | Expr::Between { .. }
+        | Expr::Like { .. }
+        | Expr::Exists { .. } => true,
+        _ => false,
     }
 }

@@ -499,6 +499,19 @@ fn cases() -> Vec<Case> {
             "SELECT id FROM users WHERE name NOT LIKE '%A%'",
             &like,
         ),
+        c(
+            "like_function",
+            "SELECT id, like('A%', name), like('eve!_x', name, '!'), NOT like('%a%', name) FROM users",
+            &like,
+        ),
+        p(
+            c(
+                "like_function_params",
+                "SELECT id FROM users WHERE like(?, name) AND id <> ?",
+                &like,
+            ),
+            vec![Param::Text("%A%"), Param::Int(1)],
+        ),
         // ---- function renames and mappings
         c(
             "ifnull_coalesce",
@@ -665,6 +678,218 @@ fn cases() -> Vec<Case> {
                 &[A::DateAsText],
             ),
             Expect::Refused("temporal_arithmetic"),
+        ),
+        exp(
+            c("refuse_scalar_min", "SELECT min(id, 3) FROM users", COLL),
+            Expect::Refused("fn:min.scalar"),
+        ),
+        exp(
+            c("refuse_scalar_max", "SELECT max(id, 3, 5) FROM users", COLL),
+            Expect::Refused("fn:max.scalar"),
+        ),
+        exp(
+            c(
+                "upper_needs_allowance",
+                "SELECT upper(name) FROM users",
+                &[],
+            ),
+            Expect::NeedsAllowance(A::AsciiOnlyCaseFolding),
+        ),
+        exp(
+            c(
+                "lower_needs_allowance",
+                "SELECT lower(name) FROM users",
+                &[],
+            ),
+            Expect::NeedsAllowance(A::AsciiOnlyCaseFolding),
+        ),
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_upper_non_text", "SELECT upper(n) FROM kv", &[]),
+                Expect::Refused("fn:upper.non_text"),
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_lower_non_text", "SELECT lower(n) FROM kv", &[]),
+                Expect::Refused("fn:lower.non_text"),
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "concat_text",
+                "SELECT key, concat(value, '-', key), concat(value), concat('', 'é😀 ') FROM kv",
+                &[],
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_concat_number", "SELECT concat(n, 'x') FROM kv", &[]),
+                Expect::Refused("fn:concat"),
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "likely_hints",
+                "SELECT key, likely(n), unlikely(n + 1) * 2 FROM kv WHERE likely(n IS NOT NULL)",
+                &[],
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "total_rows",
+                "SELECT total(n), total(DISTINCT n) FROM kv",
+                &[],
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "total_no_rows",
+                "SELECT total(n) FROM kv WHERE key = 'no such key'",
+                &[],
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "unicode_text",
+                "SELECT key, unicode(value), unicode(''), unicode(' '), unicode('é'), unicode('😀x') FROM kv",
+                &[],
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "hex_text",
+                "SELECT key, hex(value), hex(''), hex(' a '), hex('é😀') FROM kv",
+                &[],
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "quote_text",
+                "SELECT key, quote(value), quote(''), quote('it''s'), quote('a\\b'), quote('é😀') FROM kv",
+                &[],
+            )
+        },
+        c(
+            "quote_literal_text",
+            "SELECT id, quote('o''k') FROM users",
+            &[],
+        ),
+        c(
+            "unhex_literals",
+            "SELECT id, length(unhex('')), unhex('00ff') = x'00FF', unhex('C3A9') = x'C3A9', unhex('00') = x'01', length(unhex('00ff00')) FROM users",
+            &[],
+        ),
+        c(
+            "zeroblob_literals",
+            "SELECT id, length(zeroblob(0)), zeroblob(1) = x'00', zeroblob(3) = x'000000', zeroblob(1) = x'0000', length(zeroblob(5)) FROM users",
+            &[],
+        ),
+        exp(
+            c("refuse_quote_number", "SELECT quote(1) FROM users", &[]),
+            Expect::Refused("fn:quote.operand"),
+        ),
+        exp(
+            c("refuse_unhex_odd", "SELECT unhex('abc') FROM users", &[]),
+            Expect::Refused("fn:unhex.args"),
+        ),
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_unhex_column", "SELECT unhex(value) FROM kv", &[]),
+                Expect::Refused("fn:unhex.args"),
+            )
+        },
+        exp(
+            c(
+                "refuse_zeroblob_column",
+                "SELECT zeroblob(id) FROM users",
+                &[],
+            ),
+            Expect::Refused("fn:zeroblob.args"),
+        ),
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "char_literals",
+                "SELECT key, char(65), char(72, 105, 233, 128512), char(32) FROM kv",
+                &[],
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_unicode_number", "SELECT unicode(n) FROM kv", &[]),
+                Expect::Refused("fn:unicode.operand"),
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_hex_number", "SELECT hex(255) FROM kv", &[]),
+                Expect::Refused("fn:hex.operand"),
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_char_column", "SELECT char(n) FROM kv", &[]),
+                Expect::Refused("fn:char.args"),
+            )
+        },
+        Case {
+            schema: Some(kv_schema()),
+            ..exp(
+                c("refuse_char_zero", "SELECT char(0) FROM kv", &[]),
+                Expect::Refused("fn:char.args"),
+            )
+        },
+        c(
+            "iif_if",
+            "SELECT id, iif(id > 1, 'more', 'one'), if(id = 1 OR NOT (id < 3), id, 0), iif(id IS NULL, 1, 2), iif(id IN (1, 2) AND id BETWEEN 2 AND 3, 1, 0) FROM users",
+            &[],
+        ),
+        Case {
+            schema: Some(kv_schema()),
+            ..c(
+                "iif_null_condition",
+                "SELECT key, iif(n > 0, 'positive', 'other'), iif(value LIKE 'a%', 1, 0) FROM kv",
+                &[A::LikeCaseSensitivityIsConnectionSetting],
+            )
+        },
+        exp(
+            c(
+                "refuse_iif_value_condition",
+                "SELECT iif(id, 1, 0) FROM users",
+                &[],
+            ),
+            Expect::Refused("fn:iif.condition"),
+        ),
+        exp(
+            c(
+                "refuse_if_and_value",
+                "SELECT if(id > 0 AND id, 1, 0) FROM users",
+                &[],
+            ),
+            Expect::Refused("fn:if.condition"),
+        ),
+        // No divergence case: this suite's PostgreSQL has the C locale, which folds ASCII only, as
+        // SQLite does. Under en_US.utf8 (PostgreSQL 16, run by hand) upper('é') is 'É' and
+        // lower('Σ') is 'σ', where SQLite returns both unchanged.
+        c(
+            "case_folding_ascii_and_null",
+            "SELECT upper(email), lower(email), upper(city), upper(''), lower(NULL) FROM users",
+            &[A::AsciiOnlyCaseFolding],
         ),
         exp(
             c("refuse_random", "SELECT random()", &[]),
