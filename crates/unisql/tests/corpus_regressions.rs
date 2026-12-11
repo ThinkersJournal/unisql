@@ -19,11 +19,14 @@ fn not_in_ir(sql: &str, source: &str, want: &str) {
 
 #[test]
 fn update_low_priority_is_not_read_as_a_table_named_low_priority() {
-    not_in_ir(
+    let t = translate(
         "UPDATE LOW_PRIORITY users SET score = 0 WHERE id = ?",
         "mysql",
-        "update_option",
-    );
+        "postgres",
+        &all(),
+    )
+    .unwrap();
+    assert!(t.sql.starts_with("UPDATE \"users\" SET"), "{}", t.sql);
     not_in_ir(
         "UPDATE IGNORE users SET score = 0 WHERE id = ?",
         "mysql",
@@ -37,6 +40,32 @@ fn update_low_priority_is_not_read_as_a_table_named_low_priority() {
         &all(),
     );
     assert!(t.is_ok(), "{t:?}");
+}
+
+#[test]
+fn scheduling_modifiers_on_data_changes_need_the_hint_allowance() {
+    for sql in [
+        "INSERT LOW_PRIORITY INTO kv (k, v) VALUES (?, 1)",
+        "INSERT HIGH_PRIORITY INTO kv (k, v) VALUES (?, 1)",
+        "UPDATE /* x */ low_priority kv SET v = 1",
+        "UPDATE LOW_PRIORITY kv AS a SET v = 1",
+        "DELETE LOW_PRIORITY QUICK FROM kv WHERE k = ?",
+        "DELETE\nQUICK FROM kv WHERE k = ?",
+    ] {
+        let t = translate(sql, "mysql", "postgres", &all());
+        assert!(t.is_ok(), "{sql}: {t:?}");
+        let strict = translate(sql, "mysql", "postgres", &Options::default());
+        assert!(strict.is_err(), "{sql}: {strict:?}");
+    }
+    // These change what the statement does.
+    for sql in [
+        "INSERT DELAYED INTO kv (k, v) VALUES (?, 1)",
+        "UPDATE LOW_PRIORITY IGNORE kv SET v = 1",
+        "DELETE QUICK IGNORE FROM kv WHERE k = ?",
+    ] {
+        let t = translate(sql, "mysql", "postgres", &all());
+        assert!(t.is_err(), "{sql}: {t:?}");
+    }
 }
 
 #[test]

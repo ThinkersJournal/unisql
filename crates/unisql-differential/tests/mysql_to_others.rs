@@ -715,6 +715,22 @@ line" FROM users WHERE name <> "nobody""#,
         "SELECT id FROM users FORCE INDEX (PRIMARY) WHERE id > 1 ORDER BY id",
         &[A::OptimizerHintDropped, A::TextCollation],
     ));
+    v.push(after(
+        c_only(
+            "update_low_priority",
+            "UPDATE LOW_PRIORITY orders SET amount = amount + 1 WHERE id > 1",
+            &[A::OptimizerHintDropped],
+        ),
+        "SELECT id, amount FROM orders ORDER BY id",
+    ));
+    v.push(after(
+        c_only(
+            "delete_quick",
+            "DELETE LOW_PRIORITY QUICK FROM orders WHERE amount < 100",
+            &[A::OptimizerHintDropped],
+        ),
+        "SELECT id FROM orders ORDER BY id",
+    ));
     if matches!(dir, Dir::MysqlToSqlite) {
         v.push(exp(
             c("refuse_year_literal", "SELECT YEAR('2024-05-06')"),

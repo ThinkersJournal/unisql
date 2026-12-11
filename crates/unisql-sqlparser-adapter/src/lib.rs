@@ -235,6 +235,19 @@ pub fn read(sql: &str, rules: &'static Rules) -> R<Read> {
         } else {
             sql
         };
+        let unprioritized;
+        let sql = if rules.name == "mysql" {
+            match without_dml_priority(sql, d.as_ref()) {
+                Some(s) => {
+                    drop_hint("dml_priority");
+                    unprioritized = s;
+                    unprioritized.as_str()
+                }
+                None => sql,
+            }
+        } else {
+            sql
+        };
         let mut stmts =
             Parser::parse_sql(d.as_ref(), sql).map_err(|e| ReadError::Syntax(e.to_string()))?;
         if stmts.len() != 1 {
@@ -250,6 +263,55 @@ pub fn read(sql: &str, rules: &'static Rules) -> R<Read> {
         stmt,
         notes: cx.notes,
     })
+}
+
+/// `sql` without the MySQL modifiers that only schedule a data change (`LOW_PRIORITY`,
+/// `HIGH_PRIORITY`, `QUICK`), where they follow its leading verb; `None` when there is none. The
+/// parser reads most of them as a table name or not at all. `IGNORE` and `DELAYED` change what the
+/// statement does and are left for the reader to refuse.
+fn without_dml_priority(sql: &str, dialect: &dyn sqlparser::dialect::Dialect) -> Option<String> {
+    use sqlparser::tokenizer::{Token, Tokenizer};
+    let tokens = Tokenizer::new(dialect, sql).tokenize_with_location().ok()?;
+    let mut words = tokens
+        .iter()
+        .filter(|t| !matches!(t.token, Token::Whitespace(_)));
+    let verb = match &words.next()?.token {
+        Token::Word(w) if w.quote_style.is_none() => w.value.to_ascii_lowercase(),
+        _ => return None,
+    };
+    let modifiers: &[&str] = match verb.as_str() {
+        "insert" => &["low_priority", "high_priority"],
+        "replace" | "update" => &["low_priority"],
+        "delete" => &["low_priority", "quick"],
+        _ => return None,
+    };
+    let line_starts: Vec<usize> = std::iter::once(0)
+        .chain(
+            sql.chars()
+                .enumerate()
+                .filter(|(_, c)| *c == '\n')
+                .map(|(i, _)| i + 1),
+        )
+        .collect();
+    let mut chars: Vec<char> = sql.chars().collect();
+    let mut found = false;
+    for t in words {
+        let word = match &t.token {
+            Token::Word(w)
+                if w.quote_style.is_none()
+                    && modifiers.iter().any(|m| w.value.eq_ignore_ascii_case(m)) =>
+            {
+                &w.value
+            }
+            _ => break,
+        };
+        let line = usize::try_from(t.span.start.line).ok()?.checked_sub(1)?;
+        let col = usize::try_from(t.span.start.column).ok()?.checked_sub(1)?;
+        let at = line_starts.get(line)? + col;
+        chars.get_mut(at..at + word.len())?.fill(' ');
+        found = true;
+    }
+    found.then(|| chars.into_iter().collect())
 }
 
 /// `sql` with each `||` operator token replaced by ` OR `; `None` when there is none (or the text does
