@@ -695,6 +695,21 @@ line" FROM users WHERE name <> "nobody""#,
             "SELECT id, name, city FROM users WHERE id = 9",
         ));
     }
+    v.push(c_only(
+        "select_straight_join",
+        "SELECT STRAIGHT_JOIN u.id, o.id FROM users u JOIN orders o ON o.user_id = u.id ORDER BY u.id, o.id",
+        &[A::OptimizerHintDropped, A::TextCollation],
+    ));
+    v.push(c_only(
+        "straight_join_operator",
+        "SELECT u.id, o.id FROM users u STRAIGHT_JOIN orders o ON o.user_id = u.id ORDER BY u.id, o.id",
+        &[A::OptimizerHintDropped, A::TextCollation],
+    ));
+    v.push(c_only(
+        "index_hint",
+        "SELECT id FROM users FORCE INDEX (PRIMARY) WHERE id > 1 ORDER BY id",
+        &[A::OptimizerHintDropped, A::TextCollation],
+    ));
     if matches!(dir, Dir::MysqlToSqlite) {
         v.push(exp(
             c("refuse_year_literal", "SELECT YEAR('2024-05-06')"),

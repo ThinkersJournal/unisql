@@ -259,10 +259,10 @@ Statements listed: 117. Example forms: 160.
 | SELECT | inner join | `SELECT t.a FROM t JOIN u ON t.a = u.a` | refused | refused | refused |
 | SELECT | left join | `SELECT t.a FROM t LEFT JOIN u ON t.a = u.a` | refused | refused | refused |
 | SELECT | right join | `SELECT t.a FROM t RIGHT JOIN u ON t.a = u.a` | refused | refused | refused |
-| SELECT | STRAIGHT_JOIN | `SELECT t.a FROM t STRAIGHT_JOIN u ON t.a = u.a` | not read | not read | not read |
+| SELECT | STRAIGHT_JOIN | `SELECT t.a FROM t STRAIGHT_JOIN u ON t.a = u.a` | refused | refused | refused |
 | SELECT | natural join | `SELECT a FROM t NATURAL JOIN u` | yes | yes | yes |
 | SELECT | cross join | `SELECT t.a FROM t CROSS JOIN u` | yes | yes | yes |
-| SELECT | index hint | `SELECT a FROM t FORCE INDEX (i) WHERE b = 'x'` | not read | not read | not read |
+| SELECT | index hint | `SELECT a FROM t FORCE INDEX (i) WHERE b = 'x'` | refused | refused | refused |
 | SELECT | PARTITION | `SELECT a FROM t PARTITION (p0)` | not read | not read | not read |
 | SELECT | GROUP BY HAVING | `SELECT b, COUNT(*) FROM t GROUP BY b HAVING COUNT(*) > 1` | yes | yes | yes |
 | SELECT | WITH ROLLUP | `SELECT b, COUNT(*) FROM t GROUP BY b WITH ROLLUP` | yes | refused | yes |

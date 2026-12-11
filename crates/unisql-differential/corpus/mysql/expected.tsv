@@ -64,8 +64,8 @@ match_against	fulltext	curated	rejected	ok	not_in_ir:expression	not_in_ir:expres
 for_update	locking	curated	ok	ok	translated	refused:row_lock	translated
 lock_in_share_mode	locking	curated	ok	ok	syntax	syntax	syntax
 for_update_skip_locked	locking	curated	ok	ok	conditional:text_collation	refused:row_lock	conditional:text_collation
-straight_join	join	curated	ok	ok	not_in_ir:select_clause	not_in_ir:select_clause	not_in_ir:select_clause
-use_index	join	curated	ok	ok	not_in_ir:table_option	not_in_ir:table_option	not_in_ir:table_option
+straight_join	join	curated	ok	ok	conditional:optimizer_hint_dropped	conditional:optimizer_hint_dropped	conditional:optimizer_hint_dropped
+use_index	join	curated	ok	ok	conditional:optimizer_hint_dropped	conditional:optimizer_hint_dropped	conditional:optimizer_hint_dropped
 natural_join	join	curated	ok	ok	translated	translated	translated
 join_using	join	curated	ok	ok	translated	translated	translated
 cross_join	join	curated	ok	ok	translated	translated	translated

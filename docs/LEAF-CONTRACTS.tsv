@@ -244,6 +244,8 @@ named_arg	`f(name => value)` calls a function with a named argument. Refused whe
 null_ordering	NULLS FIRST / NULLS LAST places NULLs as stated; the default places NULLs last for ASC and first for DESC.
 null_safe_eq	a <=> b is true when both are NULL or equal, false when exactly one is NULL, never NULL.
 insert_ignore	INSERT IGNORE skips a row whose unique key already exists and inserts the others.
+index_hint	USE, FORCE or IGNORE INDEX on a table does not change which rows a statement reads or changes.
+straight_join	STRAIGHT_JOIN, as a join or after SELECT, returns the rows the same inner join returns without it.
 pipes_as_or	a || b between conditions is logical OR with the lowest precedence (MySQL default sql_mode).
 fn:substr.start_position	SUBSTRING(s, pos[, len]) with pos >= 1 and len >= 0 is the substring from the 1-based pos.
 offset	OFFSET n skips the first n rows of the ordered result.

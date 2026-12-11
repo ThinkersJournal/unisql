@@ -51,7 +51,7 @@ measurements are `docs/{POSTGRESQL,MYSQL,SQLITE}-STATEMENTS.md`.
 4. **`CREATE TABLE` from MySQL, MariaDB and SQLite**, and to PostgreSQL (a first MySQL/MariaDB subset done; their `DATE`, table-level foreign keys and `AUTO_INCREMENT` done; booleans stay refused: `BOOLEAN` is an integer type that takes `TRUE` and other values, and no PostgreSQL column keeps both, so a mapping would change which inserts work; revisit when a consumer asks); timestamps (`timestamp` to MySQL/MariaDB done; SQLite `date` and `timestamp` as canonical text done; `timestamptz` open; `uuid` from PostgreSQL done; SQLite `STRICT` tables to PostgreSQL done, rowid keys included), JSON (`json` to MySQL and SQLite done; `jsonb` open), `CHECK` (foreign keys without actions and one-column comparisons in `CHECK`: done from PostgreSQL).
 5. **Targets that are thin:** SQLite as a target for date arithmetic (`concat()` of text done); MySQL/MariaDB and SQLite as sources
    for functions (SQLite date modifiers: whole days, months, years and start of day, month or year and `weekday N`, chained up to three, to PostgreSQL done; to MySQL/MariaDB in `date`, `datetime`, `time`, `unixepoch`, `julianday` and `strftime` (time modifiers not in `date`), for `'now'`, a literal date or a column (allowance `date_operand_is_canonical`), done; other functions and other modifiers open); upsert from MySQL.
-6. **Unread data statements and clauses:** multi-table `UPDATE`/`DELETE`, index hints, `STRAIGHT_JOIN`, `JSON_TABLE`,
+6. **Unread data statements and clauses:** multi-table `UPDATE`/`DELETE`, index hints and `STRAIGHT_JOIN` (done: left out under an allowance), `JSON_TABLE`,
    `WINDOW` (done for column keys in the select list), `LOCK IN SHARE MODE`, `TABLE`, `VALUES` (done where its column names cannot be referred to, without `ORDER BY`/`LIMIT`).
 7. **Other statements** (`ALTER`, `DROP`, `CREATE INDEX`, views, transaction control): not planned while D6 keeps
    migrations with the caller; listed so the measured gap is not read as an oversight.
@@ -126,8 +126,7 @@ Gaps, by what closing them takes (statement ids in the corpus in parentheses):
 - **Reader, parser-bound (sqlparser 0.63.0 rejects the text):** `7 DIV 2`, `LOCK IN SHARE MODE`,
   `SELECT .. INTO OUTFILE`, `TABLE t`. Upstream issues to file if a consumer needs them.
 - **Reader, dialect-specific and not worth an IR form:** double-quoted strings (`"alice"`, a MySQL
-  default that conflicts with SQL's identifier quoting: needs `ANSI_QUOTES` known), `STRAIGHT_JOIN`,
-  `SQL_CALC_FOUND_ROWS`, index hints, user variables (`@x := ..`), `MATCH .. AGAINST`, `VALUES ROW(..)`
+  default that conflicts with SQL's identifier quoting: needs `ANSI_QUOTES` known), `SQL_CALC_FOUND_ROWS`, user variables (`@x := ..`), `MATCH .. AGAINST`, `VALUES ROW(..)`
   with a column alias list, `LOW_PRIORITY`/`IGNORE`/`QUICK` modifiers.
 - **Statements that are not DML** (`SET`, `SHOW`, `EXPLAIN`, `USE`, transactions, `CALL`,
   `TRUNCATE`): out of scope by design (translation is of DML; DDL and session control stay with the

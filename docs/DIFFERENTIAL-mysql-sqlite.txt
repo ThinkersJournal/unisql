@@ -1,4 +1,4 @@
-mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=123
+mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=126
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -198,6 +198,12 @@ PASS odku_row_alias             same
        -> INSERT INTO "kv" ("k", "v", "n") VALUES ('a', 'al', 7) ON CONFLICT ("k") DO UPDATE SET "v" = COALESCE(EXCLUDED."v", "kv"."v"), "n" = "kv"."n" + EXCLUDED."n"
 PASS delete_join                refused `delete_using`: this target has no multi-table DELETE
 PASS insert_default             refused `insert.default_value`: SQLite has no DEFAULT keyword in VALUES
+PASS select_straight_join       same
+       -> SELECT "u"."id", "o"."id" FROM "users" AS "u" INNER JOIN "orders" AS "o" ON "o"."user_id" = "u"."id" ORDER BY "u"."id", "o"."id"
+PASS straight_join_operator     same
+       -> SELECT "u"."id", "o"."id" FROM "users" AS "u" INNER JOIN "orders" AS "o" ON "o"."user_id" = "u"."id" ORDER BY "u"."id", "o"."id"
+PASS index_hint                 same
+       -> SELECT "id" FROM "users" WHERE "id" > 1 ORDER BY "id"
 PASS refuse_year_literal        refused `fn:date_field.operand`: SQLite reads some values as dates that MySQL does not, so only a column operand is mapped
 PASS date_fields_column         same
        -> SELECT "id", CAST(strftime('%Y', "at") AS INTEGER), CAST(strftime('%m', "at") AS INTEGER), CAST(strftime('%d', "at") AS INTEGER), CAST(strftime('%d', "at") AS INTEGER), ((CAST(strftime('%m', "at") AS INTEGER) + 2) / 3), CAST(strftime('%j', "at") AS INTEGER) FROM "events" ORDER BY "id"
@@ -218,7 +224,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 94 passing translated cases:
+MATRIX (construct, tier) from 97 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -262,6 +268,7 @@ MATRIX (construct, tier) from 94 passing translated cases:
   fn:utc_date                  conditional
   fn:utc_timestamp             conditional
   fn:year                      conditional
+  index_hint                   conditional
   insert_ignore                conditional
   interval_arithmetic          conditional
   join.natural                 exact
@@ -278,6 +285,7 @@ MATRIX (construct, tier) from 94 passing translated cases:
   ordered_comparison           exact
   pipes_as_or                  conditional
   recursive_cte                exact
+  straight_join                conditional
   text_comparison              conditional
   text_comparison              exact
   update_from                  exact
