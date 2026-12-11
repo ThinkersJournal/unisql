@@ -44,6 +44,8 @@ construct	fn:field.text_collation	postgres	16.15	lc_collate=C;schema=none	yes		t
 construct	fn:floor	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::ceil_floor		mariadb
 construct	fn:hour	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::time_fields_literal	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
 construct	fn:hour.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::time_fields_literal	allowance=lenient_cast	mariadb
+construct	fn:last_day	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
+construct	fn:last_day.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	allowance=lenient_cast	mariadb
 construct	fn:left	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::left_right_literal		mariadb
 construct	fn:left.length	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mariadb-to-postgres;test=mariadb-to-postgres::refuse_left_column	LEFT(s, n) with a negative n differs between the engines; only a literal n >= 0 is mapped	mariadb
 construct	fn:locate	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::locate_start	diverges from the strict contract unless accepted: allowance=text_collation	mariadb

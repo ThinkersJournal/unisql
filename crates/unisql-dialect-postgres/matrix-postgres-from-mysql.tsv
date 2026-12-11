@@ -44,6 +44,8 @@ construct	fn:field.text_collation	postgres	16.15	lc_collate=C;schema=none	yes		t
 construct	fn:floor	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mysql-to-postgres;test=mysql-to-postgres::ceil_floor		mysql
 construct	fn:hour	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mysql-to-postgres;test=mysql-to-postgres::time_fields_literal	diverges from the strict contract unless accepted: allowance=lenient_cast	mysql
 construct	fn:hour.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mysql-to-postgres;test=mysql-to-postgres::time_fields_literal	allowance=lenient_cast	mysql
+construct	fn:last_day	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mysql-to-postgres;test=mysql-to-postgres::date_fields	diverges from the strict contract unless accepted: allowance=lenient_cast	mysql
+construct	fn:last_day.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mysql-to-postgres;test=mysql-to-postgres::date_fields	allowance=lenient_cast	mysql
 construct	fn:left	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mysql-to-postgres;test=mysql-to-postgres::left_right_literal		mysql
 construct	fn:left.length	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mysql-to-postgres;test=mysql-to-postgres::refuse_left_column	LEFT(s, n) with a negative n differs between the engines; only a literal n >= 0 is mapped	mysql
 construct	fn:locate	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mysql-to-postgres;test=mysql-to-postgres::locate_start	diverges from the strict contract unless accepted: allowance=text_collation	mysql

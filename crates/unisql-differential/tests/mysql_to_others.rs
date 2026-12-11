@@ -850,8 +850,8 @@ line" FROM users WHERE name <> "nobody""#,
         ));
         v.push(c_only(
             "date_fields_column",
-            "SELECT id, YEAR(at), MONTH(at), DAY(at), DAYOFMONTH(at), QUARTER(at), DAYOFYEAR(at), DAYOFWEEK(at), WEEKDAY(at) FROM events ORDER BY id",
-            &[A::DateOperandIsCanonical, A::TextCollation],
+            "SELECT id, YEAR(at), MONTH(at), DAY(at), DAYOFMONTH(at), QUARTER(at), DAYOFYEAR(at), DAYOFWEEK(at), WEEKDAY(at), CAST(LAST_DAY(at) AS CHAR) FROM events ORDER BY id",
+            &[A::DateOperandIsCanonical, A::TextCollation, A::LenientCast],
         ));
         v.push(exp(
             c("refuse_ceil", "SELECT CEIL(score) FROM users"),
@@ -914,7 +914,7 @@ line" FROM users WHERE name <> "nobody""#,
         ));
         v.push(c(
             "date_fields",
-            "SELECT YEAR('2024-05-06 07:08:09'), MONTH('2024-05-06'), DAY('2024-02-29'), DAYOFMONTH('2024-12-31'), QUARTER('2024-10-01'), DAYOFYEAR('2024-12-31'), DAYOFWEEK('2024-12-29'), DAYOFWEEK('2024-12-28'), WEEKDAY('2024-12-29'), WEEKDAY('2024-12-30')",
+            "SELECT YEAR('2024-05-06 07:08:09'), MONTH('2024-05-06'), DAY('2024-02-29'), DAYOFMONTH('2024-12-31'), QUARTER('2024-10-01'), DAYOFYEAR('2024-12-31'), DAYOFWEEK('2024-12-29'), DAYOFWEEK('2024-12-28'), WEEKDAY('2024-12-29'), WEEKDAY('2024-12-30'), CAST(LAST_DAY('2024-02-01') AS CHAR), CAST(LAST_DAY('2023-02-28 23:59:59') AS CHAR), CAST(LAST_DAY('9999-12-01') AS CHAR)",
         ));
         v.push(c(
             "date_fields_column",

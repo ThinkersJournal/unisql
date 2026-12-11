@@ -707,7 +707,7 @@ impl Target for Mysql {
             "utc_timestamp" | "utc_date" | "datediff" | "date" | "concat_ws" | "left" | "right"
             | "lpad" | "rpad" | "repeat" | "reverse" | "year" | "month" | "day" | "dayofmonth"
             | "quarter" | "dayofyear" | "locate" | "date_format" | "sha2" | "hour" | "minute"
-            | "second" | "field" | "dayofweek" | "weekday"
+            | "second" | "field" | "dayofweek" | "weekday" | "last_day"
                 if matches!(ctx.source, "mysql" | "mariadb") =>
             {
                 ctx.note(format!("fn:{n}"), Tier::Exact, "", None)?;

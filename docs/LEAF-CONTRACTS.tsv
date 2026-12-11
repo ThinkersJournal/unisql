@@ -210,6 +210,8 @@ fn:dayofmonth	DAYOFMONTH(d) from MySQL or MariaDB is the integer day of the mont
 fn:dayofmonth.date_operand_is_canonical	fn:dayofmonth to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
 fn:dayofyear	DAYOFYEAR(d) from MySQL or MariaDB is the integer day of the year of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
 fn:dayofyear.date_operand_is_canonical	fn:dayofyear to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
+fn:last_day	LAST_DAY(d) from MySQL or MariaDB is the last date of the month of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
+fn:last_day.date_operand_is_canonical	fn:last_day to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
 fn:month	MONTH(d) from MySQL or MariaDB is the integer month of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
 fn:month.date_operand_is_canonical	fn:month to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
 fn:quarter	QUARTER(d) from MySQL or MariaDB is the integer quarter of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.

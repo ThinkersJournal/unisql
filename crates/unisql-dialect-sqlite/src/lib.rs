@@ -379,7 +379,7 @@ impl Target for Sqlite {
                 return Ok(case);
             }
             "year" | "month" | "day" | "dayofmonth" | "quarter" | "dayofyear" | "dayofweek"
-            | "weekday"
+            | "weekday" | "last_day"
                 if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>
             {
                 if !matches!(f.args.first(), Some(FunctionArg::Expr(Expr::Column(_)))) {
@@ -395,6 +395,13 @@ impl Target for Sqlite {
                     "the column holds canonical dates or timestamps",
                     Some(Allowance::DateOperandIsCanonical),
                 )?;
+                if n == "last_day" {
+                    let x = &args[0];
+                    // SQLite has no year 10000, so the month after December 9999 is NULL.
+                    return Ok(format!(
+                        "CASE WHEN substr({x}, 1, 7) = '9999-12' THEN '9999-12-31' ELSE date({x}, 'start of month', '+1 month', '-1 day') END"
+                    ));
+                }
                 let piece = match n {
                     "year" => "%Y",
                     "month" | "quarter" => "%m",

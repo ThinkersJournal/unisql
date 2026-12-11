@@ -45,6 +45,8 @@ construct	fn:field.text_collation	sqlite	3.54.1	schema=none	yes		tier=conditiona
 construct	fn:floor	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_floor	SQLite's ceil/floor exist only when it is built with its math functions	mysql
 construct	fn:hour	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::time_fields_literal	diverges from the strict contract unless accepted: allowance=date_operand_is_canonical	mysql
 construct	fn:hour.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::time_fields_literal	allowance=date_operand_is_canonical	mysql
+construct	fn:last_day	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	diverges from the strict contract unless accepted: allowance=date_operand_is_canonical	mysql
+construct	fn:last_day.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	allowance=date_operand_is_canonical	mysql
 construct	fn:left	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::left_right_literal		mysql
 construct	fn:left.length	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_left_column	LEFT(s, n) is mapped only for a literal n >= 0	mysql
 construct	fn:locate	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::locate_start	diverges from the strict contract unless accepted: allowance=text_collation	mysql

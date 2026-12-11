@@ -543,6 +543,18 @@ impl Target for Postgres {
                         format!("({value}{shift})")
                     });
                 }
+                "last_day" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 => {
+                    ctx.note(
+                        "fn:last_day",
+                        Tier::Conditional,
+                        "the last date of the month; an unparsable operand is NULL in the source and an error here",
+                        Some(Allowance::LenientCast),
+                    )?;
+                    return Ok(format!(
+                        "CAST(date_trunc('month', CAST({} AS DATE)) + INTERVAL '1 month' - INTERVAL '1 day' AS DATE)",
+                        args[0]
+                    ));
+                }
                 "hour" | "minute" | "second"
                     if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>
                 {

@@ -4,6 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## Unreleased
 
+- MySQL/MariaDB `LAST_DAY(d)` translates to PostgreSQL (allowance `lenient_cast`) and, for a column, to SQLite (allowance `date_operand_is_canonical`).
 - MySQL/MariaDB `DAYOFWEEK(d)` and `WEEKDAY(d)` translate to PostgreSQL (allowance `lenient_cast`) and, for a column, to SQLite (allowance `date_operand_is_canonical`).
 - MySQL/MariaDB `HOUR`, `MINUTE`, `SECOND` and `TIMESTAMPDIFF` also translate to SQLite, for the same operands and units as to PostgreSQL (allowance `date_operand_is_canonical`).
 - MySQL/MariaDB `FIELD(x, 'a', 'b', ..)` translates to PostgreSQL and SQLite as a `CASE`, for a string literal or text column looked up among string literals (allowance `text_collation`).
