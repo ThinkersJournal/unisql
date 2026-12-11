@@ -755,6 +755,25 @@ line" FROM users WHERE name <> "nobody""#,
             }),
         ),
         c(
+            "field_literals",
+            "SELECT FIELD('b', 'a', 'b', 'c', 'b'), FIELD('z', 'a'), FIELD('a', 'a')",
+        ),
+        Case {
+            schema: Some(unisql::Schema::new().with_column(
+                "users",
+                "city",
+                unisql::Column::text(),
+            )),
+            ..c(
+                "field_order_by_column",
+                "SELECT id, FIELD(city, 'Oslo', 'Bergen') FROM users ORDER BY FIELD(city, 'Oslo', 'Bergen'), id",
+            )
+        },
+        exp(
+            c("refuse_field_number", "SELECT FIELD(2, 1, 2)"),
+            Expect::Refused("fn:field.args"),
+        ),
+        c(
             "bitwise_ops",
             "SELECT id, id & 3, id | 4, id << 1, id >> 1 FROM users ORDER BY id",
         ),

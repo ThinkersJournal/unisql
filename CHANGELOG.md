@@ -4,6 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## Unreleased
 
+- MySQL/MariaDB `FIELD(x, 'a', 'b', ..)` translates to PostgreSQL and SQLite as a `CASE`, for a string literal or text column looked up among string literals (allowance `text_collation`).
 - MySQL/MariaDB `TIMESTAMPDIFF(unit, a, b)` translates to PostgreSQL for `SECOND`, `MINUTE`, `HOUR`, `DAY` and `WEEK` between full datetime literals or columns the schema declares `datetime` or `timestamp` (allowance `lenient_cast`).
 - MySQL/MariaDB `HOUR(t)`, `MINUTE(t)` and `SECOND(t)` translate to PostgreSQL for a `'YYYY-MM-DD HH:MM:SS'` literal or a column the schema declares `datetime` or `timestamp` (allowance `lenient_cast`).
 - MySQL/MariaDB `MD5(s)` and `SHA2(s, n)` translate to PostgreSQL for a string literal or a column the schema says is text, with a literal `n` of 0, 224, 256, 384 or 512.

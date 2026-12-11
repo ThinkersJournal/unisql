@@ -36,6 +36,9 @@ construct	fn:dayofmonth	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=m
 construct	fn:dayofmonth.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	allowance=lenient_cast	mariadb
 construct	fn:dayofyear	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
 construct	fn:dayofyear.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	allowance=lenient_cast	mariadb
+construct	fn:field	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::field_literals	diverges from the strict contract unless accepted: allowance=text_collation	mariadb
+construct	fn:field.args	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mariadb-to-postgres;test=mariadb-to-postgres::refuse_field_number	only a string literal or text column looked up among string literals is translated	mariadb
+construct	fn:field.text_collation	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::field_literals	allowance=text_collation	mariadb
 construct	fn:floor	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::ceil_floor		mariadb
 construct	fn:hour	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::time_fields_literal	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
 construct	fn:hour.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::time_fields_literal	allowance=lenient_cast	mariadb

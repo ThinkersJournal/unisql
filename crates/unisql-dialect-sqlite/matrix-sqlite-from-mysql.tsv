@@ -37,6 +37,9 @@ construct	fn:dayofmonth	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite
 construct	fn:dayofmonth.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	allowance=date_operand_is_canonical	mysql
 construct	fn:dayofyear	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	diverges from the strict contract unless accepted: allowance=date_operand_is_canonical	mysql
 construct	fn:dayofyear.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	allowance=date_operand_is_canonical	mysql
+construct	fn:field	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::field_literals	diverges from the strict contract unless accepted: allowance=text_collation	mysql
+construct	fn:field.args	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_field_number	only a string literal or text column looked up among string literals is translated	mysql
+construct	fn:field.text_collation	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::field_literals	allowance=text_collation	mysql
 construct	fn:floor	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_floor	SQLite's ceil/floor exist only when it is built with its math functions	mysql
 construct	fn:hour	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_hour_date	no verified mapping for this function on SQLite yet	mysql
 construct	fn:left	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::left_right_literal		mysql

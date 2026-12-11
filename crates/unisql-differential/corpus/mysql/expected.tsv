@@ -85,7 +85,7 @@ select_into_outfile	unsupported	curated	ok	ok	syntax	syntax	syntax
 values_row	row	curated	ok	rejected	not_in_ir:table_alias_columns	not_in_ir:table_alias_columns	not_in_ir:table_alias_columns
 table_stmt	row	curated	ok	rejected	syntax	syntax	syntax
 select_distinct_row_count	aggregate	curated	ok	ok	translated	conditional:text_collation	conditional:text_collation
-order_by_field	ordering	curated	ok	ok	refused:fn:field	refused:fn:field	refused:fn:field
+order_by_field	ordering	curated	ok	ok	conditional:text_collation	conditional:text_collation	conditional:text_collation
 order_by_null	ordering	curated	ok	ok	conditional:text_collation	conditional:text_collation	conditional:text_collation
 rand	ordering	curated	ok	ok	refused:fn:rand	refused:fn:rand	refused:fn:rand
 locate	string	curated	ok	ok	conditional:text_collation	conditional:text_collation	conditional:text_collation

@@ -969,3 +969,26 @@ pub fn timestampdiff_unit(f: &Function) -> Option<(&'static str, u32)> {
     .into_iter()
     .find(|(unit, _)| name.last().eq_ignore_ascii_case(unit))
 }
+
+/// MySQL `FIELD(x, 'a', 'b', ..)` as a `CASE`, where `x` is a string literal or a text column and
+/// every other argument is a string literal. `None` for any other arguments.
+pub fn field_as_case(
+    f: &Function,
+    args: &[String],
+    scopes: &crate::schema::Scopes<'_>,
+) -> Option<String> {
+    let literal =
+        |a: &FunctionArg| matches!(a, FunctionArg::Expr(Expr::Literal(Literal::String(_))));
+    let (first, rest) = f.args.split_first()?;
+    let text = literal(first)
+        || matches!(first, FunctionArg::Expr(e @ Expr::Column(_)) if scopes.is_text_column(e));
+    if !text || rest.is_empty() || !rest.iter().all(literal) || args.len() != f.args.len() {
+        return None;
+    }
+    let whens: String = args[1..]
+        .iter()
+        .enumerate()
+        .map(|(i, a)| format!(" WHEN {a} THEN {}", i + 1))
+        .collect();
+    Some(format!("CASE {}{whens} ELSE 0 END", args[0]))
+}

@@ -60,6 +60,8 @@ division_integer	Division of two integers truncates toward zero and yields an in
 division_decimal_literal	A PostgreSQL division with a decimal literal operand is refused toward MySQL and MariaDB: DIV would truncate it to an integer.
 filter_clause	`agg(...) FILTER (WHERE p)` aggregates only the rows for which p is true.
 fn:avg	avg() over non-NULL inputs gives the source's mean and NULL over no rows.
+fn:field	FIELD(x, 'a', 'b', ..) from MySQL or MariaDB is the 1-based position of x among the string literals, or 0 when it is none of them or NULL; x is a string literal or a text column, compared by the target's collation.
+fn:field.args	FIELD from MySQL or MariaDB with any other arguments is refused.
 fn:hex	SQLite hex(s) of text is the uppercase hex of its UTF-8 bytes, and the empty string for NULL.
 fn:hex.operand	SQLite hex() of anything but a string literal or a column the schema says is text is refused for PostgreSQL, MySQL and MariaDB: SQLite reads a number as its text, the targets do not.
 fn:hour	HOUR(t) from MySQL or MariaDB is the integer hour of a datetime t, for a 'YYYY-MM-DD HH:MM:SS' literal or a column declared datetime or timestamp; an invalid date is NULL there and an error on PostgreSQL.

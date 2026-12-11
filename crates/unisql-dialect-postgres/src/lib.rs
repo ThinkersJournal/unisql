@@ -573,6 +573,23 @@ impl Target for Postgres {
                         args[2], args[1]
                     ));
                 }
+                "field" if matches!(ctx.source, "mysql" | "mariadb") => {
+                    let Some(case) = unisql_core::target::field_as_case(f, args, &ctx.scopes)
+                    else {
+                        return Err(ctx.refuse(
+                            "fn:field.args",
+                            "only a string literal or text column looked up among string literals is translated",
+                            &["pass a Schema that says the column is text, and literal values"],
+                        ));
+                    };
+                    ctx.note(
+                        "fn:field",
+                        Tier::Conditional,
+                        "the source compares by the column collation (case-insensitive unless binary)",
+                        Some(Allowance::TextCollation),
+                    )?;
+                    return Ok(case);
+                }
                 "date_format" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 2 => {
                     let Some(format) = mysql_date_format(f) else {
                         return Err(ctx.refuse(

@@ -1,4 +1,4 @@
-mysql 8.4.11 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=146
+mysql 8.4.11 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=149
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -203,6 +203,11 @@ PASS timestampdiff_literals     same
 PASS timestampdiff_column       same
        -> SELECT "e"."id", CAST(TRUNC(EXTRACT(EPOCH FROM (CAST("e"."at" AS TIMESTAMP) - CAST("e"."at" AS TIMESTAMP))) / 1) AS BIGINT) FROM "events" AS "e" ORDER BY "e"."id" NULLS FIRST
 PASS refuse_timestampdiff_month refused `fn:timestampdiff.args`: only SECOND, MINUTE, HOUR, DAY or WEEK between 'YYYY-MM-DD HH:MM:SS' literals or columns the schema declares datetime or timestamp is translated
+PASS field_literals             same
+       -> SELECT CASE 'b' WHEN 'a' THEN 1 WHEN 'b' THEN 2 WHEN 'c' THEN 3 WHEN 'b' THEN 4 ELSE 0 END, CASE 'z' WHEN 'a' THEN 1 ELSE 0 END, CASE 'a' WHEN 'a' THEN 1 ELSE 0 END
+PASS field_order_by_column      same
+       -> SELECT "id", CASE "city" WHEN 'Oslo' THEN 1 WHEN 'Bergen' THEN 2 ELSE 0 END FROM "users" ORDER BY CASE "city" WHEN 'Oslo' THEN 1 WHEN 'Bergen' THEN 2 ELSE 0 END NULLS FIRST, "id" NULLS FIRST
+PASS refuse_field_number        refused `fn:field.args`: only a string literal or text column looked up among string literals is translated
 PASS bitwise_ops                same
        -> SELECT "id", "id" & 3, "id" | 4, "id" << 1, "id" >> 1 FROM "users" ORDER BY "id" NULLS FIRST
 PASS xor                        same
@@ -266,7 +271,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 119 passing translated cases:
+MATRIX (construct, tier) from 121 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -290,6 +295,7 @@ MATRIX (construct, tier) from 119 passing translated cases:
   fn:day                       conditional
   fn:dayofmonth                conditional
   fn:dayofyear                 conditional
+  fn:field                     conditional
   fn:floor                     exact
   fn:hour                      conditional
   fn:left                      exact
