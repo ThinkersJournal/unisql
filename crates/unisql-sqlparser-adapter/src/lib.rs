@@ -1149,11 +1149,23 @@ fn select(s: sp::Select) -> R<Select> {
         value_table_mode,
         flavor: _,
     } = s;
-    // `SELECT STRAIGHT_JOIN` is a hint; every other modifier is still refused.
+    // These SELECT modifiers are hints. `SQL_CALC_FOUND_ROWS` is not: it changes what a later
+    // `FOUND_ROWS()` returns, so it is still refused.
     let select_modifiers = select_modifiers.and_then(|mut m| {
         if m.straight_join && rules().name == "mysql" {
             m.straight_join = false;
             drop_hint("straight_join");
+        }
+        if rules().name == "mysql" {
+            // `|`, not `||`: every flag must be cleared.
+            if std::mem::take(&mut m.high_priority)
+                | std::mem::take(&mut m.sql_small_result)
+                | std::mem::take(&mut m.sql_big_result)
+                | std::mem::take(&mut m.sql_buffer_result)
+                | std::mem::take(&mut m.sql_no_cache)
+            {
+                drop_hint("select_hint");
+            }
         }
         (m != Default::default()).then_some(m)
     });

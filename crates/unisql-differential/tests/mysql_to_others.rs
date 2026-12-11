@@ -706,6 +706,11 @@ line" FROM users WHERE name <> "nobody""#,
         &[A::OptimizerHintDropped, A::TextCollation],
     ));
     v.push(c_only(
+        "select_hint",
+        "SELECT HIGH_PRIORITY SQL_SMALL_RESULT SQL_BIG_RESULT SQL_BUFFER_RESULT SQL_NO_CACHE id FROM users WHERE id > 1 ORDER BY id",
+        &[A::OptimizerHintDropped, A::TextCollation],
+    ));
+    v.push(c_only(
         "index_hint",
         "SELECT id FROM users FORCE INDEX (PRIMARY) WHERE id > 1 ORDER BY id",
         &[A::OptimizerHintDropped, A::TextCollation],

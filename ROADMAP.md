@@ -127,7 +127,7 @@ Gaps, by what closing them takes (statement ids in the corpus in parentheses):
   `SELECT .. INTO OUTFILE`, `TABLE t`. Upstream issues to file if a consumer needs them.
 - **Reader, dialect-specific and not worth an IR form:** double-quoted strings (`"alice"`, a MySQL
   default that conflicts with SQL's identifier quoting: needs `ANSI_QUOTES` known), `SQL_CALC_FOUND_ROWS`, user variables (`@x := ..`), `MATCH .. AGAINST`, `VALUES ROW(..)`
-  with a column alias list, `LOW_PRIORITY`/`IGNORE`/`QUICK` modifiers.
+  with a column alias list, `LOW_PRIORITY`/`IGNORE`/`QUICK` modifiers on data changes.
 - **Statements that are not DML** (`SET`, `SHOW`, `EXPLAIN`, `USE`, transactions, `CALL`,
   `TRUNCATE`): out of scope by design (translation is of DML; DDL and session control stay with the
   caller).

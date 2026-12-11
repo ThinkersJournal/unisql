@@ -1,4 +1,4 @@
-mysql 8.4.11 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=133
+mysql 8.4.11 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=134
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -204,6 +204,8 @@ PASS select_straight_join       same
        -> SELECT "u"."id", "o"."id" FROM "users" AS "u" INNER JOIN "orders" AS "o" ON "o"."user_id" = "u"."id" ORDER BY "u"."id" NULLS FIRST, "o"."id" NULLS FIRST
 PASS straight_join_operator     same
        -> SELECT "u"."id", "o"."id" FROM "users" AS "u" INNER JOIN "orders" AS "o" ON "o"."user_id" = "u"."id" ORDER BY "u"."id" NULLS FIRST, "o"."id" NULLS FIRST
+PASS select_hint                same
+       -> SELECT "id" FROM "users" WHERE "id" > 1 ORDER BY "id" NULLS FIRST
 PASS index_hint                 same
        -> SELECT "id" FROM "users" WHERE "id" > 1 ORDER BY "id" NULLS FIRST
 PASS date_format                same
@@ -244,7 +246,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 110 passing translated cases:
+MATRIX (construct, tier) from 111 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -315,6 +317,7 @@ MATRIX (construct, tier) from 110 passing translated cases:
   pipes_as_or                  conditional
   recursive_cte                exact
   regexp                       conditional
+  select_hint                  conditional
   straight_join                conditional
   text_comparison              conditional
   text_comparison              exact

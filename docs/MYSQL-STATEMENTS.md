@@ -14,13 +14,13 @@ not translated (some would translate with an allowance or a schema); `not read` 
 
 ## Totals
 
-Statements listed: 117. Example forms: 160.
+Statements listed: 117. Example forms: 161.
 
 | target | statements with at least one form translated | forms translated |
 |---|---|---|
-| postgres | 5 of 117 | 23 of 160 |
-| sqlite | 6 of 117 | 22 of 160 |
-| mariadb | 6 of 117 | 22 of 160 |
+| postgres | 5 of 117 | 23 of 161 |
+| sqlite | 6 of 117 | 22 of 161 |
+| mariadb | 6 of 117 | 22 of 161 |
 
 ## By statement (forms translated / forms listed)
 
@@ -116,7 +116,7 @@ Statements listed: 117. Example forms: 160.
 | REVOKE | 0/1 | 0/1 | 0/1 |
 | ROLLBACK | 0/1 | 0/1 | 0/1 |
 | SAVEPOINT | 0/1 | 0/1 | 0/1 |
-| SELECT | 15/27 | 12/27 | 14/27 |
+| SELECT | 15/28 | 12/28 | 14/28 |
 | SET (variable) | 0/1 | 0/1 | 0/1 |
 | SET CHARACTER SET | 0/1 | 0/1 | 0/1 |
 | SET DEFAULT ROLE | 0/1 | 0/1 | 0/1 |
@@ -263,6 +263,7 @@ Statements listed: 117. Example forms: 160.
 | SELECT | natural join | `SELECT a FROM t NATURAL JOIN u` | yes | yes | yes |
 | SELECT | cross join | `SELECT t.a FROM t CROSS JOIN u` | yes | yes | yes |
 | SELECT | index hint | `SELECT a FROM t FORCE INDEX (i) WHERE b = 'x'` | refused | refused | refused |
+| SELECT | priority and cache modifiers | `SELECT HIGH_PRIORITY SQL_NO_CACHE a FROM t` | refused | refused | refused |
 | SELECT | PARTITION | `SELECT a FROM t PARTITION (p0)` | not read | not read | not read |
 | SELECT | GROUP BY HAVING | `SELECT b, COUNT(*) FROM t GROUP BY b HAVING COUNT(*) > 1` | yes | yes | yes |
 | SELECT | WITH ROLLUP | `SELECT b, COUNT(*) FROM t GROUP BY b WITH ROLLUP` | yes | refused | yes |

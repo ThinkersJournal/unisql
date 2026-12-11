@@ -168,9 +168,10 @@ pub enum Allowance {
     /// The same holds for a column given to MySQL or MariaDB `YEAR`, `MONTH`, `DAY`, `DAYOFMONTH`,
     /// `QUARTER` or `DAYOFYEAR` and translated to SQLite.
     DateOperandIsCanonical,
-    /// MySQL `STRAIGHT_JOIN` and `USE`/`FORCE`/`IGNORE INDEX` are left out: the target chooses its
-    /// own join order and indexes, and an index name that does not exist, which MySQL rejects, is
-    /// not reported.
+    /// MySQL `STRAIGHT_JOIN`, `USE`/`FORCE`/`IGNORE INDEX` and the `SELECT` modifiers
+    /// `HIGH_PRIORITY`, `SQL_SMALL_RESULT`, `SQL_BIG_RESULT`, `SQL_BUFFER_RESULT` and
+    /// `SQL_NO_CACHE` are left out: the target chooses its own plan, and an index name that does
+    /// not exist, which MySQL rejects, is not reported.
     OptimizerHintDropped,
 }
 
