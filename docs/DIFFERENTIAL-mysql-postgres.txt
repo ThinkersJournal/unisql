@@ -1,4 +1,4 @@
-mysql 8.4.11 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=136
+mysql 8.4.11 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=140
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -187,6 +187,12 @@ PASS left_right_literal         same
        -> SELECT "id", LEFT("name", 2), RIGHT("name", 3), LEFT("name", 0), RIGHT("name", 0), LEFT("name", 99), RIGHT("name", 99) FROM "users" ORDER BY "id" NULLS FIRST
 PASS repeat_literal             same
        -> SELECT "id", REPEAT("name", 2), REPEAT("name", 0) FROM "users" ORDER BY "id" NULLS FIRST
+PASS hash_literals              same
+       -> SELECT MD5('héllo'), MD5(''), ENCODE(SHA256(CONVERT_TO('héllo', 'UTF8')), 'hex'), ENCODE(SHA256(CONVERT_TO('', 'UTF8')), 'hex'), ENCODE(SHA224(CONVERT_TO('abc', 'UTF8')), 'hex'), ENCODE(SHA384(CONVERT_TO('abc', 'UTF8')), 'hex'), ENCODE(SHA512(CONVERT_TO('abc', 'UTF8')), 'hex')
+PASS hash_column                same
+       -> SELECT "id", MD5("name"), ENCODE(SHA256(CONVERT_TO("name", 'UTF8')), 'hex') FROM "users" ORDER BY "id" NULLS FIRST
+PASS refuse_md5_number          refused `fn:md5.operand`: only a string literal or a column the schema says is text is translated: the engines write other values differently
+PASS refuse_sha2_length         refused `fn:sha2.args`: only a string literal or text column with a literal length of 0, 224, 256, 384 or 512 is translated
 PASS bitwise_ops                same
        -> SELECT "id", "id" & 3, "id" | 4, "id" << 1, "id" >> 1 FROM "users" ORDER BY "id" NULLS FIRST
 PASS xor                        same
@@ -250,7 +256,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 113 passing translated cases:
+MATRIX (construct, tier) from 115 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -280,6 +286,7 @@ MATRIX (construct, tier) from 113 passing translated cases:
   fn:lpad                      exact
   fn:make_interval             exact
   fn:max                       exact
+  fn:md5                       emulated
   fn:min                       exact
   fn:month                     conditional
   fn:now                       exact
@@ -290,6 +297,7 @@ MATRIX (construct, tier) from 113 passing translated cases:
   fn:reverse                   exact
   fn:right                     exact
   fn:rpad                      exact
+  fn:sha2                      emulated
   fn:string_agg                conditional
   fn:string_agg                exact
   fn:string_agg.order_by       exact

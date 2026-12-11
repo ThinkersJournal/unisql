@@ -140,6 +140,14 @@ fn after(mut x: Case, q: &'static str) -> Case {
     x.after = Some(q);
     x
 }
+/// A case only PostgreSQL has a mapping for: SQLite refuses it at `leaf`.
+fn pg_only(dir: Dir, x: Case, leaf: &'static str) -> Case {
+    if matches!(dir, Dir::MysqlToSqlite) {
+        exp(x, Expect::Refused(leaf))
+    } else {
+        x
+    }
+}
 fn exp(mut x: Case, e: Expect) -> Case {
     x.expect = e;
     x
@@ -641,6 +649,45 @@ line" FROM users WHERE name <> "nobody""#,
         c(
             "repeat_literal",
             "SELECT id, REPEAT(name, 2), REPEAT(name, 0) FROM users ORDER BY id",
+        ),
+        pg_only(
+            dir,
+            c(
+                "hash_literals",
+                "SELECT MD5('h\u{e9}llo'), MD5(''), SHA2('h\u{e9}llo', 256), SHA2('', 0), SHA2('abc', 224), SHA2('abc', 384), SHA2('abc', 512)",
+            ),
+            "fn:md5",
+        ),
+        pg_only(
+            dir,
+            Case {
+                schema: Some(unisql::Schema::new().with_column(
+                    "users",
+                    "name",
+                    unisql::Column::text(),
+                )),
+                ..c(
+                    "hash_column",
+                    "SELECT id, MD5(name), SHA2(name, 256) FROM users ORDER BY id",
+                )
+            },
+            "fn:md5",
+        ),
+        exp(
+            c("refuse_md5_number", "SELECT MD5(age) FROM users"),
+            Expect::Refused(if matches!(dir, Dir::MysqlToSqlite) {
+                "fn:md5"
+            } else {
+                "fn:md5.operand"
+            }),
+        ),
+        exp(
+            c("refuse_sha2_length", "SELECT SHA2('abc', 100)"),
+            Expect::Refused(if matches!(dir, Dir::MysqlToSqlite) {
+                "fn:sha2"
+            } else {
+                "fn:sha2.args"
+            }),
         ),
         c(
             "bitwise_ops",

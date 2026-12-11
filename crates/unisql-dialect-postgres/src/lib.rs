@@ -792,6 +792,48 @@ impl Target for Postgres {
                     ctx.note("fn:repeat", Tier::Exact, "", None)?;
                     return Ok(format!("REPEAT({})", args.join(", ")));
                 }
+                // Both hash the text's UTF-8 bytes and give lower-case hex.
+                "md5"
+                    if matches!(ctx.source, "mysql" | "mariadb")
+                        && args.len() == 1
+                        && text_operand(ctx, f) =>
+                {
+                    ctx.note("fn:md5", Tier::Emulated, "text as UTF-8 bytes", None)?;
+                    return Ok(format!("MD5({})", args[0]));
+                }
+                "md5" if matches!(ctx.source, "mysql" | "mariadb") => {
+                    return Err(ctx.refuse(
+                        "fn:md5.operand",
+                        "only a string literal or a column the schema says is text is translated: the engines write other values differently",
+                        &["pass a Schema that says the column is text"],
+                    ));
+                }
+                "sha2" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 2 => {
+                    let bits = match unisql_core::target::literal_count(f, 1) {
+                        Some(0 | 256) => Some(256),
+                        Some(b @ (224 | 384 | 512)) => Some(b),
+                        _ => None,
+                    };
+                    let value = matches!(
+                        f.args.first(),
+                        Some(FunctionArg::Expr(Expr::Literal(Literal::String(_))))
+                    ) || matches!(
+                        f.args.first(),
+                        Some(FunctionArg::Expr(e @ Expr::Column(_))) if ctx.scopes.is_text_column(e)
+                    );
+                    let Some(bits) = bits.filter(|_| value) else {
+                        return Err(ctx.refuse(
+                            "fn:sha2.args",
+                            "only a string literal or text column with a literal length of 0, 224, 256, 384 or 512 is translated",
+                            &["use a literal length and pass a Schema that says the column is text"],
+                        ));
+                    };
+                    ctx.note("fn:sha2", Tier::Emulated, "text as UTF-8 bytes", None)?;
+                    return Ok(format!(
+                        "ENCODE(SHA{bits}(CONVERT_TO({}, 'UTF8')), 'hex')",
+                        args[0]
+                    ));
+                }
                 "reverse" if args.len() == 1 => {
                     ctx.note("fn:reverse", Tier::Exact, "", None)?;
                     return Ok(format!("REVERSE({})", args[0]));

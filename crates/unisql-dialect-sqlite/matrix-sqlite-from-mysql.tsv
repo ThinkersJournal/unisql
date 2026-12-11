@@ -47,6 +47,7 @@ construct	fn:make_interval	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysq
 construct	fn:make_interval.month_year	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_date_add_month	make_interval(months => ..): month/year arithmetic differs between the engines	mysql
 construct	fn:max	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::aggregates	diverges from the strict contract unless accepted: allowance=text_collation	mysql
 construct	fn:max.text_collation	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::aggregates	allowance=text_collation	mysql
+construct	fn:md5	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::hash_literals	SQLite has no built-in hashing/encoding functions; the result would depend on a host-registered function or extension, which UniSQL cannot assume	mysql
 construct	fn:min	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::aggregates	diverges from the strict contract unless accepted: allowance=text_collation	mysql
 construct	fn:min.text_collation	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::aggregates	allowance=text_collation	mysql
 construct	fn:month	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	diverges from the strict contract unless accepted: allowance=date_operand_is_canonical	mysql
@@ -59,6 +60,7 @@ construct	fn:quarter.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		ti
 construct	fn:rank	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::window_rank		mysql
 construct	fn:repeat	sqlite	3.54.1	schema=none	yes		tier=emulated;suite=mysql-to-sqlite;test=mysql-to-sqlite::repeat_literal		mysql
 construct	fn:right	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::left_right_literal		mysql
+construct	fn:sha2	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_sha2_length	no verified mapping for this function on SQLite yet	mysql
 construct	fn:string_agg	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::group_concat_default	diverges from the strict contract unless accepted: allowance=aggregate_string_truncation	mysql
 construct	fn:string_agg.aggregate_string_truncation	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::group_concat_default	allowance=aggregate_string_truncation	mysql
 construct	fn:string_agg.order_by	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::group_concat_sep		mysql

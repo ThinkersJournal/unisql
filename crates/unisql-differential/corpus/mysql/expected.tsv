@@ -94,7 +94,7 @@ string_misc	string	curated	ok	ok	translated	refused:fn:lpad	translated
 trim_forms	string	curated	ok	ok	translated	translated	translated
 upper_lower	string	curated	ok	ok	translated	conditional:ascii_only_case_folding	conditional:ascii_only_case_folding
 replace_func	string	curated	ok	ok	translated	translated	translated
-md5_sha	string	curated	ok	ok	refused:fn:md5	refused:fn:md5	refused:fn:sha1
+md5_sha	string	curated	ok	ok	refused:fn:sha1	refused:fn:md5	refused:fn:sha1
 uuid_func	function	curated	ok	ok	refused:fn:uuid	refused:fn:uuid	refused:fn:uuid
 math_funcs	function	curated	ok	ok	refused:fn:round	refused:fn:ceil	refused:fn:round
 sleep_func	function	curated	ok	ok	refused:fn:sleep	refused:fn:sleep	refused:fn:sleep
