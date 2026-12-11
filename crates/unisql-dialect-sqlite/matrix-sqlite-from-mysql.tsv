@@ -35,6 +35,8 @@ construct	fn:day	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=m
 construct	fn:day.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	allowance=date_operand_is_canonical	mysql
 construct	fn:dayofmonth	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	diverges from the strict contract unless accepted: allowance=date_operand_is_canonical	mysql
 construct	fn:dayofmonth.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	allowance=date_operand_is_canonical	mysql
+construct	fn:dayofweek	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	diverges from the strict contract unless accepted: allowance=date_operand_is_canonical	mysql
+construct	fn:dayofweek.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	allowance=date_operand_is_canonical	mysql
 construct	fn:dayofyear	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	diverges from the strict contract unless accepted: allowance=date_operand_is_canonical	mysql
 construct	fn:dayofyear.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	allowance=date_operand_is_canonical	mysql
 construct	fn:field	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::field_literals	diverges from the strict contract unless accepted: allowance=text_collation	mysql
@@ -89,6 +91,8 @@ construct	fn:utc_timestamp	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sql
 construct	fn:utc_timestamp.precision	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_utc_timestamp_precision	only UTC_TIMESTAMP() and UTC_TIMESTAMP(6) are verified	mysql
 construct	fn:utc_timestamp.timestamp_as_text	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::utc_timestamp6_window	allowance=timestamp_as_text	mysql
 construct	fn:utc_timestamp.timestamp_millisecond_resolution	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::utc_timestamp6_window	allowance=timestamp_millisecond_resolution	mysql
+construct	fn:weekday	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	diverges from the strict contract unless accepted: allowance=date_operand_is_canonical	mysql
+construct	fn:weekday.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	allowance=date_operand_is_canonical	mysql
 construct	fn:year	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	diverges from the strict contract unless accepted: allowance=date_operand_is_canonical	mysql
 construct	fn:year.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	allowance=date_operand_is_canonical	mysql
 construct	group_by.rollup	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_rollup	SQLite has no ROLLUP	mysql

@@ -60,6 +60,8 @@ division_integer	Division of two integers truncates toward zero and yields an in
 division_decimal_literal	A PostgreSQL division with a decimal literal operand is refused toward MySQL and MariaDB: DIV would truncate it to an integer.
 filter_clause	`agg(...) FILTER (WHERE p)` aggregates only the rows for which p is true.
 fn:avg	avg() over non-NULL inputs gives the source's mean and NULL over no rows.
+fn:dayofweek	DAYOFWEEK(d) from MySQL or MariaDB is the day of the week of the date part of d, 1 for Sunday to 7 for Saturday; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
+fn:dayofweek.date_operand_is_canonical	fn:dayofweek to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
 fn:field	FIELD(x, 'a', 'b', ..) from MySQL or MariaDB is the 1-based position of x among the string literals, or 0 when it is none of them or NULL; x is a string literal or a text column, compared by the target's collation.
 fn:field.args	FIELD from MySQL or MariaDB with any other arguments is refused.
 fn:hex	SQLite hex(s) of text is the uppercase hex of its UTF-8 bytes, and the empty string for NULL.
@@ -212,6 +214,8 @@ fn:month	MONTH(d) from MySQL or MariaDB is the integer month of the date part of
 fn:month.date_operand_is_canonical	fn:month to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
 fn:quarter	QUARTER(d) from MySQL or MariaDB is the integer quarter of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
 fn:quarter.date_operand_is_canonical	fn:quarter to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
+fn:weekday	WEEKDAY(d) from MySQL or MariaDB is the day of the week of the date part of d, 0 for Monday to 6 for Sunday; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
+fn:weekday.date_operand_is_canonical	fn:weekday to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
 fn:year	YEAR(d) from MySQL or MariaDB is the integer year of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
 fn:year.date_operand_is_canonical	fn:year to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
 fn:utc_date	UTC_DATE() is the current date in UTC.

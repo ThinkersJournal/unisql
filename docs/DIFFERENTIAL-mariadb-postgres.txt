@@ -243,7 +243,7 @@ PASS lpad_rpad_literal          same
 PASS reverse_text               same
        -> SELECT "id", REVERSE("name") FROM "users" ORDER BY "id" NULLS FIRST
 PASS date_fields                same
-       -> SELECT CAST(EXTRACT(YEAR FROM CAST('2024-05-06 07:08:09' AS DATE)) AS INTEGER), CAST(EXTRACT(MONTH FROM CAST('2024-05-06' AS DATE)) AS INTEGER), CAST(EXTRACT(DAY FROM CAST('2024-02-29' AS DATE)) AS INTEGER), CAST(EXTRACT(DAY FROM CAST('2024-12-31' AS DATE)) AS INTEGER), CAST(EXTRACT(QUARTER FROM CAST('2024-10-01' AS DATE)) AS INTEGER), CAST(EXTRACT(DOY FROM CAST('2024-12-31' AS DATE)) AS INTEGER)
+       -> SELECT CAST(EXTRACT(YEAR FROM CAST('2024-05-06 07:08:09' AS DATE)) AS INTEGER), CAST(EXTRACT(MONTH FROM CAST('2024-05-06' AS DATE)) AS INTEGER), CAST(EXTRACT(DAY FROM CAST('2024-02-29' AS DATE)) AS INTEGER), CAST(EXTRACT(DAY FROM CAST('2024-12-31' AS DATE)) AS INTEGER), CAST(EXTRACT(QUARTER FROM CAST('2024-10-01' AS DATE)) AS INTEGER), CAST(EXTRACT(DOY FROM CAST('2024-12-31' AS DATE)) AS INTEGER), (CAST(EXTRACT(DOW FROM CAST('2024-12-29' AS DATE)) AS INTEGER) + 1), (CAST(EXTRACT(DOW FROM CAST('2024-12-28' AS DATE)) AS INTEGER) + 1), (CAST(EXTRACT(ISODOW FROM CAST('2024-12-29' AS DATE)) AS INTEGER) - 1), (CAST(EXTRACT(ISODOW FROM CAST('2024-12-30' AS DATE)) AS INTEGER) - 1)
 PASS date_fields_column         same
        -> SELECT "id", CAST(EXTRACT(YEAR FROM CAST("at" AS DATE)) AS INTEGER), CAST(EXTRACT(MONTH FROM CAST("at" AS DATE)) AS INTEGER), CAST(EXTRACT(DAY FROM CAST("at" AS DATE)) AS INTEGER) FROM "events" ORDER BY "id" NULLS FIRST
 PASS bitxor                     same
@@ -292,6 +292,7 @@ MATRIX (construct, tier) from 120 passing translated cases:
   fn:datediff                  conditional
   fn:day                       conditional
   fn:dayofmonth                conditional
+  fn:dayofweek                 conditional
   fn:dayofyear                 conditional
   fn:field                     conditional
   fn:floor                     exact
@@ -326,6 +327,7 @@ MATRIX (construct, tier) from 120 passing translated cases:
   fn:timestampdiff             conditional
   fn:utc_date                  emulated
   fn:utc_timestamp             emulated
+  fn:weekday                   conditional
   fn:year                      conditional
   group_by.rollup              exact
   index_hint                   conditional

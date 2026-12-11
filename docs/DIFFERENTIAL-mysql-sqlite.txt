@@ -231,7 +231,7 @@ PASS delete_quick               same
        -> DELETE FROM "orders" WHERE "amount" < 100
 PASS refuse_year_literal        refused `fn:date_field.operand`: SQLite reads some values as dates that MySQL does not, so only a column operand is mapped
 PASS date_fields_column         same
-       -> SELECT "id", CAST(strftime('%Y', "at") AS INTEGER), CAST(strftime('%m', "at") AS INTEGER), CAST(strftime('%d', "at") AS INTEGER), CAST(strftime('%d', "at") AS INTEGER), ((CAST(strftime('%m', "at") AS INTEGER) + 2) / 3), CAST(strftime('%j', "at") AS INTEGER) FROM "events" ORDER BY "id"
+       -> SELECT "id", CAST(strftime('%Y', "at") AS INTEGER), CAST(strftime('%m', "at") AS INTEGER), CAST(strftime('%d', "at") AS INTEGER), CAST(strftime('%d', "at") AS INTEGER), ((CAST(strftime('%m', "at") AS INTEGER) + 2) / 3), CAST(strftime('%j', "at") AS INTEGER), (CAST(strftime('%w', "at") AS INTEGER) + 1), ((CAST(strftime('%w', "at") AS INTEGER) + 6) % 7) FROM "events" ORDER BY "id"
 PASS refuse_ceil                refused `fn:ceil`: SQLite's ceil/floor exist only when it is built with its math functions
 PASS refuse_floor               refused `fn:floor`: SQLite's ceil/floor exist only when it is built with its math functions
 PASS refuse_rollup              refused `group_by.rollup`: SQLite has no ROLLUP
@@ -270,6 +270,7 @@ MATRIX (construct, tier) from 106 passing translated cases:
   fn:datediff                  conditional
   fn:day                       conditional
   fn:dayofmonth                conditional
+  fn:dayofweek                 conditional
   fn:dayofyear                 conditional
   fn:field                     conditional
   fn:hour                      conditional
@@ -298,6 +299,7 @@ MATRIX (construct, tier) from 106 passing translated cases:
   fn:timestampdiff             conditional
   fn:utc_date                  conditional
   fn:utc_timestamp             conditional
+  fn:weekday                   conditional
   fn:year                      conditional
   index_hint                   conditional
   insert_ignore                conditional

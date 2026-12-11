@@ -507,7 +507,8 @@ impl Target for Postgres {
                     )?;
                     return Ok(body.to_string());
                 }
-                "year" | "month" | "day" | "dayofmonth" | "quarter" | "dayofyear"
+                "year" | "month" | "day" | "dayofmonth" | "quarter" | "dayofyear" | "dayofweek"
+                | "weekday"
                     if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>
                 {
                     let field = match n {
@@ -515,6 +516,8 @@ impl Target for Postgres {
                         "dayofyear" => "DOY",
                         "year" => "YEAR",
                         "month" => "MONTH",
+                        "dayofweek" => "DOW",
+                        "weekday" => "ISODOW",
                         "quarter" => "QUARTER",
                         _ => "DAY",
                     };
@@ -524,10 +527,21 @@ impl Target for Postgres {
                         "a field of the date part; an unparsable operand is NULL in the source and an error here",
                         Some(Allowance::LenientCast),
                     )?;
-                    return Ok(format!(
+                    // DAYOFWEEK counts Sunday as 1; WEEKDAY counts Monday as 0.
+                    let shift = match n {
+                        "dayofweek" => " + 1",
+                        "weekday" => " - 1",
+                        _ => "",
+                    };
+                    let value = format!(
                         "CAST(EXTRACT({field} FROM CAST({} AS DATE)) AS INTEGER)",
                         args[0]
-                    ));
+                    );
+                    return Ok(if shift.is_empty() {
+                        value
+                    } else {
+                        format!("({value}{shift})")
+                    });
                 }
                 "hour" | "minute" | "second"
                     if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>

@@ -850,7 +850,7 @@ line" FROM users WHERE name <> "nobody""#,
         ));
         v.push(c_only(
             "date_fields_column",
-            "SELECT id, YEAR(at), MONTH(at), DAY(at), DAYOFMONTH(at), QUARTER(at), DAYOFYEAR(at) FROM events ORDER BY id",
+            "SELECT id, YEAR(at), MONTH(at), DAY(at), DAYOFMONTH(at), QUARTER(at), DAYOFYEAR(at), DAYOFWEEK(at), WEEKDAY(at) FROM events ORDER BY id",
             &[A::DateOperandIsCanonical, A::TextCollation],
         ));
         v.push(exp(
@@ -914,7 +914,7 @@ line" FROM users WHERE name <> "nobody""#,
         ));
         v.push(c(
             "date_fields",
-            "SELECT YEAR('2024-05-06 07:08:09'), MONTH('2024-05-06'), DAY('2024-02-29'), DAYOFMONTH('2024-12-31'), QUARTER('2024-10-01'), DAYOFYEAR('2024-12-31')",
+            "SELECT YEAR('2024-05-06 07:08:09'), MONTH('2024-05-06'), DAY('2024-02-29'), DAYOFMONTH('2024-12-31'), QUARTER('2024-10-01'), DAYOFYEAR('2024-12-31'), DAYOFWEEK('2024-12-29'), DAYOFWEEK('2024-12-28'), WEEKDAY('2024-12-29'), WEEKDAY('2024-12-30')",
         ));
         v.push(c(
             "date_fields_column",

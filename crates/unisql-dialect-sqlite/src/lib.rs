@@ -378,7 +378,8 @@ impl Target for Sqlite {
                 )?;
                 return Ok(case);
             }
-            "year" | "month" | "day" | "dayofmonth" | "quarter" | "dayofyear"
+            "year" | "month" | "day" | "dayofmonth" | "quarter" | "dayofyear" | "dayofweek"
+            | "weekday"
                 if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>
             {
                 if !matches!(f.args.first(), Some(FunctionArg::Expr(Expr::Column(_)))) {
@@ -398,13 +399,16 @@ impl Target for Sqlite {
                     "year" => "%Y",
                     "month" | "quarter" => "%m",
                     "dayofyear" => "%j",
+                    "dayofweek" | "weekday" => "%w",
                     _ => "%d",
                 };
                 let field = format!("CAST(strftime('{piece}', {}) AS INTEGER)", args[0]);
-                return Ok(if n == "quarter" {
-                    format!("(({field} + 2) / 3)")
-                } else {
-                    field
+                // `%w` counts Sunday as 0; DAYOFWEEK counts it as 1, WEEKDAY counts Monday as 0.
+                return Ok(match n {
+                    "quarter" => format!("(({field} + 2) / 3)"),
+                    "dayofweek" => format!("({field} + 1)"),
+                    "weekday" => format!("(({field} + 6) % 7)"),
+                    _ => field,
                 });
             }
             "utc_timestamp" => {
