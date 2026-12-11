@@ -15,6 +15,8 @@ construct	division.decimal_division_as_float	postgres	16.15	lc_collate=C;schema=
 construct	division.division_by_zero_is_null	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::div_decimal	allowance=division_by_zero_is_null	mariadb
 construct	division_integer	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::div_decimal	diverges from the strict contract unless accepted: allowance=integer_division_assumed	mariadb
 construct	division_integer.integer_division_assumed	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::div_decimal	allowance=integer_division_assumed	mariadb
+construct	dml_priority	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::delete_quick	diverges from the strict contract unless accepted: allowance=optimizer_hint_dropped	mariadb
+construct	dml_priority.optimizer_hint_dropped	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::delete_quick	allowance=optimizer_hint_dropped	mariadb
 construct	fn:ceil	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::ceil_floor		mariadb
 construct	fn:char_length	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::length_is_bytes		mariadb
 construct	fn:coalesce	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::ifnull_concat_if		mariadb

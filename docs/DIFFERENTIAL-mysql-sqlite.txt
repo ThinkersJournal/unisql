@@ -1,4 +1,4 @@
-mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=127
+mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=129
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -206,6 +206,10 @@ PASS select_hint                same
        -> SELECT "id" FROM "users" WHERE "id" > 1 ORDER BY "id"
 PASS index_hint                 same
        -> SELECT "id" FROM "users" WHERE "id" > 1 ORDER BY "id"
+PASS update_low_priority        same
+       -> UPDATE "orders" SET "amount" = "amount" + 1 WHERE "id" > 1
+PASS delete_quick               same
+       -> DELETE FROM "orders" WHERE "amount" < 100
 PASS refuse_year_literal        refused `fn:date_field.operand`: SQLite reads some values as dates that MySQL does not, so only a column operand is mapped
 PASS date_fields_column         same
        -> SELECT "id", CAST(strftime('%Y', "at") AS INTEGER), CAST(strftime('%m', "at") AS INTEGER), CAST(strftime('%d', "at") AS INTEGER), CAST(strftime('%d', "at") AS INTEGER), ((CAST(strftime('%m', "at") AS INTEGER) + 2) / 3), CAST(strftime('%j', "at") AS INTEGER) FROM "events" ORDER BY "id"
@@ -226,7 +230,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 98 passing translated cases:
+MATRIX (construct, tier) from 100 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -237,6 +241,7 @@ MATRIX (construct, tier) from 98 passing translated cases:
   division                     conditional
   division_integer             conditional
   division_integer             exact
+  dml_priority                 conditional
   fn:char_length               emulated
   fn:coalesce                  exact
   fn:concat_ws                 exact

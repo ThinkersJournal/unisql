@@ -223,7 +223,7 @@ Statements listed: 117. Example forms: 161.
 | INSERT | SET form | `INSERT INTO t SET a = 1, b = 'x'` | yes | yes | yes |
 | INSERT | SELECT | `INSERT INTO t (a, b) SELECT a, b FROM u` | yes | yes | yes |
 | INSERT | IGNORE | `INSERT IGNORE INTO t (a) VALUES (1)` | refused | refused | refused |
-| INSERT | priority modifier | `INSERT LOW_PRIORITY INTO t (a) VALUES (1)` | not read | not read | not read |
+| INSERT | priority modifier | `INSERT LOW_PRIORITY INTO t (a) VALUES (1)` | refused | refused | refused |
 | INSERT | ON DUPLICATE KEY UPDATE | `INSERT INTO t (a, b) VALUES (1, 'x') ON DUPLICATE KEY UPDATE b = 'y'` | refused | refused | refused |
 | INSERT | row alias | `INSERT INTO t (a, b) VALUES (1, 'x') AS n ON DUPLICATE KEY UPDATE b = n.b` | refused | refused | refused |
 | INSTALL COMPONENT | basic | `INSTALL COMPONENT 'file://c'` | not read | not read | not read |

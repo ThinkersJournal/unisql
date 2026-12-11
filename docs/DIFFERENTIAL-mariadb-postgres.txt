@@ -1,4 +1,4 @@
-mariadb 11.4.13-MariaDB-ubu2404 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=133
+mariadb 11.4.13-MariaDB-ubu2404 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=135
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -206,6 +206,10 @@ PASS select_hint                same
        -> SELECT "id" FROM "users" WHERE "id" > 1 ORDER BY "id" NULLS FIRST
 PASS index_hint                 same
        -> SELECT "id" FROM "users" WHERE "id" > 1 ORDER BY "id" NULLS FIRST
+PASS update_low_priority        same
+       -> UPDATE "orders" SET "amount" = "amount" + 1 WHERE "id" > 1
+PASS delete_quick               same
+       -> DELETE FROM "orders" WHERE "amount" < 100
 PASS date_format                same
        -> SELECT TO_CHAR(CAST('2024-02-29 23:59:07.999' AS TIMESTAMP), 'YYYY"-"MM"-"DD" "HH24":"MI":"SS'), TO_CHAR(CAST('2024-03-05' AS TIMESTAMP), 'DD"/"MM"/"YYYY" "HH24":"MI":"SS'), TO_CHAR(CAST('2024-12-31 00:00:00' AS TIMESTAMP), 'YYYYDDD'), TO_CHAR(CAST('2024-01-01 01:02:03' AS TIMESTAMP), 'YYYY"-"MM"-"DD"T"HH24":"MI","" "SS"_""."')
 PASS date_format_column         same
@@ -244,7 +248,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 110 passing translated cases:
+MATRIX (construct, tier) from 112 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -255,6 +259,7 @@ MATRIX (construct, tier) from 110 passing translated cases:
   division                     conditional
   division_integer             conditional
   division_integer             exact
+  dml_priority                 conditional
   fn:ceil                      exact
   fn:char_length               exact
   fn:coalesce                  exact

@@ -14,10 +14,10 @@ insert_multi	insert	curated	ok	ok	translated	translated	translated
 insert_default	insert	curated	ok	ok	translated	refused:insert.default_value	translated
 update_limit	update	curated	ok	ok	translated	translated	translated
 update_join	update	curated	ok	ok	conditional:text_collation	conditional:text_collation	conditional:text_collation
-update_low_priority	update	curated	ok	ok	not_in_ir:update_option	not_in_ir:update_option	not_in_ir:update_option
+update_low_priority	update	curated	ok	ok	conditional:optimizer_hint_dropped	conditional:optimizer_hint_dropped	conditional:optimizer_hint_dropped
 delete_limit	delete	curated	ok	ok	conditional:text_collation	conditional:text_collation	conditional:text_collation
 delete_join	delete	curated	ok	ok	translated	refused:delete_using	translated
-delete_quick	delete	curated	ok	ok	not_in_ir:delete_target	not_in_ir:delete_target	not_in_ir:delete_target
+delete_quick	delete	curated	ok	ok	conditional:optimizer_hint_dropped+text_collation	conditional:optimizer_hint_dropped+text_collation	conditional:optimizer_hint_dropped+text_collation
 truncate	delete	curated	ok	ok	not_in_ir:statement	not_in_ir:statement	not_in_ir:statement
 ifnull	function	curated	ok	ok	translated	translated	translated
 if_function	function	curated	ok	ok	translated	translated	translated
