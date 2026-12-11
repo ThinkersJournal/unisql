@@ -689,6 +689,37 @@ line" FROM users WHERE name <> "nobody""#,
                 "fn:sha2.args"
             }),
         ),
+        pg_only(
+            dir,
+            c(
+                "time_fields_literal",
+                "SELECT HOUR('2024-05-06 23:08:09'), MINUTE('2024-05-06 23:08:09'), SECOND('2024-05-06 23:08:59')",
+            ),
+            "fn:hour",
+        ),
+        pg_only(
+            dir,
+            Case {
+                schema: Some(unisql::Schema::new().with_column(
+                    "events",
+                    "at",
+                    unisql::Column::other().with_declared_type("datetime"),
+                )),
+                ..c(
+                    "time_fields_column",
+                    "SELECT e.id, HOUR(e.at) - HOUR(e.at), MINUTE(e.at) - MINUTE(e.at), SECOND(e.at) - SECOND(e.at) FROM events AS e ORDER BY e.id",
+                )
+            },
+            "fn:hour",
+        ),
+        exp(
+            c("refuse_hour_date", "SELECT HOUR('2024-05-06')"),
+            Expect::Refused(if matches!(dir, Dir::MysqlToSqlite) {
+                "fn:hour"
+            } else {
+                "fn:time_field.operand"
+            }),
+        ),
         c(
             "bitwise_ops",
             "SELECT id, id & 3, id | 4, id << 1, id >> 1 FROM users ORDER BY id",

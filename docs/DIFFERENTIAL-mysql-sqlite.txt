@@ -1,4 +1,4 @@
-mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=133
+mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=136
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -191,6 +191,9 @@ PASS hash_literals              refused `fn:md5`: SQLite has no built-in hashing
 PASS hash_column                refused `fn:md5`: SQLite has no built-in hashing/encoding functions; the result would depend on a host-registered function or extension, which UniSQL cannot assume
 PASS refuse_md5_number          refused `fn:md5`: SQLite has no built-in hashing/encoding functions; the result would depend on a host-registered function or extension, which UniSQL cannot assume
 PASS refuse_sha2_length         refused `fn:sha2`: no verified mapping for this function on SQLite yet
+PASS time_fields_literal        refused `fn:hour`: no verified mapping for this function on SQLite yet
+PASS time_fields_column         refused `fn:hour`: no verified mapping for this function on SQLite yet
+PASS refuse_hour_date           refused `fn:hour`: no verified mapping for this function on SQLite yet
 PASS bitwise_ops                same
        -> SELECT "id", "id" & 3, "id" | 4, "id" << 1, "id" >> 1 FROM "users" ORDER BY "id"
 PASS xor                        same

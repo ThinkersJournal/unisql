@@ -529,6 +529,28 @@ impl Target for Postgres {
                         args[0]
                     ));
                 }
+                "hour" | "minute" | "second"
+                    if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>
+                {
+                    if !datetime_operand(ctx, f) {
+                        return Err(ctx.refuse(
+                            "fn:time_field.operand",
+                            "only a 'YYYY-MM-DD HH:MM:SS' literal or a column the schema declares datetime or timestamp is translated: the source reads other values as a time of day or a duration",
+                            &["pass a Schema that declares the column datetime or timestamp"],
+                        ));
+                    }
+                    ctx.note(
+                        format!("fn:{n}"),
+                        Tier::Conditional,
+                        "a field of the time part; an invalid date is NULL in the source and an error here",
+                        Some(Allowance::LenientCast),
+                    )?;
+                    let field = n.to_ascii_uppercase();
+                    return Ok(format!(
+                        "CAST(FLOOR(EXTRACT({field} FROM CAST({} AS TIMESTAMP))) AS INTEGER)",
+                        args[0]
+                    ));
+                }
                 "date_format" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 2 => {
                     let Some(format) = mysql_date_format(f) else {
                         return Err(ctx.refuse(
@@ -1038,6 +1060,23 @@ impl Target for Postgres {
         } else {
             " NULLS LAST".to_string()
         })
+    }
+}
+
+/// The one argument is a `YYYY-MM-DD HH:MM:SS` literal or a column declared datetime or timestamp.
+fn datetime_operand(ctx: &Ctx, f: &Function) -> bool {
+    match f.args.first() {
+        Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) => {
+            s.len() == 19
+                && s.bytes().enumerate().all(|(i, b)| match i {
+                    4 | 7 => b == b'-',
+                    10 => b == b' ',
+                    13 | 16 => b == b':',
+                    _ => b.is_ascii_digit(),
+                })
+        }
+        Some(FunctionArg::Expr(e @ Expr::Column(_))) => ctx.scopes.is_datetime_column(e),
+        _ => false,
     }
 }
 

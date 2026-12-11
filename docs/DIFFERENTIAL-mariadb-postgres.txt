@@ -1,4 +1,4 @@
-mariadb 11.4.13-MariaDB-ubu2404 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=139
+mariadb 11.4.13-MariaDB-ubu2404 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=142
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -193,6 +193,11 @@ PASS hash_column                same
        -> SELECT "id", MD5("name"), ENCODE(SHA256(CONVERT_TO("name", 'UTF8')), 'hex') FROM "users" ORDER BY "id" NULLS FIRST
 PASS refuse_md5_number          refused `fn:md5.operand`: only a string literal or a column the schema says is text is translated: the engines write other values differently
 PASS refuse_sha2_length         refused `fn:sha2.args`: only a string literal or text column with a literal length of 0, 224, 256, 384 or 512 is translated
+PASS time_fields_literal        same
+       -> SELECT CAST(FLOOR(EXTRACT(HOUR FROM CAST('2024-05-06 23:08:09' AS TIMESTAMP))) AS INTEGER), CAST(FLOOR(EXTRACT(MINUTE FROM CAST('2024-05-06 23:08:09' AS TIMESTAMP))) AS INTEGER), CAST(FLOOR(EXTRACT(SECOND FROM CAST('2024-05-06 23:08:59' AS TIMESTAMP))) AS INTEGER)
+PASS time_fields_column         same
+       -> SELECT "e"."id", CAST(FLOOR(EXTRACT(HOUR FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER) - CAST(FLOOR(EXTRACT(HOUR FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER), CAST(FLOOR(EXTRACT(MINUTE FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER) - CAST(FLOOR(EXTRACT(MINUTE FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER), CAST(FLOOR(EXTRACT(SECOND FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER) - CAST(FLOOR(EXTRACT(SECOND FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER) FROM "events" AS "e" ORDER BY "e"."id" NULLS FIRST
+PASS refuse_hour_date           refused `fn:time_field.operand`: only a 'YYYY-MM-DD HH:MM:SS' literal or a column the schema declares datetime or timestamp is translated: the source reads other values as a time of day or a duration
 PASS bitwise_ops                same
        -> SELECT "id", "id" & 3, "id" | 4, "id" << 1, "id" >> 1 FROM "users" ORDER BY "id" NULLS FIRST
 PASS xor                        same
@@ -254,7 +259,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 114 passing translated cases:
+MATRIX (construct, tier) from 116 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -279,6 +284,7 @@ MATRIX (construct, tier) from 114 passing translated cases:
   fn:dayofmonth                conditional
   fn:dayofyear                 conditional
   fn:floor                     exact
+  fn:hour                      conditional
   fn:left                      exact
   fn:locate                    conditional
   fn:lpad                      exact
@@ -286,6 +292,7 @@ MATRIX (construct, tier) from 114 passing translated cases:
   fn:max                       exact
   fn:md5                       emulated
   fn:min                       exact
+  fn:minute                    conditional
   fn:month                     conditional
   fn:now                       exact
   fn:octet_length              exact
@@ -295,6 +302,7 @@ MATRIX (construct, tier) from 114 passing translated cases:
   fn:reverse                   exact
   fn:right                     exact
   fn:rpad                      exact
+  fn:second                    conditional
   fn:sha2                      emulated
   fn:string_agg                conditional
   fn:string_agg                exact

@@ -37,6 +37,8 @@ construct	fn:dayofmonth.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes
 construct	fn:dayofyear	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
 construct	fn:dayofyear.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	allowance=lenient_cast	mariadb
 construct	fn:floor	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::ceil_floor		mariadb
+construct	fn:hour	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::time_fields_literal	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
+construct	fn:hour.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::time_fields_literal	allowance=lenient_cast	mariadb
 construct	fn:left	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::left_right_literal		mariadb
 construct	fn:left.length	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mariadb-to-postgres;test=mariadb-to-postgres::refuse_left_column	LEFT(s, n) with a negative n differs between the engines; only a literal n >= 0 is mapped	mariadb
 construct	fn:locate	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::locate_start	diverges from the strict contract unless accepted: allowance=text_collation	mariadb
@@ -50,6 +52,8 @@ construct	fn:max	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=
 construct	fn:md5	postgres	16.15	lc_collate=C;schema=none	yes		tier=emulated;suite=mariadb-to-postgres;test=mariadb-to-postgres::hash_literals		mariadb
 construct	fn:md5.operand	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mariadb-to-postgres;test=mariadb-to-postgres::refuse_md5_number	only a string literal or a column the schema says is text is translated: the engines write other values differently	mariadb
 construct	fn:min	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::aggregates		mariadb
+construct	fn:minute	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::time_fields_literal	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
+construct	fn:minute.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::time_fields_literal	allowance=lenient_cast	mariadb
 construct	fn:month	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
 construct	fn:month.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::date_fields	allowance=lenient_cast	mariadb
 construct	fn:now	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::adddate_days		mariadb
@@ -61,6 +65,8 @@ construct	fn:repeat	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;sui
 construct	fn:reverse	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::reverse_text		mariadb
 construct	fn:right	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::left_right_literal		mariadb
 construct	fn:rpad	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::lpad_rpad_literal		mariadb
+construct	fn:second	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::time_fields_literal	diverges from the strict contract unless accepted: allowance=lenient_cast	mariadb
+construct	fn:second.lenient_cast	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::time_fields_literal	allowance=lenient_cast	mariadb
 construct	fn:sha2	postgres	16.15	lc_collate=C;schema=none	yes		tier=emulated;suite=mariadb-to-postgres;test=mariadb-to-postgres::hash_literals		mariadb
 construct	fn:sha2.args	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mariadb-to-postgres;test=mariadb-to-postgres::refuse_sha2_length	only a string literal or text column with a literal length of 0, 224, 256, 384 or 512 is translated	mariadb
 construct	fn:string_agg	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::group_concat_default	diverges from the strict contract unless accepted: allowance=aggregate_string_truncation	mariadb
@@ -72,6 +78,7 @@ construct	fn:substr	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;sui
 construct	fn:substr.start_position	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::substring_expression_start	diverges from the strict contract unless accepted: allowance=substring_start_assumed_positive	mariadb
 construct	fn:substr.start_position.substring_start_assumed_positive	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::substring_expression_start	allowance=substring_start_assumed_positive	mariadb
 construct	fn:sum	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::aggregates		mariadb
+construct	fn:time_field.operand	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mariadb-to-postgres;test=mariadb-to-postgres::refuse_hour_date	only a 'YYYY-MM-DD HH:MM:SS' literal or a column the schema declares datetime or timestamp is translated: the source reads other values as a time of day or a duration	mariadb
 construct	fn:utc_date	postgres	16.15	lc_collate=C;schema=none	yes		tier=emulated;suite=mariadb-to-postgres;test=mariadb-to-postgres::utc_date_text		mariadb
 construct	fn:utc_timestamp	postgres	16.15	lc_collate=C;schema=none	yes		tier=emulated;suite=mariadb-to-postgres;test=mariadb-to-postgres::utc_timestamp6_window		mariadb
 construct	fn:utc_timestamp.precision	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mariadb-to-postgres;test=mariadb-to-postgres::refuse_utc_timestamp_precision	only UTC_TIMESTAMP() and UTC_TIMESTAMP(6) are verified (whole seconds, microseconds)	mariadb

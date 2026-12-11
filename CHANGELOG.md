@@ -4,6 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## Unreleased
 
+- MySQL/MariaDB `HOUR(t)`, `MINUTE(t)` and `SECOND(t)` translate to PostgreSQL for a `'YYYY-MM-DD HH:MM:SS'` literal or a column the schema declares `datetime` or `timestamp` (allowance `lenient_cast`).
 - MySQL/MariaDB `MD5(s)` and `SHA2(s, n)` translate to PostgreSQL for a string literal or a column the schema says is text, with a literal `n` of 0, 224, 256, 384 or 512.
 - MySQL/MariaDB `LOW_PRIORITY` on `INSERT`, `REPLACE`, `UPDATE` and `DELETE`, `HIGH_PRIORITY` on `INSERT` and `QUICK` on `DELETE` are read and left out of the translation, behind the allowance `optimizer_hint_dropped`. `IGNORE` and `DELAYED` are still refused.
 
