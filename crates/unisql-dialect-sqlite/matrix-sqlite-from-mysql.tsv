@@ -71,6 +71,7 @@ construct	fn:substr	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sq
 construct	fn:substr.start_position	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::substring_expression_start	diverges from the strict contract unless accepted: allowance=substring_start_assumed_positive	mysql
 construct	fn:substr.start_position.substring_start_assumed_positive	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::substring_expression_start	allowance=substring_start_assumed_positive	mysql
 construct	fn:sum	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::aggregates		mysql
+construct	fn:timestampdiff	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_timestampdiff_month	no verified mapping for this function on SQLite yet	mysql
 construct	fn:utc_date	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::utc_date_text	diverges from the strict contract unless accepted: allowance=date_as_text	mysql
 construct	fn:utc_date.date_as_text	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::utc_date_text	allowance=date_as_text	mysql
 construct	fn:utc_timestamp	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::utc_timestamp6_window	diverges from the strict contract unless accepted: allowance=timestamp_as_text,timestamp_millisecond_resolution	mysql

@@ -720,6 +720,40 @@ line" FROM users WHERE name <> "nobody""#,
                 "fn:time_field.operand"
             }),
         ),
+        pg_only(
+            dir,
+            c(
+                "timestampdiff_literals",
+                "SELECT TIMESTAMPDIFF(SECOND, '2024-01-01 00:00:00', '2024-01-02 00:00:01'), TIMESTAMPDIFF(MINUTE, '2024-01-01 00:01:59', '2024-01-01 00:00:00'), TIMESTAMPDIFF(HOUR, '2024-02-28 23:00:00', '2024-03-01 00:59:59'), TIMESTAMPDIFF(DAY, '2024-01-02 00:00:00', '2024-01-01 00:00:01'), TIMESTAMPDIFF(WEEK, '2024-01-01 00:00:00', '2024-01-15 00:00:00')",
+            ),
+            "fn:timestampdiff",
+        ),
+        pg_only(
+            dir,
+            Case {
+                schema: Some(unisql::Schema::new().with_column(
+                    "events",
+                    "at",
+                    unisql::Column::other().with_declared_type("datetime"),
+                )),
+                ..c(
+                    "timestampdiff_column",
+                    "SELECT e.id, TIMESTAMPDIFF(SECOND, e.at, e.at) FROM events AS e ORDER BY e.id",
+                )
+            },
+            "fn:timestampdiff",
+        ),
+        exp(
+            c(
+                "refuse_timestampdiff_month",
+                "SELECT TIMESTAMPDIFF(MONTH, '2024-01-01 00:00:00', '2024-03-01 00:00:00')",
+            ),
+            Expect::Refused(if matches!(dir, Dir::MysqlToSqlite) {
+                "fn:timestampdiff"
+            } else {
+                "fn:timestampdiff.args"
+            }),
+        ),
         c(
             "bitwise_ops",
             "SELECT id, id & 3, id | 4, id << 1, id >> 1 FROM users ORDER BY id",

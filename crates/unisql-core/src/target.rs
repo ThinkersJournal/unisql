@@ -950,3 +950,22 @@ pub fn with_leaf(kind: StmtKind) -> &'static str {
         StmtKind::Delete => "with.delete",
     }
 }
+
+/// The unit word of MySQL `TIMESTAMPDIFF(unit, a, b)`, for the units of a fixed length.
+pub fn timestampdiff_unit(f: &Function) -> Option<(&'static str, u32)> {
+    let Some(FunctionArg::Expr(Expr::Column(name))) = f.args.first() else {
+        return None;
+    };
+    if name.0.len() != 1 {
+        return None;
+    }
+    [
+        ("SECOND", 1),
+        ("MINUTE", 60),
+        ("HOUR", 3600),
+        ("DAY", 86400),
+        ("WEEK", 604800),
+    ]
+    .into_iter()
+    .find(|(unit, _)| name.last().eq_ignore_ascii_case(unit))
+}

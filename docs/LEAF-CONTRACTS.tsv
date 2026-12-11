@@ -73,6 +73,8 @@ fn:quote	SQLite quote(s) of text is s in single quotes with each single quote do
 fn:quote.operand	SQLite quote() of anything but a string literal or a column the schema says is text is refused for PostgreSQL: SQLite writes a number without quotes.
 fn:second	SECOND(t) from MySQL or MariaDB is the integer second of a datetime t, for a 'YYYY-MM-DD HH:MM:SS' literal or a column declared datetime or timestamp; an invalid date is NULL there and an error on PostgreSQL.
 fn:time_field.operand	HOUR, MINUTE or SECOND from MySQL or MariaDB of any other operand is refused: the source reads it as a time of day or a duration.
+fn:timestampdiff	TIMESTAMPDIFF(unit, a, b) from MySQL or MariaDB is the whole number of units from datetime a to datetime b, truncated toward zero, for SECOND, MINUTE, HOUR, DAY or WEEK between full datetime literals or columns declared datetime or timestamp.
+fn:timestampdiff.args	TIMESTAMPDIFF from MySQL or MariaDB with any other unit or operand is refused.
 fn:total	SQLite total(x) is the sum of the non-NULL values as a floating-point number, 0.0 when there are none.
 fn:unicode	SQLite unicode(s) of text is the code point of its first character, NULL for the empty string or NULL.
 fn:unicode.operand	SQLite unicode() of anything but a string literal or a column the schema says is text is refused for PostgreSQL, MySQL and MariaDB.

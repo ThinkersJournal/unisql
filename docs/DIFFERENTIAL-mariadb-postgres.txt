@@ -1,4 +1,4 @@
-mariadb 11.4.13-MariaDB-ubu2404 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=142
+mariadb 11.4.13-MariaDB-ubu2404 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=145
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -198,6 +198,11 @@ PASS time_fields_literal        same
 PASS time_fields_column         same
        -> SELECT "e"."id", CAST(FLOOR(EXTRACT(HOUR FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER) - CAST(FLOOR(EXTRACT(HOUR FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER), CAST(FLOOR(EXTRACT(MINUTE FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER) - CAST(FLOOR(EXTRACT(MINUTE FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER), CAST(FLOOR(EXTRACT(SECOND FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER) - CAST(FLOOR(EXTRACT(SECOND FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER) FROM "events" AS "e" ORDER BY "e"."id" NULLS FIRST
 PASS refuse_hour_date           refused `fn:time_field.operand`: only a 'YYYY-MM-DD HH:MM:SS' literal or a column the schema declares datetime or timestamp is translated: the source reads other values as a time of day or a duration
+PASS timestampdiff_literals     same
+       -> SELECT CAST(TRUNC(EXTRACT(EPOCH FROM (CAST('2024-01-02 00:00:01' AS TIMESTAMP) - CAST('2024-01-01 00:00:00' AS TIMESTAMP))) / 1) AS BIGINT), CAST(TRUNC(EXTRACT(EPOCH FROM (CAST('2024-01-01 00:00:00' AS TIMESTAMP) - CAST('2024-01-01 00:01:59' AS TIMESTAMP))) / 60) AS BIGINT), CAST(TRUNC(EXTRACT(EPOCH FROM (CAST('2024-03-01 00:59:59' AS TIMESTAMP) - CAST('2024-02-28 23:00:00' AS TIMESTAMP))) / 3600) AS BIGINT), CAST(TRUNC(EXTRACT(EPOCH FROM (CAST('2024-01-01 00:00:01' AS TIMESTAMP) - CAST('2024-01-02 00:00:00' AS TIMESTAMP))) / 86400) AS BIGINT), CAST(TRUNC(EXTRACT(EPOCH FROM (CAST('2024-01-15 00:00:00' AS TIMESTAMP) - CAST('2024-01-01 00:00:00' AS TIMESTAMP))) / 604800) AS BIGINT)
+PASS timestampdiff_column       same
+       -> SELECT "e"."id", CAST(TRUNC(EXTRACT(EPOCH FROM (CAST("e"."at" AS TIMESTAMP) - CAST("e"."at" AS TIMESTAMP))) / 1) AS BIGINT) FROM "events" AS "e" ORDER BY "e"."id" NULLS FIRST
+PASS refuse_timestampdiff_month refused `fn:timestampdiff.args`: only SECOND, MINUTE, HOUR, DAY or WEEK between 'YYYY-MM-DD HH:MM:SS' literals or columns the schema declares datetime or timestamp is translated
 PASS bitwise_ops                same
        -> SELECT "id", "id" & 3, "id" | 4, "id" << 1, "id" >> 1 FROM "users" ORDER BY "id" NULLS FIRST
 PASS xor                        same
@@ -259,7 +264,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 116 passing translated cases:
+MATRIX (construct, tier) from 118 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -312,6 +317,7 @@ MATRIX (construct, tier) from 116 passing translated cases:
   fn:substr                    exact
   fn:substr.start_position     conditional
   fn:sum                       exact
+  fn:timestampdiff             conditional
   fn:utc_date                  emulated
   fn:utc_timestamp             emulated
   fn:year                      conditional

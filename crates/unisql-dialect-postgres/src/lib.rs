@@ -532,7 +532,7 @@ impl Target for Postgres {
                 "hour" | "minute" | "second"
                     if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>
                 {
-                    if !datetime_operand(ctx, f) {
+                    if !datetime_operand(ctx, f.args.first()) {
                         return Err(ctx.refuse(
                             "fn:time_field.operand",
                             "only a 'YYYY-MM-DD HH:MM:SS' literal or a column the schema declares datetime or timestamp is translated: the source reads other values as a time of day or a duration",
@@ -549,6 +549,28 @@ impl Target for Postgres {
                     return Ok(format!(
                         "CAST(FLOOR(EXTRACT({field} FROM CAST({} AS TIMESTAMP))) AS INTEGER)",
                         args[0]
+                    ));
+                }
+                "timestampdiff" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 3 => {
+                    let unit = unisql_core::target::timestampdiff_unit(f).filter(|_| {
+                        datetime_operand(ctx, f.args.get(1)) && datetime_operand(ctx, f.args.get(2))
+                    });
+                    let Some((_, seconds)) = unit else {
+                        return Err(ctx.refuse(
+                            "fn:timestampdiff.args",
+                            "only SECOND, MINUTE, HOUR, DAY or WEEK between 'YYYY-MM-DD HH:MM:SS' literals or columns the schema declares datetime or timestamp is translated",
+                            &["use such a unit and operands, or compute the difference in the application"],
+                        ));
+                    };
+                    ctx.note(
+                        "fn:timestampdiff",
+                        Tier::Conditional,
+                        "whole units, truncated toward zero; an invalid date is NULL in the source and an error here",
+                        Some(Allowance::LenientCast),
+                    )?;
+                    return Ok(format!(
+                        "CAST(TRUNC(EXTRACT(EPOCH FROM (CAST({} AS TIMESTAMP) - CAST({} AS TIMESTAMP))) / {seconds}) AS BIGINT)",
+                        args[2], args[1]
                     ));
                 }
                 "date_format" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 2 => {
@@ -1063,9 +1085,9 @@ impl Target for Postgres {
     }
 }
 
-/// The one argument is a `YYYY-MM-DD HH:MM:SS` literal or a column declared datetime or timestamp.
-fn datetime_operand(ctx: &Ctx, f: &Function) -> bool {
-    match f.args.first() {
+/// The argument is a `YYYY-MM-DD HH:MM:SS` literal or a column declared datetime or timestamp.
+fn datetime_operand(ctx: &Ctx, arg: Option<&FunctionArg>) -> bool {
+    match arg {
         Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) => {
             s.len() == 19
                 && s.bytes().enumerate().all(|(i, b)| match i {
