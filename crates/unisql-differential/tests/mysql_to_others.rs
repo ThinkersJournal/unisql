@@ -216,27 +216,16 @@ line" FROM users WHERE name <> "nobody""#,
             "locate_null",
             "SELECT LOCATE(NULL, name), INSTR(NULL, 'a') FROM users WHERE id = 1",
         ),
-        exp(
-            c(
-                "locate_start",
-                "SELECT id, LOCATE('a', name, 1), LOCATE('a', name, 3), LOCATE('a', name, 99), LOCATE('a', email, 2) FROM users",
-            ),
-            if dir.target() == "sqlite" {
-                Expect::Refused("fn:locate")
-            } else {
-                Expect::Same
-            },
+        c(
+            "locate_start",
+            "SELECT id, LOCATE('a', name, 1), LOCATE('a', name, 3), LOCATE('a', name, 99), LOCATE('a', email, 2) FROM users",
         ),
         exp(
             c(
                 "refuse_locate_start",
                 "SELECT LOCATE('a', name, 0) FROM users",
             ),
-            Expect::Refused(if dir.target() == "sqlite" {
-                "fn:locate"
-            } else {
-                "fn:locate.start"
-            }),
+            Expect::Refused("fn:locate.start"),
         ),
         c(
             "in_list",
@@ -706,6 +695,26 @@ line" FROM users WHERE name <> "nobody""#,
             "SELECT id, name, city FROM users WHERE id = 9",
         ));
     }
+    v.push(c_only(
+        "select_straight_join",
+        "SELECT STRAIGHT_JOIN u.id, o.id FROM users u JOIN orders o ON o.user_id = u.id ORDER BY u.id, o.id",
+        &[A::OptimizerHintDropped, A::TextCollation],
+    ));
+    v.push(c_only(
+        "straight_join_operator",
+        "SELECT u.id, o.id FROM users u STRAIGHT_JOIN orders o ON o.user_id = u.id ORDER BY u.id, o.id",
+        &[A::OptimizerHintDropped, A::TextCollation],
+    ));
+    v.push(c_only(
+        "select_hint",
+        "SELECT HIGH_PRIORITY SQL_SMALL_RESULT SQL_BIG_RESULT SQL_BUFFER_RESULT SQL_NO_CACHE id FROM users WHERE id > 1 ORDER BY id",
+        &[A::OptimizerHintDropped, A::TextCollation],
+    ));
+    v.push(c_only(
+        "index_hint",
+        "SELECT id FROM users FORCE INDEX (PRIMARY) WHERE id > 1 ORDER BY id",
+        &[A::OptimizerHintDropped, A::TextCollation],
+    ));
     if matches!(dir, Dir::MysqlToSqlite) {
         v.push(exp(
             c("refuse_year_literal", "SELECT YEAR('2024-05-06')"),

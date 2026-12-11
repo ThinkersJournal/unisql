@@ -168,6 +168,11 @@ pub enum Allowance {
     /// The same holds for a column given to MySQL or MariaDB `YEAR`, `MONTH`, `DAY`, `DAYOFMONTH`,
     /// `QUARTER` or `DAYOFYEAR` and translated to SQLite.
     DateOperandIsCanonical,
+    /// MySQL `STRAIGHT_JOIN`, `USE`/`FORCE`/`IGNORE INDEX` and the `SELECT` modifiers
+    /// `HIGH_PRIORITY`, `SQL_SMALL_RESULT`, `SQL_BIG_RESULT`, `SQL_BUFFER_RESULT` and
+    /// `SQL_NO_CACHE` are left out: the target chooses its own plan, and an index name that does
+    /// not exist, which MySQL rejects, is not reported.
+    OptimizerHintDropped,
 }
 
 impl Allowance {
@@ -214,11 +219,13 @@ impl Allowance {
         Allowance::StrictTableCoercionsDiffer,
         Allowance::MysqlColumnCoercionsDiffer,
         Allowance::DateOperandIsCanonical,
+        Allowance::OptimizerHintDropped,
     ];
 
     pub fn name(self) -> &'static str {
         match self {
             Allowance::DateOperandIsCanonical => "date_operand_is_canonical",
+            Allowance::OptimizerHintDropped => "optimizer_hint_dropped",
             Allowance::ForeignKeysEnabledByConnection => "foreign_keys_enabled_by_connection",
             Allowance::IdentityCounterFollowsExplicitValues => {
                 "identity_counter_follows_explicit_values"

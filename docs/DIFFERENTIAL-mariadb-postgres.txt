@@ -1,4 +1,4 @@
-mariadb 11.4.13-MariaDB-ubu2404 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=129
+mariadb 11.4.13-MariaDB-ubu2404 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=133
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -198,6 +198,14 @@ PASS delete_join                same
        -> DELETE FROM "orders" AS "o" USING "users" AS "u" WHERE ("u"."id" = "o"."user_id") AND ("u"."active" = 0)
 PASS insert_default             same
        -> INSERT INTO "users" ("id", "name", "active", "city") VALUES (9, 'gus', 1, DEFAULT)
+PASS select_straight_join       same
+       -> SELECT "u"."id", "o"."id" FROM "users" AS "u" INNER JOIN "orders" AS "o" ON "o"."user_id" = "u"."id" ORDER BY "u"."id" NULLS FIRST, "o"."id" NULLS FIRST
+PASS straight_join_operator     same
+       -> SELECT "u"."id", "o"."id" FROM "users" AS "u" INNER JOIN "orders" AS "o" ON "o"."user_id" = "u"."id" ORDER BY "u"."id" NULLS FIRST, "o"."id" NULLS FIRST
+PASS select_hint                same
+       -> SELECT "id" FROM "users" WHERE "id" > 1 ORDER BY "id" NULLS FIRST
+PASS index_hint                 same
+       -> SELECT "id" FROM "users" WHERE "id" > 1 ORDER BY "id" NULLS FIRST
 PASS date_format                same
        -> SELECT TO_CHAR(CAST('2024-02-29 23:59:07.999' AS TIMESTAMP), 'YYYY"-"MM"-"DD" "HH24":"MI":"SS'), TO_CHAR(CAST('2024-03-05' AS TIMESTAMP), 'DD"/"MM"/"YYYY" "HH24":"MI":"SS'), TO_CHAR(CAST('2024-12-31 00:00:00' AS TIMESTAMP), 'YYYYDDD'), TO_CHAR(CAST('2024-01-01 01:02:03' AS TIMESTAMP), 'YYYY"-"MM"-"DD"T"HH24":"MI","" "SS"_""."')
 PASS date_format_column         same
@@ -236,7 +244,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 106 passing translated cases:
+MATRIX (construct, tier) from 110 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -287,6 +295,7 @@ MATRIX (construct, tier) from 106 passing translated cases:
   fn:utc_timestamp             emulated
   fn:year                      conditional
   group_by.rollup              exact
+  index_hint                   conditional
   insert.default_value         exact
   insert_ignore                conditional
   interval_arithmetic          exact
@@ -306,6 +315,8 @@ MATRIX (construct, tier) from 106 passing translated cases:
   pipes_as_or                  conditional
   recursive_cte                exact
   regexp                       conditional
+  select_hint                  conditional
+  straight_join                conditional
   text_comparison              conditional
   text_comparison              exact
   update_from                  exact

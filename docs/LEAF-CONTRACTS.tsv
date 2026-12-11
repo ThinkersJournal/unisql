@@ -147,8 +147,8 @@ fn:pi	pi() is the constant pi as a double precision value (MySQL PI()).
 fn:to_hex	to_hex(n) with a non-negative integer literal (MySQL LOWER(HEX(n))) is the lowercase hexadecimal digits of n without leading zeros, "0" for 0.
 fn:to_hex.args	to_hex(x) where x is not a non-negative integer literal is refused on MySQL and MariaDB: a negative value is two's complement at the argument's width in PostgreSQL and always 64-bit in MySQL.
 fn:trunc	trunc(x[, places]) cuts x toward zero at the given number of decimal places (negative places cut left of the point), NULL for NULL (MySQL TRUNCATE(x, places)).
-fn:locate	LOCATE(t, s, pos) from MySQL or MariaDB is the 1-based position of the first occurrence of t in s at or after pos, 0 if there is none, NULL if s is NULL; to PostgreSQL only a non-empty literal t and a literal pos >= 1 are mapped.
-fn:locate.start	LOCATE(t, s, pos) with an empty or non-literal t, or a pos that is not a literal of 1 or more, is not mapped to PostgreSQL.
+fn:locate	LOCATE(t, s, pos) from MySQL or MariaDB is the 1-based position of the first occurrence of t in s at or after pos, 0 if there is none, NULL if s is NULL; to PostgreSQL and SQLite only a non-empty literal t and a literal pos >= 1 are mapped.
+fn:locate.start	LOCATE(t, s, pos) with an empty or non-literal t, or a pos that is not a literal of 1 or more, is not mapped to PostgreSQL or SQLite.
 fn:current_date	CURRENT_DATE is the date of the current day in the session time zone.
 fn:lag	lag(x) OVER (...) is x of the previous row in the window.
 fn:lead	lead(x) OVER (...) is x of the next row in the window.
@@ -244,6 +244,9 @@ named_arg	`f(name => value)` calls a function with a named argument. Refused whe
 null_ordering	NULLS FIRST / NULLS LAST places NULLs as stated; the default places NULLs last for ASC and first for DESC.
 null_safe_eq	a <=> b is true when both are NULL or equal, false when exactly one is NULL, never NULL.
 insert_ignore	INSERT IGNORE skips a row whose unique key already exists and inserts the others.
+index_hint	USE, FORCE or IGNORE INDEX on a table does not change which rows a statement reads or changes.
+select_hint	HIGH_PRIORITY, SQL_SMALL_RESULT, SQL_BIG_RESULT, SQL_BUFFER_RESULT or SQL_NO_CACHE after SELECT does not change which rows it returns.
+straight_join	STRAIGHT_JOIN, as a join or after SELECT, returns the rows the same inner join returns without it.
 pipes_as_or	a || b between conditions is logical OR with the lowest precedence (MySQL default sql_mode).
 fn:substr.start_position	SUBSTRING(s, pos[, len]) with pos >= 1 and len >= 0 is the substring from the 1-based pos.
 offset	OFFSET n skips the first n rows of the ordered result.

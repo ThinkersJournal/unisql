@@ -1149,6 +1149,26 @@ fn select(s: sp::Select) -> R<Select> {
         value_table_mode,
         flavor: _,
     } = s;
+    // These SELECT modifiers are hints. `SQL_CALC_FOUND_ROWS` is not: it changes what a later
+    // `FOUND_ROWS()` returns, so it is still refused.
+    let select_modifiers = select_modifiers.and_then(|mut m| {
+        if m.straight_join && rules().name == "mysql" {
+            m.straight_join = false;
+            drop_hint("straight_join");
+        }
+        if rules().name == "mysql" {
+            // `|`, not `||`: every flag must be cleared.
+            if std::mem::take(&mut m.high_priority)
+                | std::mem::take(&mut m.sql_small_result)
+                | std::mem::take(&mut m.sql_big_result)
+                | std::mem::take(&mut m.sql_buffer_result)
+                | std::mem::take(&mut m.sql_no_cache)
+            {
+                drop_hint("select_hint");
+            }
+        }
+        (m != Default::default()).then_some(m)
+    });
     if !optimizer_hints.is_empty()
         || select_modifiers.is_some()
         || top.is_some()
@@ -1280,6 +1300,15 @@ fn alias_name(a: Option<sp::TableAlias>) -> R<Option<String>> {
     }
 }
 
+/// Records that a MySQL optimizer hint was read and left out of the statement.
+fn drop_hint(construct: &str) {
+    add_note(
+        construct,
+        "a MySQL optimizer hint is left out; the target chooses its own plan",
+        Allowance::OptimizerHintDropped,
+    );
+}
+
 fn table_factor(t: sp::TableFactor) -> R<TableRef> {
     match t {
         sp::TableFactor::Table {
@@ -1337,12 +1366,15 @@ fn table_factor(t: sp::TableFactor) -> R<TableRef> {
                 || !partitions.is_empty()
                 || json_path.is_some()
                 || sample.is_some()
-                || !index_hints.is_empty()
+                || (!index_hints.is_empty() && rules().name != "mysql")
             {
                 return no(
                     "table_option",
                     "table function args/hints/version/sample/partitions",
                 );
+            }
+            if !index_hints.is_empty() {
+                drop_hint("index_hint");
             }
             Ok(TableRef::Table {
                 name: object_name(&name)?,
@@ -1394,6 +1426,13 @@ fn table_with_joins(t: sp::TableWithJoins) -> R<TableRef> {
             sp::JoinOperator::Right(c) | sp::JoinOperator::RightOuter(c) => (JoinKind::Right, c),
             sp::JoinOperator::FullOuter(c) => (JoinKind::Full, c),
             sp::JoinOperator::CrossJoin(c) => (JoinKind::Cross, c),
+            sp::JoinOperator::StraightJoin(c) if rules().name == "mysql" => {
+                drop_hint("straight_join");
+                match c {
+                    sp::JoinConstraint::None => (JoinKind::Cross, c),
+                    c => (JoinKind::Inner, c),
+                }
+            }
             other => return no("join_kind", &head(&other)),
         };
         let (on, using, natural) = match constraint {
@@ -1689,6 +1728,10 @@ fn flatten_inner(t: sp::TableWithJoins, on: &mut Vec<Expr>) -> R<Vec<TableRef>> 
             sp::JoinOperator::Join(c)
             | sp::JoinOperator::Inner(c)
             | sp::JoinOperator::CrossJoin(c) => c,
+            sp::JoinOperator::StraightJoin(c) if rules().name == "mysql" => {
+                drop_hint("straight_join");
+                c
+            }
             other => return no("dml_outer_join", &head(&other)),
         };
         match c {
