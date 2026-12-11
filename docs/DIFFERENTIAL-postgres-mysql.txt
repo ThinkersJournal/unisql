@@ -1,4 +1,4 @@
-postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mysql 8.4.11; cases=214
+postgres 16.15 (Debian 16.15-1.pgdg13+2) -> mysql 8.4.11; cases=215
 PASS select_param                 same
        -> SELECT `id`, `name` FROM `users` WHERE `id` = ?
 PASS param_reuse_reorder          same
@@ -334,6 +334,8 @@ PASS extract_calendar_fields      same
        -> SELECT `id`, CAST((DAYOFWEEK(`at`) - 1) AS SIGNED), CAST((WEEKDAY(`at`) + 1) AS SIGNED), CAST(DAYOFYEAR(`at`) AS SIGNED), CAST(QUARTER(`at`) AS SIGNED), CAST(WEEK(`at`, 3) AS SIGNED) FROM `edge_ts` ORDER BY (`id` IS NULL), `id`
 PASS extract_epoch                same
        -> SELECT `id`, CAST(UNIX_TIMESTAMP(`at`) AS SIGNED) FROM `fixed_ts` ORDER BY (`id` IS NULL), `id`
+PASS extract_epoch_shifted        same
+       -> SELECT `id`, CAST(UNIX_TIMESTAMP((`at` - INTERVAL (1) DAY)) AS SIGNED), CAST(UNIX_TIMESTAMP((`at` + INTERVAL (2) HOUR)) AS SIGNED) FROM `fixed_ts` ORDER BY (`id` IS NULL), `id`
 PASS to_timestamp_epoch           same
        -> SELECT CAST(EXTRACT(YEAR FROM FROM_UNIXTIME(1592228730)) AS SIGNED), CAST(EXTRACT(HOUR FROM FROM_UNIXTIME(1592228730)) AS SIGNED), CAST(UNIX_TIMESTAMP(FROM_UNIXTIME(1592228730)) AS SIGNED)
 PASS date_trunc_fields            same
@@ -373,7 +375,7 @@ PASS lock_share_skip_locked       same
 PASS lock_of_table                same
        -> SELECT `u`.`id` FROM `users` AS `u` INNER JOIN `orders` AS `o` ON `o`.`user_id` = `u`.`id` WHERE `o`.`id` = 1 FOR UPDATE OF `u`
 
-MATRIX (construct, tier) from 158 passing translated cases:
+MATRIX (construct, tier) from 159 passing translated cases:
   array_param                  conditional
   bitwise                      conditional
   boolean_literal              conditional

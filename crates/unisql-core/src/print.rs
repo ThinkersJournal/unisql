@@ -1640,7 +1640,16 @@ pub(crate) fn is_numeric(e: &Expr) -> bool {
     }
 }
 
-/// The operands of a (possibly parenthesised) subtraction.
+/// A (possibly parenthesised) interval literal: `ts +/- it` has the type of `ts`.
+fn is_interval(e: &Expr) -> bool {
+    match e {
+        Expr::Nested(x) => is_interval(x),
+        Expr::Function(f) => f.name == "make_interval",
+        _ => false,
+    }
+}
+
+/// The operands of a (possibly parenthesised) subtraction of anything but an interval literal.
 fn difference_operands(e: &Expr) -> Option<(&Expr, &Expr)> {
     match e {
         Expr::Nested(x) => difference_operands(x),
@@ -1648,7 +1657,7 @@ fn difference_operands(e: &Expr) -> Option<(&Expr, &Expr)> {
             op: BinaryOp::Minus,
             left,
             right,
-        } => Some((left, right)),
+        } if !is_interval(right) => Some((left, right)),
         _ => None,
     }
 }
@@ -1669,10 +1678,16 @@ pub(crate) fn is_clock_call(e: &Expr) -> bool {
     }
 }
 
-/// A (possibly parenthesised) subtraction: for a timestamp operand this is an interval.
+/// A (possibly parenthesised) subtraction: for a timestamp operand this is an interval. Shifting by
+/// an interval literal keeps the type of the left side.
 pub(crate) fn is_difference(e: &Expr) -> bool {
     match e {
         Expr::Nested(x) => is_difference(x),
+        Expr::Binary {
+            op: BinaryOp::Plus | BinaryOp::Minus,
+            left,
+            right,
+        } if is_interval(right) => is_difference(left),
         Expr::Binary {
             op: BinaryOp::Minus,
             ..

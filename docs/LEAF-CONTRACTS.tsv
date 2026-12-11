@@ -66,12 +66,16 @@ fn:stddev_samp	stddev_samp(x) is the sample standard deviation of the non-NULL i
 fn:stddev	stddev(x) is PostgreSQL's sample standard deviation.
 fn:datetime	datetime(x, ..) is the UTC date and time of x as 'YYYY-MM-DD HH:MM:SS' text, with the modifiers applied left to right.
 fn:datetime.modifier	Other SQLite datetime() modifiers are refused.
+fn:datetime.operand	SQLite datetime() to MySQL/MariaDB is refused unless its operand is 'now', a column, or a literal date from year 1000 with no time zone.
 fn:time	time(x, ..) is the UTC time of day of x as 'HH:MM:SS' text, with the modifiers applied left to right.
 fn:time.modifier	Other SQLite time() modifiers are refused.
+fn:time.operand	SQLite time() to MySQL/MariaDB is refused unless its operand is 'now', a column, or a literal date from year 1000 with no time zone.
 fn:unixepoch	unixepoch(x, ..) is the whole seconds from 1970-01-01 UTC to x, with the modifiers applied left to right.
 fn:unixepoch.modifier	Other SQLite unixepoch() modifiers are refused.
+fn:unixepoch.operand	SQLite unixepoch() to MySQL/MariaDB is refused unless its operand is 'now', a column, or a literal date from year 1000 with no time zone.
 fn:julianday	julianday(x, ..) is the Julian day number of x in UTC, to the millisecond, with the modifiers applied left to right.
 fn:julianday.modifier	Other SQLite julianday() modifiers are refused.
+fn:julianday.operand	SQLite julianday() to MySQL/MariaDB is refused unless its operand is 'now', a column, or a literal date from year 1000 with no time zone.
 fn:date.days	date(x, 'N days') is the date of x moved by N days.
 fn:date.unixepoch	date(x, 'unixepoch') is the UTC date x seconds after 1970-01-01 00:00:00.
 fn:date.weekday	date(x, 'weekday N') is the first date on or after x that falls on weekday N (0 is Sunday).
@@ -151,6 +155,7 @@ fn:row_number	row_number() OVER (...) numbers the rows of a partition from 1 in 
 fn:strftime	strftime(fmt, x, ..) is the UTC date and time of x, with the modifiers applied left to right, as text in the SQLite format fmt.
 fn:strftime.format	A strftime format that is not a literal of %Y, %m, %d, %H, %M, %S, %j and the separators - : / . _ , space and T, or exactly %s or %w, is refused.
 fn:strftime.modifier	Other SQLite strftime() modifiers are refused.
+fn:strftime.operand	SQLite strftime() to MySQL/MariaDB is refused unless its time operand is 'now', a column, or a literal date from year 1000 with no time zone.
 fn:string_agg	string_agg(x, sep) concatenates the non-NULL x with sep between them; NULL over no rows.
 fn:string_agg.order_by	string_agg(x, sep ORDER BY k) concatenates in the order given by k.
 fn:substr	substr(s, start[, len]) is the substring from the 1-based start. Mapped for a literal start >= 1 and a literal len >= 0.
@@ -250,6 +255,18 @@ fn:rtrim.char	rtrim(s, c) with one literal character c removes c from the end, l
 fn:trim_chars	ltrim/rtrim/btrim(s, chars) with anything but one literal character is refused: PostgreSQL strips a set of characters, MySQL has no such form.
 fn:rtrim	rtrim(s) removes trailing spaces.
 fn:date.modifier	Other SQLite date() modifiers are refused.
-fn:date.operand	SQLite date() to MySQL/MariaDB is refused unless its operand is 'now' or a literal date from year 1000 with no time zone. A SQLite date or time function with a number as its time value is refused on PostgreSQL unless the 'unixepoch' modifier follows.
+fn:date.operand	SQLite date() to MySQL/MariaDB is refused unless its operand is 'now', a column, or a literal date from year 1000 with no time zone. A SQLite date or time function with a number as its time value is refused on PostgreSQL unless the 'unixepoch' modifier follows.
 temporal_arithmetic	`+` or `-` applied directly to a date, time or timestamp (not adding or subtracting an interval literal). Refused across engines: the operator is accepted everywhere and means something different.
 values_query	A VALUES query gives the listed rows, each value as written, in no guaranteed order; its column names are the engine's own.
+fn:date.column	SQLite date(column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
+fn:date.column.date_operand_is_canonical	fn:date.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
+fn:datetime.column	SQLite datetime(column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
+fn:datetime.column.date_operand_is_canonical	fn:datetime.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
+fn:time.column	SQLite time(column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
+fn:time.column.date_operand_is_canonical	fn:time.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
+fn:julianday.column	SQLite julianday(column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
+fn:julianday.column.date_operand_is_canonical	fn:julianday.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
+fn:unixepoch.column	SQLite unixepoch(column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
+fn:unixepoch.column.date_operand_is_canonical	fn:unixepoch.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.
+fn:strftime.column	SQLite strftime(fmt, column, ..) to MySQL/MariaDB gives what SQLite gives for whatever value the column holds.
+fn:strftime.column.date_operand_is_canonical	fn:strftime.column for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS' in UTC, stored as that text, a DATE or a DATETIME.

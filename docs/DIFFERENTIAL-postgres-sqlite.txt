@@ -1,4 +1,4 @@
-postgres 16.15 (Debian 16.15-1.pgdg13+2) -> sqlite 3.54.1; cases=208
+postgres 16.15 (Debian 16.15-1.pgdg13+2) -> sqlite 3.54.1; cases=209
 PASS substr_literal_range         same
        -> SELECT "id", SUBSTR("name", 1), SUBSTR("name", 2, 3), SUBSTR("name", 3, 100), SUBSTR("name", 100), SUBSTR("name", 2, 0) FROM "users"
 PASS refuse_substr_negative_start refused `fn:substr.args`: SQLite counts a start below 1 from the end of the text, PostgreSQL does not; only a literal start >= 1 and a literal length >= 0 are mapped
@@ -346,10 +346,14 @@ PASS interval_null                same
        -> SELECT "id", (datetime("at", (-(NULL)) || ' seconds')) IS NULL, (datetime("at", ((NULL) * 7) || ' days')) IS NULL, (datetime("at", (1) || ' days', (NULL) || ' hours')) IS NULL FROM "fixed_ts"
 PASS interval_literal_plus_days   same
        -> SELECT "id" FROM "events" WHERE "at" < (datetime(CURRENT_TIMESTAMP, (7) || ' days'))
-PASS refuse_interval_literal_month refused `fn:make_interval.month_year`: make_interval(months => ..): month/year arithmetic differs between the engines
+PASS interval_literal_month       same
+       -> SELECT "id", CAST(CAST(strftime('%s', datetime("at", ((1)) || ' months', 'floor')) AS INTEGER) AS INTEGER), CAST(CAST(strftime('%s', COALESCE(datetime("at", (-((1))) || ' months', 'floor'), "at")) AS INTEGER) AS INTEGER), CAST(CAST(strftime('%s', datetime("at", ((2)) || ' months', 'floor')) AS INTEGER) AS INTEGER), CAST(CAST(strftime('%s', datetime("at", (-((1))) || ' months', 'floor')) AS INTEGER) AS INTEGER), CAST(CAST(strftime('%s', datetime("at", (-(1)) || ' days')) AS INTEGER) AS INTEGER) FROM "fixed_ts"
+PASS interval_years_months_days   same
+       -> SELECT "id", CAST(CAST(strftime('%s', datetime("at", ((1) + ((1) * 12)) || ' months', 'floor', (1) || ' days')) AS INTEGER) AS INTEGER), CAST(CAST(strftime('%s', COALESCE(datetime("at", (-(((1) * 12) + (-11))) || ' months', 'floor', (-(1)) || ' hours'), "at")) AS INTEGER) AS INTEGER), CAST(CAST(strftime('%s', datetime("at", (((4) * 12)) || ' months', 'floor')) AS INTEGER) AS INTEGER) FROM "fixed_ts"
+PASS interval_month_null          same
+       -> SELECT "id", (datetime("at", ((NULL)) || ' months', 'floor')) IS NULL, (datetime("at", (-(((NULL) * 12))) || ' months', 'floor', (-(1)) || ' days')) IS NULL, (datetime("at", (((1) * 12) + (NULL)) || ' months', 'floor')) IS NULL FROM "fixed_ts"
 PASS ir_interval_compound         not in IR `interval`: only a single `<number> <unit>` interval is in the IR
 PASS gate_interval                refused without allowance: conditional: needs allowance `timestamp_arithmetic_as_text`: timestamp +/- make_interval(..) becomes datetime(ts, modifiers): text, whole seconds, UTC
-PASS refuse_interval_months       refused `fn:make_interval.month_year`: make_interval(months => ..): month/year arithmetic differs between the engines
 PASS refuse_interval_positional   refused `fn:make_interval.standalone`: SQLite has no interval type; only `timestamp +/- make_interval(secs|mins|hours|days|weeks => ..)` is translated
 PASS refuse_interval_standalone   refused `named_arg`: SQLite functions have no named-argument notation
 PASS refuse_left_join_lateral     refused `lateral`: SQLite has no LATERAL: a subquery in FROM cannot refer to the tables to its left
@@ -359,7 +363,7 @@ PASS refuse_to_regclass           refused `fn:to_regclass`: PostgreSQL catalog/s
 PASS refuse_sha256                refused `fn:convert_to`: SQLite has no built-in hashing/encoding functions; the result would depend on a host-registered function or extension, which UniSQL cannot assume
 PASS refuse_regexp_replace        refused `fn:regexp_replace`: no built-in regular-expression or split function in SQLite
 
-MATRIX (construct, tier) from 150 passing translated cases:
+MATRIX (construct, tier) from 153 passing translated cases:
   array_param                  conditional
   bitwise                      conditional
   boolean_literal              conditional
@@ -405,6 +409,7 @@ MATRIX (construct, tier) from 150 passing translated cases:
   fn:lower                     conditional
   fn:ltrim                     exact
   fn:make_interval             exact
+  fn:make_interval.month_year  exact
   fn:max                       conditional
   fn:min                       conditional
   fn:now                       conditional

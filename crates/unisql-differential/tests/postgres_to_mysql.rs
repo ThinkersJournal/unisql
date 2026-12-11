@@ -1168,6 +1168,7 @@ fn cases(maria: bool) -> Vec<Case> {
         "extract_epoch",
         "SELECT id, CAST(EXTRACT(EPOCH FROM at) AS BIGINT) FROM fixed_ts ORDER BY id",
     )));
+    v.push(ord(c("extract_epoch_shifted", "SELECT id, CAST(EXTRACT(EPOCH FROM at - interval '1 day') AS BIGINT), CAST(EXTRACT(EPOCH FROM (at + interval '2 hours')) AS BIGINT) FROM fixed_ts ORDER BY id")));
     v.push(c("to_timestamp_epoch", "SELECT CAST(EXTRACT(YEAR FROM to_timestamp(1592228730)) AS INTEGER), CAST(EXTRACT(HOUR FROM to_timestamp(1592228730)) AS INTEGER), CAST(EXTRACT(EPOCH FROM to_timestamp(1592228730)) AS BIGINT)"));
     v.push(ord(c("date_trunc_fields", "SELECT id, CAST(EXTRACT(MINUTE FROM date_trunc('hour', at)) AS INTEGER), CAST(EXTRACT(HOUR FROM date_trunc('day', at)) AS INTEGER), CAST(EXTRACT(DAY FROM date_trunc('month', at)) AS INTEGER), CAST(EXTRACT(MONTH FROM date_trunc('year', at)) AS INTEGER), CAST(EXTRACT(EPOCH FROM date_trunc('minute', at)) AS BIGINT) FROM fixed_ts ORDER BY id")));
     v.push(c("epoch_ms_of_clock", "SELECT CAST(EXTRACT(EPOCH FROM clock_timestamp()) * 1000 AS BIGINT) > 1700000000000 AND CAST(EXTRACT(EPOCH FROM clock_timestamp()) * 1000 AS BIGINT) < 4102444800000"));

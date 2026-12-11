@@ -93,7 +93,7 @@ construct	fn:lower	sqlite	3.54.1	schema=none	no	wrong	suite=postgres-to-sqlite;t
 construct	fn:lower.ascii_only_case_folding	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=postgres-to-sqlite;test=postgres-to-sqlite::lower_upper_ascii	allowance=ascii_only_case_folding	postgres
 construct	fn:ltrim	sqlite	3.54.1	schema=none	yes		tier=native;suite=postgres-to-sqlite;test=postgres-to-sqlite::string_funcs		postgres
 construct	fn:make_interval	sqlite	3.54.1	schema=none	yes		tier=native;suite=postgres-to-sqlite;test=postgres-to-sqlite::interval_literal_hours		postgres
-construct	fn:make_interval.month_year	sqlite	3.54.1	schema=none	no	missing	suite=postgres-to-sqlite;test=postgres-to-sqlite::refuse_interval_literal_month	make_interval(months => ..): month/year arithmetic differs between the engines	postgres
+construct	fn:make_interval.month_year	sqlite	3.54.1	schema=none	yes		tier=native;suite=postgres-to-sqlite;test=postgres-to-sqlite::interval_literal_month		postgres
 construct	fn:make_interval.standalone	sqlite	3.54.1	schema=none	no	missing	suite=postgres-to-sqlite;test=postgres-to-sqlite::refuse_interval_positional	SQLite has no interval type; only `timestamp +/- make_interval(secs|mins|hours|days|weeks => ..)` is translated	postgres
 construct	fn:max	sqlite	3.54.1	schema=none	no	wrong	suite=postgres-to-sqlite;test=postgres-to-sqlite::aggregates	diverges from the strict contract unless accepted: allowance=text_collation	postgres
 construct	fn:max.text_collation	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=postgres-to-sqlite;test=postgres-to-sqlite::aggregates	allowance=text_collation	postgres

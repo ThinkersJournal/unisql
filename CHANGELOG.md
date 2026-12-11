@@ -2,6 +2,15 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## 0.35.1 - 2026-12-11 (allocated by pm-assist)
+
+- **Fixed: PostgreSQL `EXTRACT(EPOCH FROM timestamp +/- INTERVAL ..)`** is read as the epoch of a timestamp. With `-` it was taken for the difference of two timestamps and refused.
+- **PostgreSQL `timestamp +/- make_interval(years|months => ..)` and `interval 'N months'` to SQLite** (3.46 or later), keeping the result inside the target month as PostgreSQL does. A fraction of a month or year is refused.
+- **SQLite `datetime()`, `time()` and `unixepoch()` to MySQL and MariaDB** for `'now'` or a literal date, with up to three modifiers: those of `date()` there, and whole hours, minutes, seconds and clock offsets.
+- **A column as the operand of SQLite `date()`, `datetime()`, `time()` and `unixepoch()` to MySQL and MariaDB**, behind the new allowance `date_operand_is_canonical`: the column holds NULL or `YYYY-MM-DD[ HH:MM:SS]` UTC values, as text, `DATE` or `DATETIME`.
+- **SQLite `strftime()` to MySQL and MariaDB** with a literal format of `%Y %m %d %H %M %S %j` and separators, or exactly `%s` or `%w`; operands, modifiers and the column allowance as for `datetime()`.
+- **SQLite `julianday()` to MySQL and MariaDB**, as a double, with the operands, modifiers and column allowance of `datetime()`.
+
 ## 0.35.0 - 2026-12-10 (allocated by pm-assist; **Breaking**)
 
 - **SQLite date and time functions to PostgreSQL** accept trailing white space, and any run of white space or `T` between the date and the time, in a text time value.

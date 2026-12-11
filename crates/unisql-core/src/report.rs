@@ -161,6 +161,11 @@ pub enum Allowance {
     /// PostgreSQL stores: nesting past 100 levels, a lone surrogate or a number past the `double`
     /// range on MySQL, and nesting past 1000 levels on SQLite.
     JsonInputLimitsDiffer,
+    /// A column given to SQLite `date`, `datetime`, `time`, `unixepoch`, `julianday` or `strftime` holds only NULL or a real
+    /// date from year 1000, as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM:SS` in UTC; on MySQL and MariaDB it
+    /// is that text, a `DATE` or a `DATETIME`, not a `TIMESTAMP`. Other values SQLite reads (a zone
+    /// offset, a fraction, a Julian day number) give a different result or NULL.
+    DateOperandIsCanonical,
 }
 
 impl Allowance {
@@ -206,10 +211,12 @@ impl Allowance {
         Allowance::JsonInputLimitsDiffer,
         Allowance::StrictTableCoercionsDiffer,
         Allowance::MysqlColumnCoercionsDiffer,
+        Allowance::DateOperandIsCanonical,
     ];
 
     pub fn name(self) -> &'static str {
         match self {
+            Allowance::DateOperandIsCanonical => "date_operand_is_canonical",
             Allowance::ForeignKeysEnabledByConnection => "foreign_keys_enabled_by_connection",
             Allowance::IdentityCounterFollowsExplicitValues => {
                 "identity_counter_follows_explicit_values"

@@ -181,7 +181,25 @@ impl Target for Sqlite {
         ctx: &mut Ctx,
     ) -> R<Option<String>> {
         let mut mods = Vec::new();
+        let mut months = Vec::new();
         for (unit, value) in parts {
+            // PostgreSQL types these arguments as integers; MySQL rounds a fraction, SQLite does not.
+            if matches!(unit.as_str(), "months" | "years") && ctx.source == "postgres" {
+                // `interval '1.5 months'` is 1 month 15 days in PostgreSQL.
+                if value.parse::<f64>().is_ok() && value.parse::<i64>().is_err() {
+                    return Err(ctx.refuse(
+                        "fn:make_interval.month_year",
+                        "a fractional number of months or years is not translated",
+                        &["use whole months or years, plus days"],
+                    ));
+                }
+                months.push(if unit == "years" {
+                    format!("(({value}) * 12)")
+                } else {
+                    format!("({value})")
+                });
+                continue;
+            }
             let (sql_unit, mult) = match unit.as_str() {
                 "secs" => ("seconds", None),
                 "mins" => ("minutes", None),
@@ -208,10 +226,22 @@ impl Target for Sqlite {
             // Concatenation keeps a NULL value NULL, and so the result; printf() reads it as 0.
             mods.push(format!("{signed} || ' {sql_unit}'"));
         }
+        let mut note = "timestamp +/- make_interval(..) becomes datetime(ts, modifiers): text, whole seconds, UTC";
+        if !months.is_empty() {
+            // PostgreSQL adds years and months as one step, before the rest, and keeps the result
+            // inside the target month; 'floor' makes SQLite do the same.
+            let total = format!("({})", months.join(" + "));
+            let signed = if minus { format!("(-{total})") } else { total };
+            mods.splice(
+                0..0,
+                [format!("{signed} || ' months'"), "'floor'".to_string()],
+            );
+            note = "timestamp +/- make_interval(..) becomes datetime(ts, modifiers): text, whole seconds, UTC. Months and years require SQLite >= 3.46";
+        }
         ctx.note(
             "interval_arithmetic",
             Tier::Conditional,
-            "timestamp +/- make_interval(..) becomes datetime(ts, modifiers): text, whole seconds, UTC",
+            note,
             Some(Allowance::TimestampArithmeticAsText),
         )?;
         Ok(Some(format!("datetime({left}, {})", mods.join(", "))))
