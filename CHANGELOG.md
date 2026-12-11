@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased
+## 0.36.1 - 2026-12-11 (allocated by pm-assist)
 
 - MySQL/MariaDB `LOCATE(t, s, pos)` translates to SQLite for a non-empty literal `t` and a literal `pos` of 1 or more (allowance `text_collation`), as it already does to PostgreSQL.
 - MySQL/MariaDB `STRAIGHT_JOIN` (as a join or after `SELECT`) and `USE`/`FORCE`/`IGNORE INDEX` are read and left out of the translation, behind the new allowance `optimizer_hint_dropped`. An index name that does not exist is not reported.
