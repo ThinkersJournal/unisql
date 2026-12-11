@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased
+## 0.36.0 - 2026-12-11 (allocated by pm-assist)
 
 - **Fixed: SQLite `LIKE` to PostgreSQL folds the case of ASCII letters only**, as SQLite does (`COLLATE "C"` on the left operand). Under other collations non-ASCII letters were folded too, so results could differ.
 - **SQLite `like(pattern, x)` and `like(pattern, x, escape)`** are read as `x LIKE pattern [ESCAPE escape]`, with the same allowance as the operator.
