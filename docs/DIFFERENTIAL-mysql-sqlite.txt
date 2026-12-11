@@ -31,8 +31,9 @@ PASS mod_function               same
        -> SELECT "id", "age" % 7, (-"age") % 7, "age" % 7 FROM "users"
 PASS locate_null                same
        -> SELECT instr("name", NULL), instr(NULL, 'a') FROM "users" WHERE "id" = 1
-PASS locate_start               refused `fn:locate`: no verified mapping for this function on SQLite yet
-PASS refuse_locate_start        refused `fn:locate`: no verified mapping for this function on SQLite yet
+PASS locate_start               same
+       -> SELECT "id", (SELECT CASE l.p WHEN 0 THEN 0 ELSE l.p + 0 END FROM (SELECT instr(substr("name", 1), 'a') AS p) AS l), (SELECT CASE l.p WHEN 0 THEN 0 ELSE l.p + 2 END FROM (SELECT instr(substr("name", 3), 'a') AS p) AS l), (SELECT CASE l.p WHEN 0 THEN 0 ELSE l.p + 98 END FROM (SELECT instr(substr("name", 99), 'a') AS p) AS l), (SELECT CASE l.p WHEN 0 THEN 0 ELSE l.p + 1 END FROM (SELECT instr(substr("email", 2), 'a') AS p) AS l) FROM "users"
+PASS refuse_locate_start        refused `fn:locate.start`: LOCATE with a start position is mapped only for a non-empty literal needle and a literal start >= 1
 PASS in_list                    same
        -> SELECT "id" FROM "users" WHERE ("id" IN (1, 3, 5)) AND ("id" NOT IN (5))
 PASS aggregates                 same
@@ -217,7 +218,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 93 passing translated cases:
+MATRIX (construct, tier) from 94 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -239,6 +240,7 @@ MATRIX (construct, tier) from 93 passing translated cases:
   fn:dayofmonth                conditional
   fn:dayofyear                 conditional
   fn:left                      exact
+  fn:locate                    conditional
   fn:make_interval             exact
   fn:max                       conditional
   fn:min                       conditional

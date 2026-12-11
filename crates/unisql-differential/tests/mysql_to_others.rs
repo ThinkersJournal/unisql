@@ -216,27 +216,16 @@ line" FROM users WHERE name <> "nobody""#,
             "locate_null",
             "SELECT LOCATE(NULL, name), INSTR(NULL, 'a') FROM users WHERE id = 1",
         ),
-        exp(
-            c(
-                "locate_start",
-                "SELECT id, LOCATE('a', name, 1), LOCATE('a', name, 3), LOCATE('a', name, 99), LOCATE('a', email, 2) FROM users",
-            ),
-            if dir.target() == "sqlite" {
-                Expect::Refused("fn:locate")
-            } else {
-                Expect::Same
-            },
+        c(
+            "locate_start",
+            "SELECT id, LOCATE('a', name, 1), LOCATE('a', name, 3), LOCATE('a', name, 99), LOCATE('a', email, 2) FROM users",
         ),
         exp(
             c(
                 "refuse_locate_start",
                 "SELECT LOCATE('a', name, 0) FROM users",
             ),
-            Expect::Refused(if dir.target() == "sqlite" {
-                "fn:locate"
-            } else {
-                "fn:locate.start"
-            }),
+            Expect::Refused("fn:locate.start"),
         ),
         c(
             "in_list",

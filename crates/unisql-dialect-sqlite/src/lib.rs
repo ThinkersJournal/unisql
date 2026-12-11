@@ -538,6 +538,34 @@ impl Target for Sqlite {
                 "SQLite's ceil/floor exist only when it is built with its math functions",
                 &["round in the application"],
             )),
+            // As to PostgreSQL: a literal non-empty needle and a literal start >= 1 are the
+            // position in the suffix, shifted. The subquery evaluates `s` once.
+            "locate"
+                if matches!(ctx.source, "mysql" | "mariadb")
+                    && args.len() == 3
+                    && unisql_core::target::literal_nonempty_string(f, 0)
+                    && unisql_core::target::literal_count(f, 2)
+                        .is_some_and(|p| (1..=i32::MAX as u64).contains(&p)) =>
+            {
+                ctx.note(
+                    "fn:locate",
+                    Tier::Conditional,
+                    "the source compares by the column collation (case-insensitive unless binary)",
+                    Some(Allowance::TextCollation),
+                )?;
+                let before = unisql_core::target::literal_count(f, 2).unwrap_or(1) - 1;
+                Ok(format!(
+                    "(SELECT CASE l.p WHEN 0 THEN 0 ELSE l.p + {before} END FROM (SELECT instr(substr({}, {}), {}) AS p) AS l)",
+                    args[1], args[2], args[0]
+                ))
+            }
+            "locate" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 3 => {
+                Err(ctx.refuse(
+                    "fn:locate.start",
+                    "LOCATE with a start position is mapped only for a non-empty literal needle and a literal start >= 1",
+                    &["use a literal needle and start"],
+                ))
+            }
             "strpos" if args.len() == 2 => {
                 ctx.note("fn:strpos", Tier::Exact, "-> instr(s, sub)", None)?;
                 Ok(format!("instr({}, {})", args[0], args[1]))

@@ -2,6 +2,10 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## Unreleased
+
+- MySQL/MariaDB `LOCATE(t, s, pos)` translates to SQLite for a non-empty literal `t` and a literal `pos` of 1 or more (allowance `text_collation`), as it already does to PostgreSQL.
+
 ## 0.36.0 - 2026-12-11 (allocated by pm-assist)
 
 - **Fixed: SQLite `LIKE` to PostgreSQL folds the case of ASCII letters only**, as SQLite does (`COLLATE "C"` on the left operand). Under other collations non-ASCII letters were folded too, so results could differ.
