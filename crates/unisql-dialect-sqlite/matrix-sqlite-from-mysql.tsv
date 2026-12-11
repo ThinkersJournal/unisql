@@ -41,7 +41,8 @@ construct	fn:field	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test
 construct	fn:field.args	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_field_number	only a string literal or text column looked up among string literals is translated	mysql
 construct	fn:field.text_collation	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::field_literals	allowance=text_collation	mysql
 construct	fn:floor	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_floor	SQLite's ceil/floor exist only when it is built with its math functions	mysql
-construct	fn:hour	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_hour_date	no verified mapping for this function on SQLite yet	mysql
+construct	fn:hour	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::time_fields_literal	diverges from the strict contract unless accepted: allowance=date_operand_is_canonical	mysql
+construct	fn:hour.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::time_fields_literal	allowance=date_operand_is_canonical	mysql
 construct	fn:left	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::left_right_literal		mysql
 construct	fn:left.length	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_left_column	LEFT(s, n) is mapped only for a literal n >= 0	mysql
 construct	fn:locate	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::locate_start	diverges from the strict contract unless accepted: allowance=text_collation	mysql
@@ -54,6 +55,8 @@ construct	fn:max.text_collation	sqlite	3.54.1	schema=none	yes		tier=conditional;
 construct	fn:md5	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::hash_literals	SQLite has no built-in hashing/encoding functions; the result would depend on a host-registered function or extension, which UniSQL cannot assume	mysql
 construct	fn:min	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::aggregates	diverges from the strict contract unless accepted: allowance=text_collation	mysql
 construct	fn:min.text_collation	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::aggregates	allowance=text_collation	mysql
+construct	fn:minute	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::time_fields_literal	diverges from the strict contract unless accepted: allowance=date_operand_is_canonical	mysql
+construct	fn:minute.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::time_fields_literal	allowance=date_operand_is_canonical	mysql
 construct	fn:month	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	diverges from the strict contract unless accepted: allowance=date_operand_is_canonical	mysql
 construct	fn:month.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::date_fields_column	allowance=date_operand_is_canonical	mysql
 construct	fn:now	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::adddate_days	diverges from the strict contract unless accepted: allowance=now_as_text	mysql
@@ -64,6 +67,8 @@ construct	fn:quarter.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		ti
 construct	fn:rank	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::window_rank		mysql
 construct	fn:repeat	sqlite	3.54.1	schema=none	yes		tier=emulated;suite=mysql-to-sqlite;test=mysql-to-sqlite::repeat_literal		mysql
 construct	fn:right	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::left_right_literal		mysql
+construct	fn:second	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::time_fields_literal	diverges from the strict contract unless accepted: allowance=date_operand_is_canonical	mysql
+construct	fn:second.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::time_fields_literal	allowance=date_operand_is_canonical	mysql
 construct	fn:sha2	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_sha2_length	no verified mapping for this function on SQLite yet	mysql
 construct	fn:string_agg	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::group_concat_default	diverges from the strict contract unless accepted: allowance=aggregate_string_truncation	mysql
 construct	fn:string_agg.aggregate_string_truncation	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::group_concat_default	allowance=aggregate_string_truncation	mysql
@@ -74,7 +79,10 @@ construct	fn:substr	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sq
 construct	fn:substr.start_position	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::substring_expression_start	diverges from the strict contract unless accepted: allowance=substring_start_assumed_positive	mysql
 construct	fn:substr.start_position.substring_start_assumed_positive	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::substring_expression_start	allowance=substring_start_assumed_positive	mysql
 construct	fn:sum	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::aggregates		mysql
-construct	fn:timestampdiff	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_timestampdiff_month	no verified mapping for this function on SQLite yet	mysql
+construct	fn:time_field.operand	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_hour_date	only a 'YYYY-MM-DD HH:MM:SS' literal or a column the schema declares datetime or timestamp is translated: the source reads other values as a time of day or a duration	mysql
+construct	fn:timestampdiff	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::timestampdiff_literals	diverges from the strict contract unless accepted: allowance=date_operand_is_canonical	mysql
+construct	fn:timestampdiff.args	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::refuse_timestampdiff_month	only SECOND, MINUTE, HOUR, DAY or WEEK between 'YYYY-MM-DD HH:MM:SS' literals or columns the schema declares datetime or timestamp is translated	mysql
+construct	fn:timestampdiff.date_operand_is_canonical	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::timestampdiff_literals	allowance=date_operand_is_canonical	mysql
 construct	fn:utc_date	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::utc_date_text	diverges from the strict contract unless accepted: allowance=date_as_text	mysql
 construct	fn:utc_date.date_as_text	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::utc_date_text	allowance=date_as_text	mysql
 construct	fn:utc_timestamp	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::utc_timestamp6_window	diverges from the strict contract unless accepted: allowance=timestamp_as_text,timestamp_millisecond_resolution	mysql

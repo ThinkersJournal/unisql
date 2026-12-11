@@ -532,7 +532,7 @@ impl Target for Postgres {
                 "hour" | "minute" | "second"
                     if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>
                 {
-                    if !datetime_operand(ctx, f.args.first()) {
+                    if !unisql_core::target::datetime_operand(f.args.first(), &ctx.scopes) {
                         return Err(ctx.refuse(
                             "fn:time_field.operand",
                             "only a 'YYYY-MM-DD HH:MM:SS' literal or a column the schema declares datetime or timestamp is translated: the source reads other values as a time of day or a duration",
@@ -553,7 +553,8 @@ impl Target for Postgres {
                 }
                 "timestampdiff" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 3 => {
                     let unit = unisql_core::target::timestampdiff_unit(f).filter(|_| {
-                        datetime_operand(ctx, f.args.get(1)) && datetime_operand(ctx, f.args.get(2))
+                        unisql_core::target::datetime_operand(f.args.get(1), &ctx.scopes)
+                            && unisql_core::target::datetime_operand(f.args.get(2), &ctx.scopes)
                     });
                     let Some((_, seconds)) = unit else {
                         return Err(ctx.refuse(
@@ -1099,23 +1100,6 @@ impl Target for Postgres {
         } else {
             " NULLS LAST".to_string()
         })
-    }
-}
-
-/// The argument is a `YYYY-MM-DD HH:MM:SS` literal or a column declared datetime or timestamp.
-fn datetime_operand(ctx: &Ctx, arg: Option<&FunctionArg>) -> bool {
-    match arg {
-        Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) => {
-            s.len() == 19
-                && s.bytes().enumerate().all(|(i, b)| match i {
-                    4 | 7 => b == b'-',
-                    10 => b == b' ',
-                    13 | 16 => b == b':',
-                    _ => b.is_ascii_digit(),
-                })
-        }
-        Some(FunctionArg::Expr(e @ Expr::Column(_))) => ctx.scopes.is_datetime_column(e),
-        _ => false,
     }
 }
 

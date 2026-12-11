@@ -315,6 +315,53 @@ impl Target for Sqlite {
             ));
         }
         match n {
+            "hour" | "minute" | "second"
+                if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>
+            {
+                if !unisql_core::target::datetime_operand(f.args.first(), &ctx.scopes) {
+                    return Err(ctx.refuse(
+                        "fn:time_field.operand",
+                        "only a 'YYYY-MM-DD HH:MM:SS' literal or a column the schema declares datetime or timestamp is translated: the source reads other values as a time of day or a duration",
+                        &["pass a Schema that declares the column datetime or timestamp"],
+                    ));
+                }
+                ctx.note(
+                    format!("fn:{n}"),
+                    Tier::Conditional,
+                    "the operand is a real date and time in canonical form",
+                    Some(Allowance::DateOperandIsCanonical),
+                )?;
+                let piece = match n {
+                    "hour" => "%H",
+                    "minute" => "%M",
+                    _ => "%S",
+                };
+                return Ok(format!("CAST(strftime('{piece}', {}) AS INTEGER)", args[0]));
+            }
+            "timestampdiff" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 3 => {
+                let unit = unisql_core::target::timestampdiff_unit(f).filter(|_| {
+                    unisql_core::target::datetime_operand(f.args.get(1), &ctx.scopes)
+                        && unisql_core::target::datetime_operand(f.args.get(2), &ctx.scopes)
+                });
+                let Some((_, seconds)) = unit else {
+                    return Err(ctx.refuse(
+                        "fn:timestampdiff.args",
+                        "only SECOND, MINUTE, HOUR, DAY or WEEK between 'YYYY-MM-DD HH:MM:SS' literals or columns the schema declares datetime or timestamp is translated",
+                        &["use such a unit and operands, or compute the difference in the application"],
+                    ));
+                };
+                ctx.note(
+                    "fn:timestampdiff",
+                    Tier::Conditional,
+                    "the operands are real dates and times in canonical form",
+                    Some(Allowance::DateOperandIsCanonical),
+                )?;
+                // Integer division truncates toward zero, as the source does.
+                return Ok(format!(
+                    "((CAST(strftime('%s', {}) AS INTEGER) - CAST(strftime('%s', {}) AS INTEGER)) / {seconds})",
+                    args[2], args[1]
+                ));
+            }
             "field" if matches!(ctx.source, "mysql" | "mariadb") => {
                 let Some(case) = unisql_core::target::field_as_case(f, args, &ctx.scopes) else {
                     return Err(ctx.refuse(

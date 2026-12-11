@@ -140,6 +140,11 @@ fn after(mut x: Case, q: &'static str) -> Case {
     x.after = Some(q);
     x
 }
+/// A case whose SQLite translation assumes canonical date and time values.
+fn canonical(mut x: Case) -> Case {
+    x.allow.push(A::DateOperandIsCanonical);
+    x
+}
 /// A case only PostgreSQL has a mapping for: SQLite refuses it at `leaf`.
 fn pg_only(dir: Dir, x: Case, leaf: &'static str) -> Case {
     if matches!(dir, Dir::MysqlToSqlite) {
@@ -689,70 +694,46 @@ line" FROM users WHERE name <> "nobody""#,
                 "fn:sha2.args"
             }),
         ),
-        pg_only(
-            dir,
-            c(
-                "time_fields_literal",
-                "SELECT HOUR('2024-05-06 23:08:09'), MINUTE('2024-05-06 23:08:09'), SECOND('2024-05-06 23:08:59')",
-            ),
-            "fn:hour",
-        ),
-        pg_only(
-            dir,
-            Case {
-                schema: Some(unisql::Schema::new().with_column(
-                    "events",
-                    "at",
-                    unisql::Column::other().with_declared_type("datetime"),
-                )),
-                ..c(
-                    "time_fields_column",
-                    "SELECT e.id, HOUR(e.at) - HOUR(e.at), MINUTE(e.at) - MINUTE(e.at), SECOND(e.at) - SECOND(e.at) FROM events AS e ORDER BY e.id",
-                )
-            },
-            "fn:hour",
-        ),
+        canonical(c(
+            "time_fields_literal",
+            "SELECT HOUR('2024-05-06 23:08:09'), MINUTE('2024-05-06 23:08:09'), SECOND('2024-05-06 23:08:59')",
+        )),
+        canonical(Case {
+            schema: Some(unisql::Schema::new().with_column(
+                "events",
+                "at",
+                unisql::Column::other().with_declared_type("datetime"),
+            )),
+            ..c(
+                "time_fields_column",
+                "SELECT e.id, HOUR(e.at) - HOUR(e.at), MINUTE(e.at) - MINUTE(e.at), SECOND(e.at) - SECOND(e.at) FROM events AS e ORDER BY e.id",
+            )
+        }),
         exp(
             c("refuse_hour_date", "SELECT HOUR('2024-05-06')"),
-            Expect::Refused(if matches!(dir, Dir::MysqlToSqlite) {
-                "fn:hour"
-            } else {
-                "fn:time_field.operand"
-            }),
+            Expect::Refused("fn:time_field.operand"),
         ),
-        pg_only(
-            dir,
-            c(
-                "timestampdiff_literals",
-                "SELECT TIMESTAMPDIFF(SECOND, '2024-01-01 00:00:00', '2024-01-02 00:00:01'), TIMESTAMPDIFF(MINUTE, '2024-01-01 00:01:59', '2024-01-01 00:00:00'), TIMESTAMPDIFF(HOUR, '2024-02-28 23:00:00', '2024-03-01 00:59:59'), TIMESTAMPDIFF(DAY, '2024-01-02 00:00:00', '2024-01-01 00:00:01'), TIMESTAMPDIFF(WEEK, '2024-01-01 00:00:00', '2024-01-15 00:00:00')",
-            ),
-            "fn:timestampdiff",
-        ),
-        pg_only(
-            dir,
-            Case {
-                schema: Some(unisql::Schema::new().with_column(
-                    "events",
-                    "at",
-                    unisql::Column::other().with_declared_type("datetime"),
-                )),
-                ..c(
-                    "timestampdiff_column",
-                    "SELECT e.id, TIMESTAMPDIFF(SECOND, e.at, e.at) FROM events AS e ORDER BY e.id",
-                )
-            },
-            "fn:timestampdiff",
-        ),
+        canonical(c(
+            "timestampdiff_literals",
+            "SELECT TIMESTAMPDIFF(SECOND, '2024-01-01 00:00:00', '2024-01-02 00:00:01'), TIMESTAMPDIFF(MINUTE, '2024-01-01 00:01:59', '2024-01-01 00:00:00'), TIMESTAMPDIFF(HOUR, '2024-02-28 23:00:00', '2024-03-01 00:59:59'), TIMESTAMPDIFF(DAY, '2024-01-02 00:00:00', '2024-01-01 00:00:01'), TIMESTAMPDIFF(WEEK, '2024-01-01 00:00:00', '2024-01-15 00:00:00')",
+        )),
+        canonical(Case {
+            schema: Some(unisql::Schema::new().with_column(
+                "events",
+                "at",
+                unisql::Column::other().with_declared_type("datetime"),
+            )),
+            ..c(
+                "timestampdiff_column",
+                "SELECT e.id, TIMESTAMPDIFF(SECOND, e.at, e.at) FROM events AS e ORDER BY e.id",
+            )
+        }),
         exp(
             c(
                 "refuse_timestampdiff_month",
                 "SELECT TIMESTAMPDIFF(MONTH, '2024-01-01 00:00:00', '2024-03-01 00:00:00')",
             ),
-            Expect::Refused(if matches!(dir, Dir::MysqlToSqlite) {
-                "fn:timestampdiff"
-            } else {
-                "fn:timestampdiff.args"
-            }),
+            Expect::Refused("fn:timestampdiff.args"),
         ),
         c(
             "field_literals",

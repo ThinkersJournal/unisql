@@ -992,3 +992,20 @@ pub fn field_as_case(
         .collect();
     Some(format!("CASE {}{whens} ELSE 0 END", args[0]))
 }
+
+/// The argument is a `YYYY-MM-DD HH:MM:SS` literal or a column declared datetime or timestamp.
+pub fn datetime_operand(arg: Option<&FunctionArg>, scopes: &crate::schema::Scopes<'_>) -> bool {
+    match arg {
+        Some(FunctionArg::Expr(Expr::Literal(Literal::String(s)))) => {
+            s.len() == 19
+                && s.bytes().enumerate().all(|(i, b)| match i {
+                    4 | 7 => b == b'-',
+                    10 => b == b' ',
+                    13 | 16 => b == b':',
+                    _ => b.is_ascii_digit(),
+                })
+        }
+        Some(FunctionArg::Expr(e @ Expr::Column(_))) => scopes.is_datetime_column(e),
+        _ => false,
+    }
+}

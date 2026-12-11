@@ -32,8 +32,8 @@ interval_arith	function	curated	ok	ok	translated	conditional:now_as_text+timesta
 date_format	function	curated	ok	ok	conditional:lenient_cast	refused:fn:date_format	translated
 unix_timestamp	function	curated	ok	ok	refused:fn:unix_timestamp	refused:fn:unix_timestamp	refused:fn:unix_timestamp
 datediff	function	curated	ok	ok	conditional:lenient_cast	conditional:now_as_text+timestamp_as_text	conditional:now_as_text
-timestampdiff	function	curated	ok	ok	refused:fn:timestampdiff.args	refused:fn:timestampdiff	conditional:now_as_text
-date_func	function	curated	ok	ok	conditional:lenient_cast	refused:fn:hour	translated
+timestampdiff	function	curated	ok	ok	refused:fn:timestampdiff.args	refused:fn:timestampdiff.args	conditional:now_as_text
+date_func	function	curated	ok	ok	conditional:lenient_cast	conditional:date_as_text+date_operand_is_canonical	translated
 last_insert_id	function	curated	ok	ok	refused:fn:last_insert_id	refused:fn:last_insert_id	refused:fn:last_insert_id
 found_rows	function	curated	ok	ok	not_in_ir:select_clause	not_in_ir:select_clause	not_in_ir:select_clause
 row_count	function	curated	ok	ok	refused:fn:row_count	refused:fn:row_count	refused:fn:row_count

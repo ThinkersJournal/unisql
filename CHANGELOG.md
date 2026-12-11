@@ -4,6 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## Unreleased
 
+- MySQL/MariaDB `HOUR`, `MINUTE`, `SECOND` and `TIMESTAMPDIFF` also translate to SQLite, for the same operands and units as to PostgreSQL (allowance `date_operand_is_canonical`).
 - MySQL/MariaDB `FIELD(x, 'a', 'b', ..)` translates to PostgreSQL and SQLite as a `CASE`, for a string literal or text column looked up among string literals (allowance `text_collation`).
 - MySQL/MariaDB `TIMESTAMPDIFF(unit, a, b)` translates to PostgreSQL for `SECOND`, `MINUTE`, `HOUR`, `DAY` and `WEEK` between full datetime literals or columns the schema declares `datetime` or `timestamp` (allowance `lenient_cast`).
 - MySQL/MariaDB `HOUR(t)`, `MINUTE(t)` and `SECOND(t)` translate to PostgreSQL for a `'YYYY-MM-DD HH:MM:SS'` literal or a column the schema declares `datetime` or `timestamp` (allowance `lenient_cast`).
