@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased
+## 0.36.2 - 2026-12-12 (allocated by pm-assist)
 
 - MySQL/MariaDB `LAST_DAY(d)` translates to PostgreSQL (allowance `lenient_cast`) and, for a column, to SQLite (allowance `date_operand_is_canonical`).
 - MySQL/MariaDB `DAYOFWEEK(d)` and `WEEKDAY(d)` translate to PostgreSQL (allowance `lenient_cast`) and, for a column, to SQLite (allowance `date_operand_is_canonical`).
