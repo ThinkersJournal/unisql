@@ -140,6 +140,19 @@ fn after(mut x: Case, q: &'static str) -> Case {
     x.after = Some(q);
     x
 }
+/// A case whose SQLite translation assumes canonical date and time values.
+fn canonical(mut x: Case) -> Case {
+    x.allow.push(A::DateOperandIsCanonical);
+    x
+}
+/// A case only PostgreSQL has a mapping for: SQLite refuses it at `leaf`.
+fn pg_only(dir: Dir, x: Case, leaf: &'static str) -> Case {
+    if matches!(dir, Dir::MysqlToSqlite) {
+        exp(x, Expect::Refused(leaf))
+    } else {
+        x
+    }
+}
 fn exp(mut x: Case, e: Expect) -> Case {
     x.expect = e;
     x
@@ -642,6 +655,105 @@ line" FROM users WHERE name <> "nobody""#,
             "repeat_literal",
             "SELECT id, REPEAT(name, 2), REPEAT(name, 0) FROM users ORDER BY id",
         ),
+        pg_only(
+            dir,
+            c(
+                "hash_literals",
+                "SELECT MD5('h\u{e9}llo'), MD5(''), SHA2('h\u{e9}llo', 256), SHA2('', 0), SHA2('abc', 224), SHA2('abc', 384), SHA2('abc', 512)",
+            ),
+            "fn:md5",
+        ),
+        pg_only(
+            dir,
+            Case {
+                schema: Some(unisql::Schema::new().with_column(
+                    "users",
+                    "name",
+                    unisql::Column::text(),
+                )),
+                ..c(
+                    "hash_column",
+                    "SELECT id, MD5(name), SHA2(name, 256) FROM users ORDER BY id",
+                )
+            },
+            "fn:md5",
+        ),
+        exp(
+            c("refuse_md5_number", "SELECT MD5(age) FROM users"),
+            Expect::Refused(if matches!(dir, Dir::MysqlToSqlite) {
+                "fn:md5"
+            } else {
+                "fn:md5.operand"
+            }),
+        ),
+        exp(
+            c("refuse_sha2_length", "SELECT SHA2('abc', 100)"),
+            Expect::Refused(if matches!(dir, Dir::MysqlToSqlite) {
+                "fn:sha2"
+            } else {
+                "fn:sha2.args"
+            }),
+        ),
+        canonical(c(
+            "time_fields_literal",
+            "SELECT HOUR('2024-05-06 23:08:09'), MINUTE('2024-05-06 23:08:09'), SECOND('2024-05-06 23:08:59')",
+        )),
+        canonical(Case {
+            schema: Some(unisql::Schema::new().with_column(
+                "events",
+                "at",
+                unisql::Column::other().with_declared_type("datetime"),
+            )),
+            ..c(
+                "time_fields_column",
+                "SELECT e.id, HOUR(e.at) - HOUR(e.at), MINUTE(e.at) - MINUTE(e.at), SECOND(e.at) - SECOND(e.at) FROM events AS e ORDER BY e.id",
+            )
+        }),
+        exp(
+            c("refuse_hour_date", "SELECT HOUR('2024-05-06')"),
+            Expect::Refused("fn:time_field.operand"),
+        ),
+        canonical(c(
+            "timestampdiff_literals",
+            "SELECT TIMESTAMPDIFF(SECOND, '2024-01-01 00:00:00', '2024-01-02 00:00:01'), TIMESTAMPDIFF(MINUTE, '2024-01-01 00:01:59', '2024-01-01 00:00:00'), TIMESTAMPDIFF(HOUR, '2024-02-28 23:00:00', '2024-03-01 00:59:59'), TIMESTAMPDIFF(DAY, '2024-01-02 00:00:00', '2024-01-01 00:00:01'), TIMESTAMPDIFF(WEEK, '2024-01-01 00:00:00', '2024-01-15 00:00:00')",
+        )),
+        canonical(Case {
+            schema: Some(unisql::Schema::new().with_column(
+                "events",
+                "at",
+                unisql::Column::other().with_declared_type("datetime"),
+            )),
+            ..c(
+                "timestampdiff_column",
+                "SELECT e.id, TIMESTAMPDIFF(SECOND, e.at, e.at) FROM events AS e ORDER BY e.id",
+            )
+        }),
+        exp(
+            c(
+                "refuse_timestampdiff_month",
+                "SELECT TIMESTAMPDIFF(MONTH, '2024-01-01 00:00:00', '2024-03-01 00:00:00')",
+            ),
+            Expect::Refused("fn:timestampdiff.args"),
+        ),
+        c(
+            "field_literals",
+            "SELECT FIELD('b', 'a', 'b', 'c', 'b'), FIELD('z', 'a'), FIELD('a', 'a')",
+        ),
+        Case {
+            schema: Some(unisql::Schema::new().with_column(
+                "users",
+                "city",
+                unisql::Column::text(),
+            )),
+            ..c(
+                "field_order_by_column",
+                "SELECT id, FIELD(city, 'Oslo', 'Bergen') FROM users ORDER BY FIELD(city, 'Oslo', 'Bergen'), id",
+            )
+        },
+        exp(
+            c("refuse_field_number", "SELECT FIELD(2, 1, 2)"),
+            Expect::Refused("fn:field.args"),
+        ),
         c(
             "bitwise_ops",
             "SELECT id, id & 3, id | 4, id << 1, id >> 1 FROM users ORDER BY id",
@@ -715,6 +827,22 @@ line" FROM users WHERE name <> "nobody""#,
         "SELECT id FROM users FORCE INDEX (PRIMARY) WHERE id > 1 ORDER BY id",
         &[A::OptimizerHintDropped, A::TextCollation],
     ));
+    v.push(after(
+        c_only(
+            "update_low_priority",
+            "UPDATE LOW_PRIORITY orders SET amount = amount + 1 WHERE id > 1",
+            &[A::OptimizerHintDropped],
+        ),
+        "SELECT id, amount FROM orders ORDER BY id",
+    ));
+    v.push(after(
+        c_only(
+            "delete_quick",
+            "DELETE LOW_PRIORITY QUICK FROM orders WHERE amount < 100",
+            &[A::OptimizerHintDropped],
+        ),
+        "SELECT id FROM orders ORDER BY id",
+    ));
     if matches!(dir, Dir::MysqlToSqlite) {
         v.push(exp(
             c("refuse_year_literal", "SELECT YEAR('2024-05-06')"),
@@ -722,8 +850,8 @@ line" FROM users WHERE name <> "nobody""#,
         ));
         v.push(c_only(
             "date_fields_column",
-            "SELECT id, YEAR(at), MONTH(at), DAY(at), DAYOFMONTH(at), QUARTER(at), DAYOFYEAR(at) FROM events ORDER BY id",
-            &[A::DateOperandIsCanonical, A::TextCollation],
+            "SELECT id, YEAR(at), MONTH(at), DAY(at), DAYOFMONTH(at), QUARTER(at), DAYOFYEAR(at), DAYOFWEEK(at), WEEKDAY(at), CAST(LAST_DAY(at) AS CHAR) FROM events ORDER BY id",
+            &[A::DateOperandIsCanonical, A::TextCollation, A::LenientCast],
         ));
         v.push(exp(
             c("refuse_ceil", "SELECT CEIL(score) FROM users"),
@@ -786,7 +914,7 @@ line" FROM users WHERE name <> "nobody""#,
         ));
         v.push(c(
             "date_fields",
-            "SELECT YEAR('2024-05-06 07:08:09'), MONTH('2024-05-06'), DAY('2024-02-29'), DAYOFMONTH('2024-12-31'), QUARTER('2024-10-01'), DAYOFYEAR('2024-12-31')",
+            "SELECT YEAR('2024-05-06 07:08:09'), MONTH('2024-05-06'), DAY('2024-02-29'), DAYOFMONTH('2024-12-31'), QUARTER('2024-10-01'), DAYOFYEAR('2024-12-31'), DAYOFWEEK('2024-12-29'), DAYOFWEEK('2024-12-28'), WEEKDAY('2024-12-29'), WEEKDAY('2024-12-30'), CAST(LAST_DAY('2024-02-01') AS CHAR), CAST(LAST_DAY('2023-02-28 23:59:59') AS CHAR), CAST(LAST_DAY('9999-12-01') AS CHAR)",
         ));
         v.push(c(
             "date_fields_column",

@@ -410,6 +410,16 @@ impl<'a> Scopes<'a> {
         }
     }
 
+    /// True when `e` is a (possibly parenthesised) column declared `datetime` or `timestamp`.
+    pub fn is_datetime_column(&self, e: &Expr) -> bool {
+        self.column(e)
+            .and_then(|c| c.declared_type.as_deref())
+            .is_some_and(|t| {
+                let t = t.to_ascii_lowercase();
+                t.starts_with("datetime") || t.starts_with("timestamp")
+            })
+    }
+
     /// True when `e` is a (possibly parenthesised) column the schema says is text.
     pub fn is_text_column(&self, e: &Expr) -> bool {
         self.column(e)

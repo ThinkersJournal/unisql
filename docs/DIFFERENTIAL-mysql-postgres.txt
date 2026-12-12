@@ -1,4 +1,4 @@
-mysql 8.4.11 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=134
+mysql 8.4.11 -> postgres (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=149
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -187,6 +187,27 @@ PASS left_right_literal         same
        -> SELECT "id", LEFT("name", 2), RIGHT("name", 3), LEFT("name", 0), RIGHT("name", 0), LEFT("name", 99), RIGHT("name", 99) FROM "users" ORDER BY "id" NULLS FIRST
 PASS repeat_literal             same
        -> SELECT "id", REPEAT("name", 2), REPEAT("name", 0) FROM "users" ORDER BY "id" NULLS FIRST
+PASS hash_literals              same
+       -> SELECT MD5('héllo'), MD5(''), ENCODE(SHA256(CONVERT_TO('héllo', 'UTF8')), 'hex'), ENCODE(SHA256(CONVERT_TO('', 'UTF8')), 'hex'), ENCODE(SHA224(CONVERT_TO('abc', 'UTF8')), 'hex'), ENCODE(SHA384(CONVERT_TO('abc', 'UTF8')), 'hex'), ENCODE(SHA512(CONVERT_TO('abc', 'UTF8')), 'hex')
+PASS hash_column                same
+       -> SELECT "id", MD5("name"), ENCODE(SHA256(CONVERT_TO("name", 'UTF8')), 'hex') FROM "users" ORDER BY "id" NULLS FIRST
+PASS refuse_md5_number          refused `fn:md5.operand`: only a string literal or a column the schema says is text is translated: the engines write other values differently
+PASS refuse_sha2_length         refused `fn:sha2.args`: only a string literal or text column with a literal length of 0, 224, 256, 384 or 512 is translated
+PASS time_fields_literal        same
+       -> SELECT CAST(FLOOR(EXTRACT(HOUR FROM CAST('2024-05-06 23:08:09' AS TIMESTAMP))) AS INTEGER), CAST(FLOOR(EXTRACT(MINUTE FROM CAST('2024-05-06 23:08:09' AS TIMESTAMP))) AS INTEGER), CAST(FLOOR(EXTRACT(SECOND FROM CAST('2024-05-06 23:08:59' AS TIMESTAMP))) AS INTEGER)
+PASS time_fields_column         same
+       -> SELECT "e"."id", CAST(FLOOR(EXTRACT(HOUR FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER) - CAST(FLOOR(EXTRACT(HOUR FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER), CAST(FLOOR(EXTRACT(MINUTE FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER) - CAST(FLOOR(EXTRACT(MINUTE FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER), CAST(FLOOR(EXTRACT(SECOND FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER) - CAST(FLOOR(EXTRACT(SECOND FROM CAST("e"."at" AS TIMESTAMP))) AS INTEGER) FROM "events" AS "e" ORDER BY "e"."id" NULLS FIRST
+PASS refuse_hour_date           refused `fn:time_field.operand`: only a 'YYYY-MM-DD HH:MM:SS' literal or a column the schema declares datetime or timestamp is translated: the source reads other values as a time of day or a duration
+PASS timestampdiff_literals     same
+       -> SELECT CAST(TRUNC(EXTRACT(EPOCH FROM (CAST('2024-01-02 00:00:01' AS TIMESTAMP) - CAST('2024-01-01 00:00:00' AS TIMESTAMP))) / 1) AS BIGINT), CAST(TRUNC(EXTRACT(EPOCH FROM (CAST('2024-01-01 00:00:00' AS TIMESTAMP) - CAST('2024-01-01 00:01:59' AS TIMESTAMP))) / 60) AS BIGINT), CAST(TRUNC(EXTRACT(EPOCH FROM (CAST('2024-03-01 00:59:59' AS TIMESTAMP) - CAST('2024-02-28 23:00:00' AS TIMESTAMP))) / 3600) AS BIGINT), CAST(TRUNC(EXTRACT(EPOCH FROM (CAST('2024-01-01 00:00:01' AS TIMESTAMP) - CAST('2024-01-02 00:00:00' AS TIMESTAMP))) / 86400) AS BIGINT), CAST(TRUNC(EXTRACT(EPOCH FROM (CAST('2024-01-15 00:00:00' AS TIMESTAMP) - CAST('2024-01-01 00:00:00' AS TIMESTAMP))) / 604800) AS BIGINT)
+PASS timestampdiff_column       same
+       -> SELECT "e"."id", CAST(TRUNC(EXTRACT(EPOCH FROM (CAST("e"."at" AS TIMESTAMP) - CAST("e"."at" AS TIMESTAMP))) / 1) AS BIGINT) FROM "events" AS "e" ORDER BY "e"."id" NULLS FIRST
+PASS refuse_timestampdiff_month refused `fn:timestampdiff.args`: only SECOND, MINUTE, HOUR, DAY or WEEK between 'YYYY-MM-DD HH:MM:SS' literals or columns the schema declares datetime or timestamp is translated
+PASS field_literals             same
+       -> SELECT CASE 'b' WHEN 'a' THEN 1 WHEN 'b' THEN 2 WHEN 'c' THEN 3 WHEN 'b' THEN 4 ELSE 0 END, CASE 'z' WHEN 'a' THEN 1 ELSE 0 END, CASE 'a' WHEN 'a' THEN 1 ELSE 0 END
+PASS field_order_by_column      same
+       -> SELECT "id", CASE "city" WHEN 'Oslo' THEN 1 WHEN 'Bergen' THEN 2 ELSE 0 END FROM "users" ORDER BY CASE "city" WHEN 'Oslo' THEN 1 WHEN 'Bergen' THEN 2 ELSE 0 END NULLS FIRST, "id" NULLS FIRST
+PASS refuse_field_number        refused `fn:field.args`: only a string literal or text column looked up among string literals is translated
 PASS bitwise_ops                same
        -> SELECT "id", "id" & 3, "id" | 4, "id" << 1, "id" >> 1 FROM "users" ORDER BY "id" NULLS FIRST
 PASS xor                        same
@@ -208,6 +229,10 @@ PASS select_hint                same
        -> SELECT "id" FROM "users" WHERE "id" > 1 ORDER BY "id" NULLS FIRST
 PASS index_hint                 same
        -> SELECT "id" FROM "users" WHERE "id" > 1 ORDER BY "id" NULLS FIRST
+PASS update_low_priority        same
+       -> UPDATE "orders" SET "amount" = "amount" + 1 WHERE "id" > 1
+PASS delete_quick               same
+       -> DELETE FROM "orders" WHERE "amount" < 100
 PASS date_format                same
        -> SELECT TO_CHAR(CAST('2024-02-29 23:59:07.999' AS TIMESTAMP), 'YYYY"-"MM"-"DD" "HH24":"MI":"SS'), TO_CHAR(CAST('2024-03-05' AS TIMESTAMP), 'DD"/"MM"/"YYYY" "HH24":"MI":"SS'), TO_CHAR(CAST('2024-12-31 00:00:00' AS TIMESTAMP), 'YYYYDDD'), TO_CHAR(CAST('2024-01-01 01:02:03' AS TIMESTAMP), 'YYYY"-"MM"-"DD"T"HH24":"MI","" "SS"_""."')
 PASS date_format_column         same
@@ -220,7 +245,7 @@ PASS lpad_rpad_literal          same
 PASS reverse_text               same
        -> SELECT "id", REVERSE("name") FROM "users" ORDER BY "id" NULLS FIRST
 PASS date_fields                same
-       -> SELECT CAST(EXTRACT(YEAR FROM CAST('2024-05-06 07:08:09' AS DATE)) AS INTEGER), CAST(EXTRACT(MONTH FROM CAST('2024-05-06' AS DATE)) AS INTEGER), CAST(EXTRACT(DAY FROM CAST('2024-02-29' AS DATE)) AS INTEGER), CAST(EXTRACT(DAY FROM CAST('2024-12-31' AS DATE)) AS INTEGER), CAST(EXTRACT(QUARTER FROM CAST('2024-10-01' AS DATE)) AS INTEGER), CAST(EXTRACT(DOY FROM CAST('2024-12-31' AS DATE)) AS INTEGER)
+       -> SELECT CAST(EXTRACT(YEAR FROM CAST('2024-05-06 07:08:09' AS DATE)) AS INTEGER), CAST(EXTRACT(MONTH FROM CAST('2024-05-06' AS DATE)) AS INTEGER), CAST(EXTRACT(DAY FROM CAST('2024-02-29' AS DATE)) AS INTEGER), CAST(EXTRACT(DAY FROM CAST('2024-12-31' AS DATE)) AS INTEGER), CAST(EXTRACT(QUARTER FROM CAST('2024-10-01' AS DATE)) AS INTEGER), CAST(EXTRACT(DOY FROM CAST('2024-12-31' AS DATE)) AS INTEGER), (CAST(EXTRACT(DOW FROM CAST('2024-12-29' AS DATE)) AS INTEGER) + 1), (CAST(EXTRACT(DOW FROM CAST('2024-12-28' AS DATE)) AS INTEGER) + 1), (CAST(EXTRACT(ISODOW FROM CAST('2024-12-29' AS DATE)) AS INTEGER) - 1), (CAST(EXTRACT(ISODOW FROM CAST('2024-12-30' AS DATE)) AS INTEGER) - 1), CAST(CAST(date_trunc('month', CAST('2024-02-01' AS DATE)) + INTERVAL '1 month' - INTERVAL '1 day' AS DATE) AS TEXT), CAST(CAST(date_trunc('month', CAST('2023-02-28 23:59:59' AS DATE)) + INTERVAL '1 month' - INTERVAL '1 day' AS DATE) AS TEXT), CAST(CAST(date_trunc('month', CAST('9999-12-01' AS DATE)) + INTERVAL '1 month' - INTERVAL '1 day' AS DATE) AS TEXT)
 PASS date_fields_column         same
        -> SELECT "id", CAST(EXTRACT(YEAR FROM CAST("at" AS DATE)) AS INTEGER), CAST(EXTRACT(MONTH FROM CAST("at" AS DATE)) AS INTEGER), CAST(EXTRACT(DAY FROM CAST("at" AS DATE)) AS INTEGER) FROM "events" ORDER BY "id" NULLS FIRST
 PASS bitxor                     same
@@ -246,7 +271,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 111 passing translated cases:
+MATRIX (construct, tier) from 121 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -257,6 +282,7 @@ MATRIX (construct, tier) from 111 passing translated cases:
   division                     conditional
   division_integer             conditional
   division_integer             exact
+  dml_priority                 conditional
   fn:ceil                      exact
   fn:char_length               exact
   fn:coalesce                  exact
@@ -268,14 +294,20 @@ MATRIX (construct, tier) from 111 passing translated cases:
   fn:datediff                  conditional
   fn:day                       conditional
   fn:dayofmonth                conditional
+  fn:dayofweek                 conditional
   fn:dayofyear                 conditional
+  fn:field                     conditional
   fn:floor                     exact
+  fn:hour                      conditional
+  fn:last_day                  conditional
   fn:left                      exact
   fn:locate                    conditional
   fn:lpad                      exact
   fn:make_interval             exact
   fn:max                       exact
+  fn:md5                       emulated
   fn:min                       exact
+  fn:minute                    conditional
   fn:month                     conditional
   fn:now                       exact
   fn:octet_length              exact
@@ -285,6 +317,8 @@ MATRIX (construct, tier) from 111 passing translated cases:
   fn:reverse                   exact
   fn:right                     exact
   fn:rpad                      exact
+  fn:second                    conditional
+  fn:sha2                      emulated
   fn:string_agg                conditional
   fn:string_agg                exact
   fn:string_agg.order_by       exact
@@ -293,8 +327,10 @@ MATRIX (construct, tier) from 111 passing translated cases:
   fn:substr                    exact
   fn:substr.start_position     conditional
   fn:sum                       exact
+  fn:timestampdiff             conditional
   fn:utc_date                  emulated
   fn:utc_timestamp             emulated
+  fn:weekday                   conditional
   fn:year                      conditional
   group_by.rollup              exact
   index_hint                   conditional

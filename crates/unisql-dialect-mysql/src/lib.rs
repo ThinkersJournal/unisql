@@ -693,10 +693,21 @@ impl Target for Mysql {
                     )),
                 }
             }
+            // The unit is a keyword, so it is not written as the column the reader took it for.
+            "timestampdiff"
+                if matches!(ctx.source, "mysql" | "mariadb")
+                    && args.len() == 3
+                    && unisql_core::target::timestampdiff_unit(f).is_some() =>
+            {
+                let unit = unisql_core::target::timestampdiff_unit(f).map_or("", |u| u.0);
+                ctx.note("fn:timestampdiff", Tier::Exact, "", None)?;
+                Ok(format!("TIMESTAMPDIFF({unit}, {}, {})", args[1], args[2]))
+            }
             // A MySQL/MariaDB source's own date/time functions are the identity.
             "utc_timestamp" | "utc_date" | "datediff" | "date" | "concat_ws" | "left" | "right"
             | "lpad" | "rpad" | "repeat" | "reverse" | "year" | "month" | "day" | "dayofmonth"
-            | "quarter" | "dayofyear" | "locate" | "date_format"
+            | "quarter" | "dayofyear" | "locate" | "date_format" | "sha2" | "hour" | "minute"
+            | "second" | "field" | "dayofweek" | "weekday" | "last_day"
                 if matches!(ctx.source, "mysql" | "mariadb") =>
             {
                 ctx.note(format!("fn:{n}"), Tier::Exact, "", None)?;

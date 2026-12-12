@@ -1,4 +1,4 @@
-mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=127
+mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=142
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -187,6 +187,25 @@ PASS left_right_literal         same
        -> SELECT "id", substr("name", 1, 2), substr("name", -3), substr("name", 1, 0), substr("name", 1, 0), substr("name", 1, 99), substr("name", -99) FROM "users" ORDER BY "id"
 PASS repeat_literal             same
        -> SELECT "id", replace(hex(zeroblob(2)), '00', "name"), replace(hex(zeroblob(0)), '00', "name") FROM "users" ORDER BY "id"
+PASS hash_literals              refused `fn:md5`: SQLite has no built-in hashing/encoding functions; the result would depend on a host-registered function or extension, which UniSQL cannot assume
+PASS hash_column                refused `fn:md5`: SQLite has no built-in hashing/encoding functions; the result would depend on a host-registered function or extension, which UniSQL cannot assume
+PASS refuse_md5_number          refused `fn:md5`: SQLite has no built-in hashing/encoding functions; the result would depend on a host-registered function or extension, which UniSQL cannot assume
+PASS refuse_sha2_length         refused `fn:sha2`: no verified mapping for this function on SQLite yet
+PASS time_fields_literal        same
+       -> SELECT CAST(strftime('%H', '2024-05-06 23:08:09') AS INTEGER), CAST(strftime('%M', '2024-05-06 23:08:09') AS INTEGER), CAST(strftime('%S', '2024-05-06 23:08:59') AS INTEGER)
+PASS time_fields_column         same
+       -> SELECT "e"."id", CAST(strftime('%H', "e"."at") AS INTEGER) - CAST(strftime('%H', "e"."at") AS INTEGER), CAST(strftime('%M', "e"."at") AS INTEGER) - CAST(strftime('%M', "e"."at") AS INTEGER), CAST(strftime('%S', "e"."at") AS INTEGER) - CAST(strftime('%S', "e"."at") AS INTEGER) FROM "events" AS "e" ORDER BY "e"."id"
+PASS refuse_hour_date           refused `fn:time_field.operand`: only a 'YYYY-MM-DD HH:MM:SS' literal or a column the schema declares datetime or timestamp is translated: the source reads other values as a time of day or a duration
+PASS timestampdiff_literals     same
+       -> SELECT ((CAST(strftime('%s', '2024-01-02 00:00:01') AS INTEGER) - CAST(strftime('%s', '2024-01-01 00:00:00') AS INTEGER)) / 1), ((CAST(strftime('%s', '2024-01-01 00:00:00') AS INTEGER) - CAST(strftime('%s', '2024-01-01 00:01:59') AS INTEGER)) / 60), ((CAST(strftime('%s', '2024-03-01 00:59:59') AS INTEGER) - CAST(strftime('%s', '2024-02-28 23:00:00') AS INTEGER)) / 3600), ((CAST(strftime('%s', '2024-01-01 00:00:01') AS INTEGER) - CAST(strftime('%s', '2024-01-02 00:00:00') AS INTEGER)) / 86400), ((CAST(strftime('%s', '2024-01-15 00:00:00') AS INTEGER) - CAST(strftime('%s', '2024-01-01 00:00:00') AS INTEGER)) / 604800)
+PASS timestampdiff_column       same
+       -> SELECT "e"."id", ((CAST(strftime('%s', "e"."at") AS INTEGER) - CAST(strftime('%s', "e"."at") AS INTEGER)) / 1) FROM "events" AS "e" ORDER BY "e"."id"
+PASS refuse_timestampdiff_month refused `fn:timestampdiff.args`: only SECOND, MINUTE, HOUR, DAY or WEEK between 'YYYY-MM-DD HH:MM:SS' literals or columns the schema declares datetime or timestamp is translated
+PASS field_literals             same
+       -> SELECT CASE 'b' WHEN 'a' THEN 1 WHEN 'b' THEN 2 WHEN 'c' THEN 3 WHEN 'b' THEN 4 ELSE 0 END, CASE 'z' WHEN 'a' THEN 1 ELSE 0 END, CASE 'a' WHEN 'a' THEN 1 ELSE 0 END
+PASS field_order_by_column      same
+       -> SELECT "id", CASE "city" WHEN 'Oslo' THEN 1 WHEN 'Bergen' THEN 2 ELSE 0 END FROM "users" ORDER BY CASE "city" WHEN 'Oslo' THEN 1 WHEN 'Bergen' THEN 2 ELSE 0 END, "id"
+PASS refuse_field_number        refused `fn:field.args`: only a string literal or text column looked up among string literals is translated
 PASS bitwise_ops                same
        -> SELECT "id", "id" & 3, "id" | 4, "id" << 1, "id" >> 1 FROM "users" ORDER BY "id"
 PASS xor                        same
@@ -206,9 +225,13 @@ PASS select_hint                same
        -> SELECT "id" FROM "users" WHERE "id" > 1 ORDER BY "id"
 PASS index_hint                 same
        -> SELECT "id" FROM "users" WHERE "id" > 1 ORDER BY "id"
+PASS update_low_priority        same
+       -> UPDATE "orders" SET "amount" = "amount" + 1 WHERE "id" > 1
+PASS delete_quick               same
+       -> DELETE FROM "orders" WHERE "amount" < 100
 PASS refuse_year_literal        refused `fn:date_field.operand`: SQLite reads some values as dates that MySQL does not, so only a column operand is mapped
 PASS date_fields_column         same
-       -> SELECT "id", CAST(strftime('%Y', "at") AS INTEGER), CAST(strftime('%m', "at") AS INTEGER), CAST(strftime('%d', "at") AS INTEGER), CAST(strftime('%d', "at") AS INTEGER), ((CAST(strftime('%m', "at") AS INTEGER) + 2) / 3), CAST(strftime('%j', "at") AS INTEGER) FROM "events" ORDER BY "id"
+       -> SELECT "id", CAST(strftime('%Y', "at") AS INTEGER), CAST(strftime('%m', "at") AS INTEGER), CAST(strftime('%d', "at") AS INTEGER), CAST(strftime('%d', "at") AS INTEGER), ((CAST(strftime('%m', "at") AS INTEGER) + 2) / 3), CAST(strftime('%j', "at") AS INTEGER), (CAST(strftime('%w', "at") AS INTEGER) + 1), ((CAST(strftime('%w', "at") AS INTEGER) + 6) % 7), CAST(CASE WHEN substr("at", 1, 7) = '9999-12' THEN '9999-12-31' ELSE date("at", 'start of month', '+1 month', '-1 day') END AS TEXT) FROM "events" ORDER BY "id"
 PASS refuse_ceil                refused `fn:ceil`: SQLite's ceil/floor exist only when it is built with its math functions
 PASS refuse_floor               refused `fn:floor`: SQLite's ceil/floor exist only when it is built with its math functions
 PASS refuse_rollup              refused `group_by.rollup`: SQLite has no ROLLUP
@@ -226,7 +249,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 98 passing translated cases:
+MATRIX (construct, tier) from 106 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -237,6 +260,7 @@ MATRIX (construct, tier) from 98 passing translated cases:
   division                     conditional
   division_integer             conditional
   division_integer             exact
+  dml_priority                 conditional
   fn:char_length               emulated
   fn:coalesce                  exact
   fn:concat_ws                 exact
@@ -246,12 +270,17 @@ MATRIX (construct, tier) from 98 passing translated cases:
   fn:datediff                  conditional
   fn:day                       conditional
   fn:dayofmonth                conditional
+  fn:dayofweek                 conditional
   fn:dayofyear                 conditional
+  fn:field                     conditional
+  fn:hour                      conditional
+  fn:last_day                  conditional
   fn:left                      exact
   fn:locate                    conditional
   fn:make_interval             exact
   fn:max                       conditional
   fn:min                       conditional
+  fn:minute                    conditional
   fn:month                     conditional
   fn:now                       conditional
   fn:octet_length              emulated
@@ -259,6 +288,7 @@ MATRIX (construct, tier) from 98 passing translated cases:
   fn:rank                      exact
   fn:repeat                    emulated
   fn:right                     exact
+  fn:second                    conditional
   fn:string_agg                conditional
   fn:string_agg                emulated
   fn:string_agg.order_by       exact
@@ -267,8 +297,10 @@ MATRIX (construct, tier) from 98 passing translated cases:
   fn:substr                    exact
   fn:substr.start_position     conditional
   fn:sum                       exact
+  fn:timestampdiff             conditional
   fn:utc_date                  conditional
   fn:utc_timestamp             conditional
+  fn:weekday                   conditional
   fn:year                      conditional
   index_hint                   conditional
   insert_ignore                conditional

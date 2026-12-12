@@ -60,15 +60,29 @@ division_integer	Division of two integers truncates toward zero and yields an in
 division_decimal_literal	A PostgreSQL division with a decimal literal operand is refused toward MySQL and MariaDB: DIV would truncate it to an integer.
 filter_clause	`agg(...) FILTER (WHERE p)` aggregates only the rows for which p is true.
 fn:avg	avg() over non-NULL inputs gives the source's mean and NULL over no rows.
+fn:dayofweek	DAYOFWEEK(d) from MySQL or MariaDB is the day of the week of the date part of d, 1 for Sunday to 7 for Saturday; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
+fn:dayofweek.date_operand_is_canonical	fn:dayofweek to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
+fn:field	FIELD(x, 'a', 'b', ..) from MySQL or MariaDB is the 1-based position of x among the string literals, or 0 when it is none of them or NULL; x is a string literal or a text column, compared by the target's collation.
+fn:field.args	FIELD from MySQL or MariaDB with any other arguments is refused.
 fn:hex	SQLite hex(s) of text is the uppercase hex of its UTF-8 bytes, and the empty string for NULL.
 fn:hex.operand	SQLite hex() of anything but a string literal or a column the schema says is text is refused for PostgreSQL, MySQL and MariaDB: SQLite reads a number as its text, the targets do not.
+fn:hour	HOUR(t) from MySQL or MariaDB is the integer hour of a datetime t, for a 'YYYY-MM-DD HH:MM:SS' literal or a column declared datetime or timestamp; an invalid date is NULL there and an error on PostgreSQL.
+fn:hour.date_operand_is_canonical	fn:hour to SQLite for an operand holding only NULL or a real date from year 1000 as 'YYYY-MM-DD HH:MM:SS'.
 fn:if	SQLite if(c, a, b) is a when c is true and b when c is false or NULL.
 fn:iif	SQLite iif(c, a, b) is a when c is true and b when c is false or NULL.
 fn:if.condition	SQLite if(c, a, b) whose c is not by its shape a true/false test is refused for PostgreSQL.
 fn:iif.condition	SQLite iif(c, a, b) whose c is not by its shape a true/false test is refused for PostgreSQL.
 fn:likely	SQLite likely(x) is x.
+fn:minute	MINUTE(t) from MySQL or MariaDB is the integer minute of a datetime t, for a 'YYYY-MM-DD HH:MM:SS' literal or a column declared datetime or timestamp; an invalid date is NULL there and an error on PostgreSQL.
+fn:minute.date_operand_is_canonical	fn:minute to SQLite for an operand holding only NULL or a real date from year 1000 as 'YYYY-MM-DD HH:MM:SS'.
 fn:quote	SQLite quote(s) of text is s in single quotes with each single quote doubled, and the text NULL for NULL.
 fn:quote.operand	SQLite quote() of anything but a string literal or a column the schema says is text is refused for PostgreSQL: SQLite writes a number without quotes.
+fn:second	SECOND(t) from MySQL or MariaDB is the integer second of a datetime t, for a 'YYYY-MM-DD HH:MM:SS' literal or a column declared datetime or timestamp; an invalid date is NULL there and an error on PostgreSQL.
+fn:second.date_operand_is_canonical	fn:second to SQLite for an operand holding only NULL or a real date from year 1000 as 'YYYY-MM-DD HH:MM:SS'.
+fn:time_field.operand	HOUR, MINUTE or SECOND from MySQL or MariaDB of any other operand is refused: the source reads it as a time of day or a duration.
+fn:timestampdiff	TIMESTAMPDIFF(unit, a, b) from MySQL or MariaDB is the whole number of units from datetime a to datetime b, truncated toward zero, for SECOND, MINUTE, HOUR, DAY or WEEK between full datetime literals or columns declared datetime or timestamp.
+fn:timestampdiff.date_operand_is_canonical	fn:timestampdiff to SQLite for operands holding only NULL or a real date from year 1000 as 'YYYY-MM-DD HH:MM:SS'.
+fn:timestampdiff.args	TIMESTAMPDIFF from MySQL or MariaDB with any other unit or operand is refused.
 fn:total	SQLite total(x) is the sum of the non-NULL values as a floating-point number, 0.0 when there are none.
 fn:unicode	SQLite unicode(s) of text is the code point of its first character, NULL for the empty string or NULL.
 fn:unicode.operand	SQLite unicode() of anything but a string literal or a column the schema says is text is refused for PostgreSQL, MySQL and MariaDB.
@@ -196,10 +210,14 @@ fn:dayofmonth	DAYOFMONTH(d) from MySQL or MariaDB is the integer day of the mont
 fn:dayofmonth.date_operand_is_canonical	fn:dayofmonth to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
 fn:dayofyear	DAYOFYEAR(d) from MySQL or MariaDB is the integer day of the year of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
 fn:dayofyear.date_operand_is_canonical	fn:dayofyear to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
+fn:last_day	LAST_DAY(d) from MySQL or MariaDB is the last date of the month of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
+fn:last_day.date_operand_is_canonical	fn:last_day to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
 fn:month	MONTH(d) from MySQL or MariaDB is the integer month of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
 fn:month.date_operand_is_canonical	fn:month to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
 fn:quarter	QUARTER(d) from MySQL or MariaDB is the integer quarter of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
 fn:quarter.date_operand_is_canonical	fn:quarter to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
+fn:weekday	WEEKDAY(d) from MySQL or MariaDB is the day of the week of the date part of d, 0 for Monday to 6 for Sunday; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
+fn:weekday.date_operand_is_canonical	fn:weekday to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
 fn:year	YEAR(d) from MySQL or MariaDB is the integer year of the date part of d; an unparsable operand is NULL there and an error on PostgreSQL; to SQLite only a column operand is mapped.
 fn:year.date_operand_is_canonical	fn:year to SQLite for a column holding only NULL or a real date from year 1000 as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'.
 fn:utc_date	UTC_DATE() is the current date in UTC.
@@ -216,6 +234,9 @@ fn:rpad	RPAD(s, n, pad) is s padded on the right with pad up to n characters, or
 fn:split_part	split_part(s, d, n) is the n-th field of s split on d, or '' past the last field. Mapped for a literal n >= 1 and a literal non-empty d, as an IF over a field count and SUBSTRING_INDEX;
 fn:split_part.args	split_part with a zero, negative or non-literal field or an empty or non-literal delimiter is refused: the engines differ.
 fn:split_part.parameter	split_part(s, d, n) where s contains a parameter is refused on MySQL and MariaDB: the mapping writes s three times and a positional ? binds once.
+fn:md5.operand	MD5 of anything but a string literal or a text column is refused: the engines write other values differently.
+fn:sha2	SHA2(s, n) is the lower-case hex SHA-2 digest of s as UTF-8 bytes; n is 224, 256, 384 or 512, and 0 means 256.
+fn:sha2.args	SHA2 of anything but a string literal or a text column, or with a length that is not a literal 0, 224, 256, 384 or 512, is refused.
 fn:repeat	REPEAT(s, n) is s concatenated n times; the empty string for n <= 0, NULL for a NULL argument.
 fn:reverse	REVERSE(s) is s with its characters in reverse order.
 fn:upper	upper(s) maps every character of s to upper case.
@@ -245,6 +266,7 @@ null_ordering	NULLS FIRST / NULLS LAST places NULLs as stated; the default place
 null_safe_eq	a <=> b is true when both are NULL or equal, false when exactly one is NULL, never NULL.
 insert_ignore	INSERT IGNORE skips a row whose unique key already exists and inserts the others.
 index_hint	USE, FORCE or IGNORE INDEX on a table does not change which rows a statement reads or changes.
+dml_priority	LOW_PRIORITY, HIGH_PRIORITY or QUICK on INSERT, REPLACE, UPDATE or DELETE does not change which rows the statement changes.
 select_hint	HIGH_PRIORITY, SQL_SMALL_RESULT, SQL_BIG_RESULT, SQL_BUFFER_RESULT or SQL_NO_CACHE after SELECT does not change which rows it returns.
 straight_join	STRAIGHT_JOIN, as a join or after SELECT, returns the rows the same inner join returns without it.
 pipes_as_or	a || b between conditions is logical OR with the lowest precedence (MySQL default sql_mode).

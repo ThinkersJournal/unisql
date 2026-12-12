@@ -507,7 +507,8 @@ impl Target for Postgres {
                     )?;
                     return Ok(body.to_string());
                 }
-                "year" | "month" | "day" | "dayofmonth" | "quarter" | "dayofyear"
+                "year" | "month" | "day" | "dayofmonth" | "quarter" | "dayofyear" | "dayofweek"
+                | "weekday"
                     if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>
                 {
                     let field = match n {
@@ -515,6 +516,8 @@ impl Target for Postgres {
                         "dayofyear" => "DOY",
                         "year" => "YEAR",
                         "month" => "MONTH",
+                        "dayofweek" => "DOW",
+                        "weekday" => "ISODOW",
                         "quarter" => "QUARTER",
                         _ => "DAY",
                     };
@@ -524,10 +527,95 @@ impl Target for Postgres {
                         "a field of the date part; an unparsable operand is NULL in the source and an error here",
                         Some(Allowance::LenientCast),
                     )?;
-                    return Ok(format!(
+                    // DAYOFWEEK counts Sunday as 1; WEEKDAY counts Monday as 0.
+                    let shift = match n {
+                        "dayofweek" => " + 1",
+                        "weekday" => " - 1",
+                        _ => "",
+                    };
+                    let value = format!(
                         "CAST(EXTRACT({field} FROM CAST({} AS DATE)) AS INTEGER)",
                         args[0]
+                    );
+                    return Ok(if shift.is_empty() {
+                        value
+                    } else {
+                        format!("({value}{shift})")
+                    });
+                }
+                "last_day" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 => {
+                    ctx.note(
+                        "fn:last_day",
+                        Tier::Conditional,
+                        "the last date of the month; an unparsable operand is NULL in the source and an error here",
+                        Some(Allowance::LenientCast),
+                    )?;
+                    return Ok(format!(
+                        "CAST(date_trunc('month', CAST({} AS DATE)) + INTERVAL '1 month' - INTERVAL '1 day' AS DATE)",
+                        args[0]
                     ));
+                }
+                "hour" | "minute" | "second"
+                    if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>
+                {
+                    if !unisql_core::target::datetime_operand(f.args.first(), &ctx.scopes) {
+                        return Err(ctx.refuse(
+                            "fn:time_field.operand",
+                            "only a 'YYYY-MM-DD HH:MM:SS' literal or a column the schema declares datetime or timestamp is translated: the source reads other values as a time of day or a duration",
+                            &["pass a Schema that declares the column datetime or timestamp"],
+                        ));
+                    }
+                    ctx.note(
+                        format!("fn:{n}"),
+                        Tier::Conditional,
+                        "a field of the time part; an invalid date is NULL in the source and an error here",
+                        Some(Allowance::LenientCast),
+                    )?;
+                    let field = n.to_ascii_uppercase();
+                    return Ok(format!(
+                        "CAST(FLOOR(EXTRACT({field} FROM CAST({} AS TIMESTAMP))) AS INTEGER)",
+                        args[0]
+                    ));
+                }
+                "timestampdiff" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 3 => {
+                    let unit = unisql_core::target::timestampdiff_unit(f).filter(|_| {
+                        unisql_core::target::datetime_operand(f.args.get(1), &ctx.scopes)
+                            && unisql_core::target::datetime_operand(f.args.get(2), &ctx.scopes)
+                    });
+                    let Some((_, seconds)) = unit else {
+                        return Err(ctx.refuse(
+                            "fn:timestampdiff.args",
+                            "only SECOND, MINUTE, HOUR, DAY or WEEK between 'YYYY-MM-DD HH:MM:SS' literals or columns the schema declares datetime or timestamp is translated",
+                            &["use such a unit and operands, or compute the difference in the application"],
+                        ));
+                    };
+                    ctx.note(
+                        "fn:timestampdiff",
+                        Tier::Conditional,
+                        "whole units, truncated toward zero; an invalid date is NULL in the source and an error here",
+                        Some(Allowance::LenientCast),
+                    )?;
+                    return Ok(format!(
+                        "CAST(TRUNC(EXTRACT(EPOCH FROM (CAST({} AS TIMESTAMP) - CAST({} AS TIMESTAMP))) / {seconds}) AS BIGINT)",
+                        args[2], args[1]
+                    ));
+                }
+                "field" if matches!(ctx.source, "mysql" | "mariadb") => {
+                    let Some(case) = unisql_core::target::field_as_case(f, args, &ctx.scopes)
+                    else {
+                        return Err(ctx.refuse(
+                            "fn:field.args",
+                            "only a string literal or text column looked up among string literals is translated",
+                            &["pass a Schema that says the column is text, and literal values"],
+                        ));
+                    };
+                    ctx.note(
+                        "fn:field",
+                        Tier::Conditional,
+                        "the source compares by the column collation (case-insensitive unless binary)",
+                        Some(Allowance::TextCollation),
+                    )?;
+                    return Ok(case);
                 }
                 "date_format" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 2 => {
                     let Some(format) = mysql_date_format(f) else {
@@ -791,6 +879,48 @@ impl Target for Postgres {
                 {
                     ctx.note("fn:repeat", Tier::Exact, "", None)?;
                     return Ok(format!("REPEAT({})", args.join(", ")));
+                }
+                // Both hash the text's UTF-8 bytes and give lower-case hex.
+                "md5"
+                    if matches!(ctx.source, "mysql" | "mariadb")
+                        && args.len() == 1
+                        && text_operand(ctx, f) =>
+                {
+                    ctx.note("fn:md5", Tier::Emulated, "text as UTF-8 bytes", None)?;
+                    return Ok(format!("MD5({})", args[0]));
+                }
+                "md5" if matches!(ctx.source, "mysql" | "mariadb") => {
+                    return Err(ctx.refuse(
+                        "fn:md5.operand",
+                        "only a string literal or a column the schema says is text is translated: the engines write other values differently",
+                        &["pass a Schema that says the column is text"],
+                    ));
+                }
+                "sha2" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 2 => {
+                    let bits = match unisql_core::target::literal_count(f, 1) {
+                        Some(0 | 256) => Some(256),
+                        Some(b @ (224 | 384 | 512)) => Some(b),
+                        _ => None,
+                    };
+                    let value = matches!(
+                        f.args.first(),
+                        Some(FunctionArg::Expr(Expr::Literal(Literal::String(_))))
+                    ) || matches!(
+                        f.args.first(),
+                        Some(FunctionArg::Expr(e @ Expr::Column(_))) if ctx.scopes.is_text_column(e)
+                    );
+                    let Some(bits) = bits.filter(|_| value) else {
+                        return Err(ctx.refuse(
+                            "fn:sha2.args",
+                            "only a string literal or text column with a literal length of 0, 224, 256, 384 or 512 is translated",
+                            &["use a literal length and pass a Schema that says the column is text"],
+                        ));
+                    };
+                    ctx.note("fn:sha2", Tier::Emulated, "text as UTF-8 bytes", None)?;
+                    return Ok(format!(
+                        "ENCODE(SHA{bits}(CONVERT_TO({}, 'UTF8')), 'hex')",
+                        args[0]
+                    ));
                 }
                 "reverse" if args.len() == 1 => {
                     ctx.note("fn:reverse", Tier::Exact, "", None)?;

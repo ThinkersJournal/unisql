@@ -315,7 +315,71 @@ impl Target for Sqlite {
             ));
         }
         match n {
-            "year" | "month" | "day" | "dayofmonth" | "quarter" | "dayofyear"
+            "hour" | "minute" | "second"
+                if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>
+            {
+                if !unisql_core::target::datetime_operand(f.args.first(), &ctx.scopes) {
+                    return Err(ctx.refuse(
+                        "fn:time_field.operand",
+                        "only a 'YYYY-MM-DD HH:MM:SS' literal or a column the schema declares datetime or timestamp is translated: the source reads other values as a time of day or a duration",
+                        &["pass a Schema that declares the column datetime or timestamp"],
+                    ));
+                }
+                ctx.note(
+                    format!("fn:{n}"),
+                    Tier::Conditional,
+                    "the operand is a real date and time in canonical form",
+                    Some(Allowance::DateOperandIsCanonical),
+                )?;
+                let piece = match n {
+                    "hour" => "%H",
+                    "minute" => "%M",
+                    _ => "%S",
+                };
+                return Ok(format!("CAST(strftime('{piece}', {}) AS INTEGER)", args[0]));
+            }
+            "timestampdiff" if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 3 => {
+                let unit = unisql_core::target::timestampdiff_unit(f).filter(|_| {
+                    unisql_core::target::datetime_operand(f.args.get(1), &ctx.scopes)
+                        && unisql_core::target::datetime_operand(f.args.get(2), &ctx.scopes)
+                });
+                let Some((_, seconds)) = unit else {
+                    return Err(ctx.refuse(
+                        "fn:timestampdiff.args",
+                        "only SECOND, MINUTE, HOUR, DAY or WEEK between 'YYYY-MM-DD HH:MM:SS' literals or columns the schema declares datetime or timestamp is translated",
+                        &["use such a unit and operands, or compute the difference in the application"],
+                    ));
+                };
+                ctx.note(
+                    "fn:timestampdiff",
+                    Tier::Conditional,
+                    "the operands are real dates and times in canonical form",
+                    Some(Allowance::DateOperandIsCanonical),
+                )?;
+                // Integer division truncates toward zero, as the source does.
+                return Ok(format!(
+                    "((CAST(strftime('%s', {}) AS INTEGER) - CAST(strftime('%s', {}) AS INTEGER)) / {seconds})",
+                    args[2], args[1]
+                ));
+            }
+            "field" if matches!(ctx.source, "mysql" | "mariadb") => {
+                let Some(case) = unisql_core::target::field_as_case(f, args, &ctx.scopes) else {
+                    return Err(ctx.refuse(
+                        "fn:field.args",
+                        "only a string literal or text column looked up among string literals is translated",
+                        &["pass a Schema that says the column is text, and literal values"],
+                    ));
+                };
+                ctx.note(
+                    "fn:field",
+                    Tier::Conditional,
+                    "the source compares by the column collation (case-insensitive unless binary)",
+                    Some(Allowance::TextCollation),
+                )?;
+                return Ok(case);
+            }
+            "year" | "month" | "day" | "dayofmonth" | "quarter" | "dayofyear" | "dayofweek"
+            | "weekday" | "last_day"
                 if matches!(ctx.source, "mysql" | "mariadb") && args.len() == 1 =>
             {
                 if !matches!(f.args.first(), Some(FunctionArg::Expr(Expr::Column(_)))) {
@@ -331,17 +395,27 @@ impl Target for Sqlite {
                     "the column holds canonical dates or timestamps",
                     Some(Allowance::DateOperandIsCanonical),
                 )?;
+                if n == "last_day" {
+                    let x = &args[0];
+                    // SQLite has no year 10000, so the month after December 9999 is NULL.
+                    return Ok(format!(
+                        "CASE WHEN substr({x}, 1, 7) = '9999-12' THEN '9999-12-31' ELSE date({x}, 'start of month', '+1 month', '-1 day') END"
+                    ));
+                }
                 let piece = match n {
                     "year" => "%Y",
                     "month" | "quarter" => "%m",
                     "dayofyear" => "%j",
+                    "dayofweek" | "weekday" => "%w",
                     _ => "%d",
                 };
                 let field = format!("CAST(strftime('{piece}', {}) AS INTEGER)", args[0]);
-                return Ok(if n == "quarter" {
-                    format!("(({field} + 2) / 3)")
-                } else {
-                    field
+                // `%w` counts Sunday as 0; DAYOFWEEK counts it as 1, WEEKDAY counts Monday as 0.
+                return Ok(match n {
+                    "quarter" => format!("(({field} + 2) / 3)"),
+                    "dayofweek" => format!("({field} + 1)"),
+                    "weekday" => format!("(({field} + 6) % 7)"),
+                    _ => field,
                 });
             }
             "utc_timestamp" => {

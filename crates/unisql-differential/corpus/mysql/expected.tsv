@@ -14,10 +14,10 @@ insert_multi	insert	curated	ok	ok	translated	translated	translated
 insert_default	insert	curated	ok	ok	translated	refused:insert.default_value	translated
 update_limit	update	curated	ok	ok	translated	translated	translated
 update_join	update	curated	ok	ok	conditional:text_collation	conditional:text_collation	conditional:text_collation
-update_low_priority	update	curated	ok	ok	not_in_ir:update_option	not_in_ir:update_option	not_in_ir:update_option
+update_low_priority	update	curated	ok	ok	conditional:optimizer_hint_dropped	conditional:optimizer_hint_dropped	conditional:optimizer_hint_dropped
 delete_limit	delete	curated	ok	ok	conditional:text_collation	conditional:text_collation	conditional:text_collation
 delete_join	delete	curated	ok	ok	translated	refused:delete_using	translated
-delete_quick	delete	curated	ok	ok	not_in_ir:delete_target	not_in_ir:delete_target	not_in_ir:delete_target
+delete_quick	delete	curated	ok	ok	conditional:optimizer_hint_dropped+text_collation	conditional:optimizer_hint_dropped+text_collation	conditional:optimizer_hint_dropped+text_collation
 truncate	delete	curated	ok	ok	not_in_ir:statement	not_in_ir:statement	not_in_ir:statement
 ifnull	function	curated	ok	ok	translated	translated	translated
 if_function	function	curated	ok	ok	translated	translated	translated
@@ -32,8 +32,8 @@ interval_arith	function	curated	ok	ok	translated	conditional:now_as_text+timesta
 date_format	function	curated	ok	ok	conditional:lenient_cast	refused:fn:date_format	translated
 unix_timestamp	function	curated	ok	ok	refused:fn:unix_timestamp	refused:fn:unix_timestamp	refused:fn:unix_timestamp
 datediff	function	curated	ok	ok	conditional:lenient_cast	conditional:now_as_text+timestamp_as_text	conditional:now_as_text
-timestampdiff	function	curated	ok	ok	refused:fn:timestampdiff	refused:fn:timestampdiff	refused:fn:timestampdiff
-date_func	function	curated	ok	ok	refused:fn:hour	refused:fn:hour	refused:fn:hour
+timestampdiff	function	curated	ok	ok	refused:fn:timestampdiff.args	refused:fn:timestampdiff.args	conditional:now_as_text
+date_func	function	curated	ok	ok	conditional:lenient_cast	conditional:date_as_text+date_operand_is_canonical	translated
 last_insert_id	function	curated	ok	ok	refused:fn:last_insert_id	refused:fn:last_insert_id	refused:fn:last_insert_id
 found_rows	function	curated	ok	ok	not_in_ir:select_clause	not_in_ir:select_clause	not_in_ir:select_clause
 row_count	function	curated	ok	ok	refused:fn:row_count	refused:fn:row_count	refused:fn:row_count
@@ -85,7 +85,7 @@ select_into_outfile	unsupported	curated	ok	ok	syntax	syntax	syntax
 values_row	row	curated	ok	rejected	not_in_ir:table_alias_columns	not_in_ir:table_alias_columns	not_in_ir:table_alias_columns
 table_stmt	row	curated	ok	rejected	syntax	syntax	syntax
 select_distinct_row_count	aggregate	curated	ok	ok	translated	conditional:text_collation	conditional:text_collation
-order_by_field	ordering	curated	ok	ok	refused:fn:field	refused:fn:field	refused:fn:field
+order_by_field	ordering	curated	ok	ok	conditional:text_collation	conditional:text_collation	conditional:text_collation
 order_by_null	ordering	curated	ok	ok	conditional:text_collation	conditional:text_collation	conditional:text_collation
 rand	ordering	curated	ok	ok	refused:fn:rand	refused:fn:rand	refused:fn:rand
 locate	string	curated	ok	ok	conditional:text_collation	conditional:text_collation	conditional:text_collation
@@ -94,7 +94,7 @@ string_misc	string	curated	ok	ok	translated	refused:fn:lpad	translated
 trim_forms	string	curated	ok	ok	translated	translated	translated
 upper_lower	string	curated	ok	ok	translated	conditional:ascii_only_case_folding	conditional:ascii_only_case_folding
 replace_func	string	curated	ok	ok	translated	translated	translated
-md5_sha	string	curated	ok	ok	refused:fn:md5	refused:fn:md5	refused:fn:sha1
+md5_sha	string	curated	ok	ok	refused:fn:sha1	refused:fn:md5	refused:fn:sha1
 uuid_func	function	curated	ok	ok	refused:fn:uuid	refused:fn:uuid	refused:fn:uuid
 math_funcs	function	curated	ok	ok	refused:fn:round	refused:fn:ceil	refused:fn:round
 sleep_func	function	curated	ok	ok	refused:fn:sleep	refused:fn:sleep	refused:fn:sleep
