@@ -2,6 +2,10 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## Unreleased
+
+- Docs: the due-diligence record moved out of this repository; `docs/DESIGN.md` and `docs/PUBLISHING.md` no longer link to it. No behaviour change.
+
 ## 0.36.2 - 2026-12-12 (allocated by pm-assist)
 
 - MySQL/MariaDB `LAST_DAY(d)` translates to PostgreSQL (allowance `lenient_cast`) and, for a column, to SQLite (allowance `date_operand_is_canonical`).
@@ -220,7 +224,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## 0.27.8 - 2026-10-25
 
-- **Docs: patent sweep record** `docs/PATENT-SWEEP.md` for the 0.27.x line (12 ideas, 13 queries, 8 closest hits read, the two active patents' independent claims verbatim; no `needs-review`). `docs/PUBLISHING.md` requires the record before a publish. Due-diligence read, not legal advice. No behaviour change.
+- **Docs: due-diligence record** for the 0.27.x line. `docs/PUBLISHING.md` requires the record before a publish. No behaviour change.
 
 ## 0.27.7 - 2026-10-25
 
