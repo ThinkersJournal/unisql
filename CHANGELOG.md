@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased
+## 0.36.3 - 2026-12-15 (allocated by pm-assist)
 
 - Docs: the due-diligence record moved out of this repository; `docs/DESIGN.md` and `docs/PUBLISHING.md` no longer link to it. No behaviour change.
 
