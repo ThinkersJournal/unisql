@@ -2,6 +2,10 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## 0.36.4 - 2026-12-17 (allocated by pm-assist; CI only; not breaking)
+
+- CI: the `deny` job's cargo-deny action is repinned to the composite action's fixed defaults (`--all-features`, the Docker action's argument order).
+
 ## 0.36.3 - 2026-12-15 (allocated by pm-assist)
 
 - Docs: the due-diligence record moved out of this repository; `docs/DESIGN.md` and `docs/PUBLISHING.md` no longer link to it. No behaviour change.
