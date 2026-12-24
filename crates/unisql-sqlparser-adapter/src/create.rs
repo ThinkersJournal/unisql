@@ -18,7 +18,8 @@ pub(super) fn create_table(ct: sp::CreateTable) -> R<Statement> {
             "no CREATE TABLE reader for this source",
         );
     }
-    if sqlite && !ct.strict {
+    let strict = ct.sqlite_table_options.options == [sp::SqliteTableOption::Strict];
+    if sqlite && !strict {
         return no(
             "create_table.not_strict",
             "a table that is not STRICT stores any value in any column",
@@ -32,12 +33,17 @@ pub(super) fn create_table(ct: sp::CreateTable) -> R<Statement> {
     } else {
         sp::CreateTableOptions::None
     };
+    let sqlite_options = if sqlite {
+        ct.sqlite_table_options.clone()
+    } else {
+        Default::default()
+    };
     let plain = CreateTableBuilder::new(ct.name.clone())
         .table_options(options)
         .columns(ct.columns.clone())
         .constraints(ct.constraints.clone())
         .if_not_exists(ct.if_not_exists)
-        .strict(sqlite)
+        .sqlite_table_options(sqlite_options)
         .build();
     if plain != ct {
         return no("create_table.clause", "a table option or clause");
@@ -341,7 +347,7 @@ fn checked_column(e: &sp::Expr) -> Option<String> {
         sp::Expr::Identifier(i) => Some(ident(i)),
         sp::Expr::BinaryOp { left, .. } => checked_column(left),
         sp::Expr::Nested(x) => checked_column(x),
-        sp::Expr::Between { expr, .. } | sp::Expr::InList { expr, .. } => checked_column(expr),
+        sp::Expr::Between { expr, .. } | sp::Expr::In { expr, .. } => checked_column(expr),
         _ => None,
     }
 }
@@ -413,10 +419,11 @@ fn column_check(col: &mut ColumnDef, e: &sp::Expr, written: &str) -> R<()> {
                 col.checks.push(ColumnCheck::Compare { op, value });
             }
         }
-        sp::Expr::InList {
+        sp::Expr::In {
             expr,
-            list,
+            target: sp::InTarget::List(list),
             negated: false,
+            global: false,
         } if own(expr) && !list.is_empty() => {
             let values = list.iter().map(value).collect::<R<_>>()?;
             col.checks.push(ColumnCheck::In(values));

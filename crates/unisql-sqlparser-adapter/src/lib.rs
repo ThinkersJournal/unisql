@@ -1383,8 +1383,12 @@ fn table_factor(t: sp::TableFactor) -> R<TableRef> {
             partitions,
             json_path,
             sample,
-            index_hints,
+            index_directives,
+            inheritance,
         } => {
+            if inheritance.is_some() {
+                return no("table_option", "ONLY or * on a table name");
+            }
             // A table-valued function: positional expression arguments only.
             if let Some(targs) = args {
                 let plain = with_hints.is_empty()
@@ -1393,7 +1397,7 @@ fn table_factor(t: sp::TableFactor) -> R<TableRef> {
                     && partitions.is_empty()
                     && json_path.is_none()
                     && sample.is_none()
-                    && index_hints.is_empty()
+                    && index_directives.is_empty()
                     && targs.settings.is_none();
                 let nm = object_name(&name)?;
                 if plain && nm.0.len() == 1 {
@@ -1428,14 +1432,16 @@ fn table_factor(t: sp::TableFactor) -> R<TableRef> {
                 || !partitions.is_empty()
                 || json_path.is_some()
                 || sample.is_some()
-                || (!index_hints.is_empty() && rules().name != "mysql")
+                || index_directives.iter().any(|d| {
+                    rules().name != "mysql" || !matches!(d, sp::TableIndexDirective::MySql(_))
+                })
             {
                 return no(
                     "table_option",
                     "table function args/hints/version/sample/partitions",
                 );
             }
-            if !index_hints.is_empty() {
+            if !index_directives.is_empty() {
                 drop_hint("index_hint");
             }
             Ok(TableRef::Table {
@@ -1506,6 +1512,9 @@ fn table_with_joins(t: sp::TableWithJoins) -> R<TableRef> {
                 false,
             ),
             sp::JoinConstraint::Natural => (None, Vec::new(), true),
+            sp::JoinConstraint::UsingAlias(..) => {
+                return no("join_using_alias", "USING (..) AS alias");
+            }
         };
         if natural && kind == JoinKind::Cross {
             return no("natural_join", "NATURAL CROSS JOIN");
@@ -1594,6 +1603,8 @@ fn insert(i: sp::Insert) -> R<Statement> {
         multi_table_into_clauses,
         multi_table_when_clauses,
         multi_table_else_clause,
+        by_name,
+        overriding,
     } = i;
     if !optimizer_hints.is_empty()
         || !matches!(
@@ -1602,6 +1613,8 @@ fn insert(i: sp::Insert) -> R<Statement> {
         )
         || table_alias.is_some()
         || overwrite
+        || by_name
+        || overriding.is_some()
         || (!asg.is_empty() && (!columns.is_empty() || source.is_some()))
         || partitioned.is_some()
         || !after_columns.is_empty()
@@ -1703,7 +1716,13 @@ fn insert(i: sp::Insert) -> R<Statement> {
             } = oc;
             let target = match conflict_target {
                 None => Vec::new(),
-                Some(sp::ConflictTarget::Columns(cols)) => cols.iter().map(ident).collect(),
+                Some(sp::ConflictTarget::Columns {
+                    columns,
+                    predicate: None,
+                }) => columns.iter().map(ident).collect(),
+                Some(sp::ConflictTarget::Columns { .. }) => {
+                    return no("on_conflict_predicate", "ON CONFLICT (..) WHERE");
+                }
                 Some(sp::ConflictTarget::OnConstraint(_)) => {
                     return no("on_conflict_constraint", "ON CONFLICT ON CONSTRAINT");
                 }
@@ -1836,9 +1855,19 @@ fn update(u: sp::Update) -> R<Statement> {
         or,
         order_by,
         limit,
+        on_cluster,
+        settings,
     } = u;
-    if !optimizer_hints.is_empty() || output.is_some() || or.is_some() {
-        return no("update_option", "UPDATE with hints/OUTPUT/OR");
+    if !optimizer_hints.is_empty()
+        || output.is_some()
+        || or.is_some()
+        || on_cluster.is_some()
+        || settings.is_some()
+    {
+        return no(
+            "update_option",
+            "UPDATE with hints/OUTPUT/OR/ON CLUSTER/SETTINGS",
+        );
     }
     let mut on = Vec::new();
     let mut sources = flatten_inner(table, &mut on)?.into_iter();
@@ -1889,9 +1918,15 @@ fn delete(d: sp::Delete) -> R<Statement> {
         output,
         order_by,
         limit,
+        on_cluster,
+        settings,
     } = d;
-    if !optimizer_hints.is_empty() || output.is_some() {
-        return no("delete_option", "DELETE with hints/OUTPUT");
+    if !optimizer_hints.is_empty() || output.is_some() || on_cluster.is_some() || settings.is_some()
+    {
+        return no(
+            "delete_option",
+            "DELETE with hints/OUTPUT/ON CLUSTER/SETTINGS",
+        );
     }
     let ts = match from {
         sp::FromTable::WithFromKeyword(ts) | sp::FromTable::WithoutKeyword(ts) => ts,
@@ -2020,19 +2055,21 @@ fn expr(e: sp::Expr) -> R<Expr> {
         E::IsNotTrue(x) => is_bool(*x, true, true)?,
         E::IsFalse(x) => is_bool(*x, false, false)?,
         E::IsNotFalse(x) => is_bool(*x, false, true)?,
-        E::InList {
+        E::In {
             expr: x,
-            list,
+            target: sp::InTarget::List(list),
             negated,
+            global: false,
         } => Expr::InList {
             expr: boxed(*x)?,
             list: list.into_iter().map(expr).collect::<R<_>>()?,
             negated,
         },
-        E::InSubquery {
+        E::In {
             expr: x,
-            subquery,
+            target: sp::InTarget::Subquery(subquery),
             negated,
+            global: false,
         } => Expr::InSubquery {
             expr: boxed(*x)?,
             query: Box::new(query(*subquery)?),
