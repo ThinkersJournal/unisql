@@ -18,9 +18,9 @@ Statements listed: 185. Example forms: 246.
 
 | target | statements with at least one form translated | forms translated |
 |---|---|---|
-| sqlite | 6 of 185 | 37 of 246 |
-| mysql | 6 of 185 | 31 of 246 |
-| mariadb | 6 of 185 | 30 of 246 |
+| sqlite | 6 of 185 | 36 of 246 |
+| mysql | 6 of 185 | 30 of 246 |
+| mariadb | 6 of 185 | 29 of 246 |
 
 ## By statement (forms translated / forms listed)
 
@@ -196,7 +196,7 @@ Statements listed: 185. Example forms: 246.
 | ROLLBACK TO SAVEPOINT | 0/1 | 0/1 | 0/1 |
 | SAVEPOINT | 0/1 | 0/1 | 0/1 |
 | SECURITY LABEL | 0/1 | 0/1 | 0/1 |
-| SELECT | 19/37 | 19/37 | 18/37 |
+| SELECT | 18/37 | 18/37 | 17/37 |
 | SELECT INTO | 0/1 | 0/1 | 0/1 |
 | SET | 0/1 | 0/1 | 0/1 |
 | SET CONSTRAINTS | 0/1 | 0/1 | 0/1 |
@@ -407,7 +407,7 @@ Statements listed: 185. Example forms: 246.
 | SELECT | DISTINCT | `SELECT DISTINCT b FROM t` | yes | yes | yes |
 | SELECT | DISTINCT ON | `SELECT DISTINCT ON (b) b, a FROM t ORDER BY b, a` | refused | refused | refused |
 | SELECT | WHERE | `SELECT a FROM t WHERE a > 0` | yes | yes | yes |
-| SELECT | ONLY | `SELECT a FROM ONLY t` | yes | yes | yes |
+| SELECT | ONLY | `SELECT a FROM ONLY t` | not read | not read | not read |
 | SELECT | TABLESAMPLE | `SELECT a FROM t TABLESAMPLE BERNOULLI (10)` | not read | not read | not read |
 | SELECT | subquery in FROM | `SELECT s.x FROM (SELECT 1 AS x) AS s` | yes | yes | yes |
 | SELECT | LATERAL | `SELECT s.x FROM t, LATERAL (SELECT t.a AS x) AS s` | refused | yes | refused |

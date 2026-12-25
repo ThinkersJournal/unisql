@@ -13,4 +13,4 @@ description = "Internal: sqlparser AST -> UniSQL IR, parameterised by per-dialec
 
 [dependencies]
 unisql-core.workspace = true
-sqlparser = "0.63"
+sqlparser = "0.64"

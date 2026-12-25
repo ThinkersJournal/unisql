@@ -1285,21 +1285,11 @@ fn cases() -> Vec<Case> {
             "SELECT trim(trailing 'x' from 'xxhixx')",
             &[],
         ),
-        exp(
-            c(
-                "gap_trim_leading_from",
-                "SELECT trim(leading from '  hi')",
-                &[],
-            ),
-            Expect::ParserGap,
-        ),
-        exp(
-            c(
-                "gap_trim_trailing_from",
-                "SELECT trim(trailing from 'hi  ')",
-                &[],
-            ),
-            Expect::ParserGap,
+        c("trim_leading_from", "SELECT trim(leading from '  hi')", &[]),
+        c(
+            "trim_trailing_from",
+            "SELECT trim(trailing from 'hi  ')",
+            &[],
         ),
         // ---- JSON operators
         ord(c(

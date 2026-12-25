@@ -7,5 +7,5 @@ description = "Throwaway corpus measurement for the UniSQL design phase. Not a l
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-sqlparser = { version = "0.63", features = ["visitor"] }
+sqlparser = { version = "0.64", features = ["visitor"] }
 serde_json = "1"
