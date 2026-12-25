@@ -13,7 +13,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 - Syntax that `sqlparser` 0.64 now reads and the IR cannot express is refused (`ONLY`, `INDEXED BY`, `USING (..) AS`, `OVERRIDING`, `ON CONFLICT (..) WHERE`, `INSERT .. BY NAME`, `ON CLUSTER`, `SETTINGS`).
 - PostgreSQL `TRIM(LEADING FROM s)` and `TRIM(TRAILING FROM s)` are now read and translated (`ltrim`, `rtrim`).
 - PostgreSQL `FROM ONLY t` is refused (`ONLY or * on a table name`).
-- Versions up to 0.36.2 read `FROM ONLY t` as a table named `only` with the alias `t`; this version refuses the statement by name.
+- The versions checked (0.16.3 through 0.36.2, the newest patch of each minor line) read `FROM ONLY t` as a table named `only` with the alias `t`; this version refuses the statement by name.
 - Lock updates: `serde` 1.0.230, `serde_json` 1.0.157 (`measure/classify`), `mysql` 28.0.4, `postgres` 0.19.15, `tokio` 1.55.0, `syn` 3.0.10, `trybuild` 1.0.128.
 - Held back: `libsqlite3-sys` 0.41 and `rusqlite` 0.44, because `diesel` 2.4.1 and `sqlx-sqlite` 0.9.1 require `libsqlite3-sys` below 0.41.
 
