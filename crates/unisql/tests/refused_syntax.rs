@@ -24,12 +24,46 @@ fn unexpressible_syntax_is_refused() {
             "INSERT INTO t (a) VALUES (1) ON CONFLICT (a) WHERE a > 0 DO NOTHING",
             "on_conflict_predicate",
         ),
+        (
+            "postgres",
+            "SELECT 1 UNION BY NAME SELECT 2",
+            "set_quantifier",
+        ),
+        ("mysql", "UPDATE t ON CLUSTER c SET a = 1", "update_option"),
+        (
+            "mysql",
+            "DELETE FROM t ON CLUSTER c WHERE a = 1",
+            "delete_option",
+        ),
+        (
+            "sqlite",
+            "CREATE TABLE t (a INTEGER) STRICT, WITHOUT ROWID",
+            "create_table.clause",
+        ),
     ] {
         match translate(sql, source, "postgres", &Options::default()) {
             Err(Error::Read(ReadError::NotInIr { construct, .. })) => {
                 assert_eq!(construct, want, "{sql}");
             }
             other => panic!("{sql}: {other:?}"),
+        }
+    }
+}
+
+/// Probe result at today's sqlparser (0.64), not a refusal rule: `SETTINGS` (a ClickHouse clause) is a
+/// syntax error in all four source dialects, so it never reaches a refusal. This pins that, so a parser
+/// that starts accepting it is noticed (and the test then moves to `unexpressible_syntax_is_refused`).
+#[test]
+fn settings_clause_is_a_syntax_error_in_every_source() {
+    for source in ["postgres", "sqlite", "mysql", "mariadb"] {
+        for sql in [
+            "SELECT a FROM t SETTINGS max_threads = 1",
+            "UPDATE t SET a = 1 SETTINGS x = 1",
+        ] {
+            match translate(sql, source, "postgres", &Options::default()) {
+                Err(Error::Read(ReadError::Syntax(_))) => {}
+                other => panic!("{source}: {sql}: {other:?}"),
+            }
         }
     }
 }
