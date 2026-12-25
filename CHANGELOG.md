@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased
+## 0.37.0 - 2026-12-25 (allocated by pm-assist; Breaking: pre-1.0 minor bump)
 
 - **Breaking:** `sqlparser` 0.63 to 0.64. `unisql-sqlparser-adapter` exposes its `Dialect` type (`Rules::dialect`).
 - Syntax that `sqlparser` 0.64 now reads and the IR cannot express is refused (`ONLY`, `INDEXED BY`, `USING (..) AS`, `OVERRIDING`, `ON CONFLICT (..) WHERE`, `INSERT .. BY NAME`, `ON CLUSTER`, `SETTINGS`).
