@@ -27,7 +27,7 @@ three engine containers (see the README) and fail rather than skip when one is m
 
 ## Claims no test holds, by name
 
-Stale or wrong at ae4d82f (each is a fix for the README, not a test):
+Stale or wrong at ae4d82f; items 1-3 are corrected in the same PR as this file (README read again after the edit), the rest remain:
 
 1. **"0.26.0 as the latest"**: a dated crates.io reading that main (0.36.4) has outrun. ("All nine
    crates" holds: 12 workspace crates, 3 with `publish = false`: `unisql-sqlx`, `unisql-diesel`,
