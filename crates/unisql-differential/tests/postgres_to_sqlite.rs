@@ -1285,11 +1285,7 @@ fn cases() -> Vec<Case> {
             "SELECT trim(trailing 'x' from 'xxhixx')",
             &[],
         ),
-        c(
-            "trim_leading_from",
-            "SELECT trim(leading from '  hi')",
-            &[],
-        ),
+        c("trim_leading_from", "SELECT trim(leading from '  hi')", &[]),
         c(
             "trim_trailing_from",
             "SELECT trim(trailing from 'hi  ')",
