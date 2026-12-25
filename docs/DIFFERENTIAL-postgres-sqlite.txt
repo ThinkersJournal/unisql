@@ -317,8 +317,10 @@ PASS trim_leading                 same
        -> SELECT ltrim('xxhixx', 'x')
 PASS trim_trailing                same
        -> SELECT rtrim('xxhixx', 'x')
-PASS gap_trim_leading_from        parser gap (the engine accepts it): sql parser error: Expected: ), found: '  hi' at Line: 1, Column: 26
-PASS gap_trim_trailing_from       parser gap (the engine accepts it): sql parser error: Expected: ), found: 'hi  ' at Line: 1, Column: 27
+PASS trim_leading_from            same
+       -> SELECT ltrim('  hi')
+PASS trim_trailing_from           same
+       -> SELECT rtrim('hi  ')
 PASS json_get_text                same
        -> SELECT "id", CAST("data" ->> 'a' AS TEXT) FROM "docs" ORDER BY "id" NULLS LAST
 PASS json_get_text_number         same
@@ -363,7 +365,7 @@ PASS refuse_to_regclass           refused `fn:to_regclass`: PostgreSQL catalog/s
 PASS refuse_sha256                refused `fn:convert_to`: SQLite has no built-in hashing/encoding functions; the result would depend on a host-registered function or extension, which UniSQL cannot assume
 PASS refuse_regexp_replace        refused `fn:regexp_replace`: no built-in regular-expression or split function in SQLite
 
-MATRIX (construct, tier) from 153 passing translated cases:
+MATRIX (construct, tier) from 155 passing translated cases:
   array_param                  conditional
   bitwise                      conditional
   boolean_literal              conditional
