@@ -17,16 +17,16 @@ that fails if the claim stops being true, or a `trybuild` case under `crates/uni
 | 1.4 a refusal is a build error naming target and leaf; a conditional builds only with its allowance named | `ui`: `fail_refused`, `fail_needs_allowance`; `expand.rs`: `a_refusal_names_the_target_and_each_refusing_target_is_reported`, `a_conditional_needs_its_allowance_named` |
 | 1.5 `requires` and `forbids` assert the construct ids | `ui`: `fail_requires`, `fail_forbids`; `expand.rs`: `requires_and_forbids_check_the_construct_ids` |
 | 3 `Query` is `const`-constructible; an unnamed target is `None` | `unisql-macros` `expand.rs`: `the_value_is_a_const`, `an_unnamed_target_is_absent` |
-| 3 `ParamBinding` in `unisql-embed` equals `unisql_core::ParamBinding` ("checked equal by a test in the macro crate") | no test by that description found by name; UNTESTED (the macro-crate tests listed compare embedded text, not the two enums) |
+| 3 `Binding` in `unisql-embed` mirrors `unisql::ParamBinding` ("checked equal by a test in the macro crate") | `unisql-macros/tests/expand.rs`: `the_embed_binding_names_equal_the_core_binding_names`, `the_macro_embeds_the_bindings_translate_reports_for_an_array_parameter` (added on `tests/macro-claims`, not yet run) |
 | 3 the `crate = path` argument redirects the expansion path | `unisql-macros` `expand.rs`: `the_crate_argument_redirects_the_expansion_path` |
 | 4 omitting `targets`, an unknown or duplicate target is an error | `ui`: `fail_no_targets`, `fail_unknown_target`; `expand.rs`: `no_targets_unknown_and_duplicate_targets` |
 | 4 timings (dialect crates 2.8 s, 1.7 s, 2.6 s of 96 s) | UNTESTED; dated measurements (2026-10-20, 0.24.18) |
 | 5 an unknown allowance error lists the known ones | `ui`: `fail_unknown_allowance`; `expand.rs`: `unknown_allowance_lists_the_known_ones` |
 | 5 stable proc macros cannot warn | UNTESTED; a property of rustc, not of this repository |
-| 6 `schema = path` / `schema_ddl` feed the checks and the translator; the file is `include_str!`-tracked | `unisql-macros` `expand.rs`: `a_schema_file_feeds_the_checks_and_the_translator`, `an_inline_schema_works_the_same`, `a_json_schema_is_read_as_a_snapshot`; `ui`: `fail_schema_both`, `fail_schema_file_missing`; the rebuild-on-change effect itself: UNTESTED |
+| 6 `schema = path` / `schema_ddl` feed the checks and the translator; the file is `include_str!`-tracked | `unisql-macros` `expand.rs`: `a_schema_file_feeds_the_checks_and_the_translator`, `an_inline_schema_works_the_same`, `a_json_schema_is_read_as_a_snapshot`; `ui`: `fail_schema_both`, `fail_schema_file_missing`; the rebuild-on-change effect: `a_schema_file_named_in_a_call_is_a_dependency_of_the_caller` (reads the dep-info rustc writes; added on `tests/macro-claims`, not yet run) |
 | 6 schema checks (row width, missing column, NULL into NOT NULL) | `ui`: `fail_schema_row_width`, `fail_schema_missing_column`, `fail_schema_null_not_null`; `unisql-macro-core` `schema.rs`: `a_row_of_the_wrong_width`, `every_wrong_row_is_reported_not_the_first`, `a_column_the_table_lacks_and_a_column_listed_twice`, `a_literal_null_for_a_not_null_column`, `what_the_schema_does_not_state_is_not_reported` |
 | 6 cost: about 1.4 ms per four-target call; schema reading linear in size | `unisql-macro-core` `cost.rs`: `a_call_for_four_targets_costs_milliseconds`, `reading_a_schema_is_linear_in_its_size` (bounds, not the quoted figures; the figures are UNTESTED dated measurements) |
-| 6 the parsed schema is cached for the life of the compiler process | UNTESTED by name |
+| 6 the parsed schema is cached for the life of the compiler process, keyed by (kind, dialect, text); only successful reads are kept | `unisql-macros/src/lib.rs` unit tests: `a_schema_is_read_once_per_text_and_dialect`, `a_failed_read_is_not_kept` |
 | 6 MSRV follows the workspace (`rust-version` 1.94); `unisql-embed` is `#![no_std]` | MSRV: CI job "MSRV (rust-version in Cargo.toml)"; `Cargo.toml` line 29 reads 1.94 and `unisql-embed/src/lib.rs` line 6 reads `#![no_std]` (read, not a test) |
 | 7 a caller's `Checker` runs after syntax and before translation, and is told the declared parameter types | `schema.rs`: `a_checker_of_the_callers_runs_after_syntax_and_before_translation`, `a_checker_is_told_the_declared_parameter_types` |
 | 7 snapshot format: round trip, newer format refused, unknown fields ignored | `unisql-macro-core` `snapshot.rs`: `a_snapshot_round_trips_and_is_stable`, `a_newer_format_is_refused_before_its_shape_is_read`, `missing_optional_fields_read_as_unknown_and_extra_fields_are_ignored` |
@@ -62,9 +62,21 @@ Short descriptions. `unisql-sqlx` and `unisql-diesel` READMEs describe adapters 
 `crates/unisql-diesel/tests/{postgres,sqlite}.rs`); the other READMEs are one-paragraph roles. Read, not
 mapped sentence by sentence: UNTESTED.
 
+## Dated measurements and readings, and how to re-read each
+
+| Claim | Date and ref | Re-read with |
+|---|---|---|
+| MACROS 4: dialect crates 2.8 s, 1.7 s, 2.6 s; whole macro crate 96 s | 2026-10-20, 0.24.18, clean dev build | `cargo build -p unisql-macros --timings` after `cargo clean -p unisql-macros -p unisql-dialect-sqlite -p unisql-dialect-postgres -p unisql-dialect-mysql` (the report lists per-crate seconds) |
+| MACROS 6: 1.4 ms per four-target call; 9 ms for 20 tables, 90 ms for 200 | 2026-10-20, 0.24.17, 32-core Windows 11, unoptimised | `cargo test -p unisql-macro-core --test cost -- --nocapture` (the tests assert bounds; the figures need a local timing print) |
+| MACROS 2, PUBLISHING 1: crate names free or taken on crates.io | 2026-10-18; 2026-10-14 | `curl -s -A "<client>" https://crates.io/api/v1/crates/<name>` (HTTP status and `max_version`) |
+| README status line: published versions | 2026-12-25, read 0.36.2 | the same crates.io call for `unisql`, `unisql-core`, `unisql-embed`, `unisql-macros`, `unisql-macro-core` |
+| *-STATEMENTS: statement lists equal the vendors' (185 for PostgreSQL) | 2026-12-05 | fetch `https://www.postgresql.org/docs/current/sql-commands.html` and count the entries; the SQLite and MySQL lists likewise from their statement indexes |
+| *-STATEMENTS: examples parse on PostgreSQL 16.16 | 2026-12-05 | `docker run postgres:16`, then each example through `psql` with `PREPARE` or a parse-only wrapper |
+| MEASUREMENT: corpus counts, parse coverage by `sqlparser` 0.63.0 | the SHAs in its "Refs" section | `git show <sha>:<path>` for each ref, then the method in its "Method" section |
+| README: engine versions and image digests (MySQL 8.4.11, MariaDB 11.4.13, PostgreSQL 16.15, SQLite 3.54.1) | the differential run files in `docs/DIFFERENTIAL-*.txt` | `docker image inspect <image>@<digest>`; `SELECT version()`; `SELECT sqlite_version()` (the digests are held to CI by `readme_digests.rs`, the versions are not) |
+
 ## Gaps this register shows
 
-1. The `ParamBinding` equality claim in MACROS.md section 3 has no test by name.
-2. Nothing tests that `cargo` rebuilds when a schema file changes, or that the parsed schema is cached.
-3. Every dated measurement and registry reading (timings, crates.io, vendor lists) is a past fact with
-   no check.
+1. Every dated measurement and registry reading above is a past fact with no check.
+2. MACROS 3 and MACROS 6 (schema file) gained tests on `tests/macro-claims`; until those run and
+   their known-bads are red, they are written, not shown.
