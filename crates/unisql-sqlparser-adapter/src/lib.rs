@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! sqlparser adapter: text -> IR for the dialects that sqlparser can parse. The per-dialect
-//! differences are the [`Rules`]; no parser type escapes this crate. **Anything the IR cannot represent is `ReadError::NotInIr`, never a pass-through.**
+//! differences are the [`Rules`]; the only parser type that escapes this crate is in [`Rules::dialect`]. **Anything the IR cannot represent is `ReadError::NotInIr`, never a pass-through.**
 //!
 //! `Query`, `Select`, `Insert`, `Update` and `Delete` are destructured with every field named and no
 //! `..`: a sqlparser upgrade that adds a field fails the build here, forcing a decision rather than

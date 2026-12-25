@@ -5,7 +5,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 ## Unreleased
 
 - **Breaking:** `sqlparser` 0.63 to 0.64. `unisql-sqlparser-adapter` exposes its `Dialect` type (`Rules::dialect`).
-- Syntax that `sqlparser` 0.64 now reads and the IR cannot express is refused (`ONLY`, `INDEXED BY`, `USING (..) AS`, `OVERRIDING`, `ON CONFLICT (..) WHERE`).
+- Syntax that `sqlparser` 0.64 now reads and the IR cannot express is refused (`ONLY`, `INDEXED BY`, `USING (..) AS`, `OVERRIDING`, `ON CONFLICT (..) WHERE`, `INSERT .. BY NAME`, `ON CLUSTER`, `SETTINGS`).
 - PostgreSQL `TRIM(LEADING FROM s)` and `TRIM(TRAILING FROM s)` are now read and translated (`ltrim`, `rtrim`).
 - PostgreSQL `FROM ONLY t` is refused (`ONLY or * on a table name`).
 - Lock updates: `serde` 1.0.230, `serde_json` 1.0.157 (`measure/classify`), `mysql` 28.0.4, `postgres` 0.19.15, `tokio` 1.55.0, `syn` 3.0.10, `trybuild` 1.0.128.

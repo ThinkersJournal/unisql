@@ -18,7 +18,10 @@ pub(super) fn create_table(ct: sp::CreateTable) -> R<Statement> {
             "no CREATE TABLE reader for this source",
         );
     }
-    let strict = ct.sqlite_table_options.options == [sp::SqliteTableOption::Strict];
+    let strict = ct
+        .sqlite_table_options
+        .options
+        .contains(&sp::SqliteTableOption::Strict);
     if sqlite && !strict {
         return no(
             "create_table.not_strict",
@@ -33,11 +36,12 @@ pub(super) fn create_table(ct: sp::CreateTable) -> R<Statement> {
     } else {
         sp::CreateTableOptions::None
     };
-    let sqlite_options = if sqlite {
-        ct.sqlite_table_options.clone()
-    } else {
-        Default::default()
-    };
+    // Only `STRICT` is rebuilt, so any other option fails the comparison below.
+    let mut sqlite_options = sp::SqliteTableOptions::default();
+    if sqlite {
+        sqlite_options.leading_comma = ct.sqlite_table_options.leading_comma;
+        sqlite_options.options = vec![sp::SqliteTableOption::Strict];
+    }
     let plain = CreateTableBuilder::new(ct.name.clone())
         .table_options(options)
         .columns(ct.columns.clone())
