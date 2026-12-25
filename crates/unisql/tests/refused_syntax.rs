@@ -5,6 +5,7 @@ use unisql::{Error, Options, ReadError, translate};
 
 #[test]
 fn unexpressible_syntax_is_refused() {
+    let mut failures = Vec::new();
     for (source, sql, want) in [
         ("postgres", "SELECT a FROM ONLY t", "table_option"),
         ("sqlite", "SELECT a FROM t INDEXED BY i", "table_option"),
@@ -42,12 +43,12 @@ fn unexpressible_syntax_is_refused() {
         ),
     ] {
         match translate(sql, source, "postgres", &Options::default()) {
-            Err(Error::Read(ReadError::NotInIr { construct, .. })) => {
-                assert_eq!(construct, want, "{sql}");
-            }
-            other => panic!("{sql}: {other:?}"),
+            Err(Error::Read(ReadError::NotInIr { construct, .. })) if construct == want => {}
+            other => failures.push(format!("{source}: {sql}: want `{want}`, got {other:?}")),
         }
     }
+    // Every case is tried, so a break names each refusal it breaks, not only the first.
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 /// Probe result at today's sqlparser (0.64), not a refusal rule: `SETTINGS` (a ClickHouse clause) is a
