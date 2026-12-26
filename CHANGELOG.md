@@ -2,12 +2,18 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## 0.37.1 - 2026-12-26 (allocated by pm-assist; tests and docs only)
+
+- Tests and docs only; no behaviour change. New tests: the refusals of `BY NAME`, `ON CLUSTER` and `STRICT, WITHOUT ROWID` and the `SETTINGS` syntax error (`refused_syntax.rs`); the matrix row rules, the README engine digests against CI, and the unreachable-engine failure (`unisql-differential`); the embedded `Binding` against `unisql::ParamBinding` and the schema-file dependency (`unisql-macros`).
+- README: the published version, nine tested directions and SQLite 3.54.1 now read as measured. New `docs/README-CLAIMS-CENSUS.md` and `docs/CLAIMS.md` map each claim to a test by name or mark it untested.
+
 ## 0.37.0 - 2026-12-25 (allocated by pm-assist; Breaking: pre-1.0 minor bump)
 
 - **Breaking:** `sqlparser` 0.63 to 0.64. `unisql-sqlparser-adapter` exposes its `Dialect` type (`Rules::dialect`).
 - Syntax that `sqlparser` 0.64 now reads and the IR cannot express is refused (`ONLY`, `INDEXED BY`, `USING (..) AS`, `OVERRIDING`, `ON CONFLICT (..) WHERE`, `INSERT .. BY NAME`, `ON CLUSTER`, `SETTINGS`).
 - PostgreSQL `TRIM(LEADING FROM s)` and `TRIM(TRAILING FROM s)` are now read and translated (`ltrim`, `rtrim`).
 - PostgreSQL `FROM ONLY t` is refused (`ONLY or * on a table name`).
+- The versions checked (0.16.3 through 0.36.2, the newest patch of each minor line) read `FROM ONLY t` as a table named `only` with the alias `t`; this version refuses the statement by name.
 - Lock updates: `serde` 1.0.230, `serde_json` 1.0.157 (`measure/classify`), `mysql` 28.0.4, `postgres` 0.19.15, `tokio` 1.55.0, `syn` 3.0.10, `trybuild` 1.0.128.
 - Held back: `libsqlite3-sys` 0.41 and `rusqlite` 0.44, because `diesel` 2.4.1 and `sqlx-sqlite` 0.9.1 require `libsqlite3-sys` below 0.41.
 

@@ -118,3 +118,95 @@ fn a_json_schema_is_read_as_a_snapshot() {
     );
     assert_eq!(Q.params, 1);
 }
+
+// ---- embed equals core (MACROS.md section 3: `Binding` mirrors `unisql::ParamBinding`)
+
+/// Exhaustive on purpose: a new `unisql::ParamBinding` variant stops this compiling until the embed
+/// mirror (and the macro's `binding()` map) learns it.
+fn mirror(b: unisql::ParamBinding) -> Binding {
+    match b {
+        unisql::ParamBinding::Scalar => Binding::Scalar,
+        unisql::ParamBinding::NativeArray => Binding::NativeArray,
+        unisql::ParamBinding::JsonArrayText => Binding::JsonArrayText,
+        unisql::ParamBinding::EpochSeconds => Binding::EpochSeconds,
+        unisql::ParamBinding::JsonText => Binding::JsonText,
+    }
+}
+
+#[test]
+fn the_embed_binding_names_equal_the_core_binding_names() {
+    use unisql::ParamBinding as P;
+    for core in [
+        P::Scalar,
+        P::NativeArray,
+        P::JsonArrayText,
+        P::EpochSeconds,
+        P::JsonText,
+    ] {
+        let embed = format!("{:?}", mirror(core)).to_ascii_lowercase();
+        assert_eq!(embed, core.name().replace('_', ""), "{core:?}");
+    }
+}
+
+#[test]
+fn the_macro_embeds_the_bindings_translate_reports_for_an_array_parameter() {
+    const SQL: &str = "SELECT id FROM users WHERE id = ANY($1)";
+    const Q: Query = sql!(
+        source = postgres,
+        targets = [postgres, sqlite, mysql],
+        allow = [array_null_semantics],
+        "SELECT id FROM users WHERE id = ANY($1)"
+    );
+    let opts = Options::default().with(Allowance::ArrayNullSemantics);
+    assert_eq!(Q.rendered.len(), 3);
+    let mut non_scalar = 0;
+    for r in Q.rendered {
+        let t = unisql::translate(SQL, "postgres", r.target.name(), &opts).unwrap();
+        let want: Vec<Binding> = t.param_bindings.iter().map(|b| mirror(*b)).collect();
+        assert_eq!(r.param_bindings, want.as_slice(), "{:?}", r.target);
+        non_scalar += want.iter().filter(|b| **b != Binding::Scalar).count();
+    }
+    // control: the comparison is not vacuous; some target binds the array other than as a scalar
+    assert!(non_scalar > 0, "no target reported a non-scalar binding");
+}
+
+// ---- a schema file is registered with cargo (MACROS.md section 6)
+
+/// `sql!(schema = "path")` expands to `const _: &str = include_str!(path)`, so rustc lists the file in
+/// this test binary's dep-info (`deps/expand-<hash>.d`), which is how cargo knows to rebuild when
+/// the file changes. Reading the dep-info is the check: the expansion cannot be inspected from here.
+#[test]
+fn a_schema_file_named_in_a_call_is_a_dependency_of_the_caller() {
+    // keep both calls so this binary names each file
+    const _A: Query = sql!(
+        source = postgres,
+        targets = [mysql],
+        schema = "tests/schema.sql",
+        "SELECT k FROM kv WHERE n < $1"
+    );
+    const _B: Query = sql!(
+        source = postgres,
+        targets = [mysql],
+        schema = "tests/schema.json",
+        "SELECT k FROM kv WHERE n < $1"
+    );
+    let exe = std::env::current_exe().unwrap();
+    let dep_info = exe.with_extension("d");
+    let text = std::fs::read_to_string(&dep_info)
+        .unwrap_or_else(|e| panic!("cannot read {}: {e}", dep_info.display()))
+        .replace('\\', "/");
+    // control: the dep-info lists this test's own source, so the file was read and has the right shape
+    assert!(
+        text.contains("tests/expand.rs"),
+        "no own source in {}",
+        dep_info.display()
+    );
+    assert!(
+        text.contains("tests/schema.sql"),
+        "schema.sql is not tracked"
+    );
+    assert!(
+        text.contains("tests/schema.json"),
+        "schema.json is not tracked"
+    );
+}
