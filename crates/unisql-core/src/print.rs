@@ -137,6 +137,37 @@ struct Coded {
 type Params = BTreeMap<u32, Codec>;
 
 /// `Some` only when no parameter is used both for a coded column and for an uncoded one.
+/// `HIGH_PRIORITY STRAIGHT_JOIN ..` after `SELECT`, each followed by a space; empty when none is set.
+fn select_modifier_words(m: &SelectModifiers) -> String {
+    let mut out = String::new();
+    for (on, word) in [
+        (m.high_priority, "HIGH_PRIORITY"),
+        (m.straight_join, "STRAIGHT_JOIN"),
+        (m.small_result, "SQL_SMALL_RESULT"),
+        (m.big_result, "SQL_BIG_RESULT"),
+        (m.buffer_result, "SQL_BUFFER_RESULT"),
+        (m.no_cache, "SQL_NO_CACHE"),
+    ] {
+        if on {
+            out.push_str(word);
+            out.push(' ');
+        }
+    }
+    out
+}
+
+/// `LOW_PRIORITY QUICK ` after `INSERT`, `UPDATE` or `DELETE`, each followed by a space.
+fn dml_option_words(options: &[DmlOption]) -> String {
+    options
+        .iter()
+        .map(|o| match o {
+            DmlOption::LowPriority => "LOW_PRIORITY ",
+            DmlOption::HighPriority => "HIGH_PRIORITY ",
+            DmlOption::Quick => "QUICK ",
+        })
+        .collect()
+}
+
 fn separate(coded: Params, plain: &BTreeSet<u32>) -> Option<Params> {
     coded.keys().all(|n| !plain.contains(n)).then_some(coded)
 }
@@ -243,7 +274,12 @@ fn epoch_select_params(stmt: &Statement, opts: &Options) -> Option<Coded> {
     {
         return None;
     }
-    let [TableRef::Table { name, alias: None }] = s.from.as_slice() else {
+    let [
+        TableRef::Table {
+            name, alias: None, ..
+        },
+    ] = s.from.as_slice()
+    else {
         return None;
     };
     let table = name.0.last()?;
@@ -588,6 +624,7 @@ impl Printer<'_> {
                 out.push_str(&format!("DISTINCT ON ({}) ", e.join(", ")));
             }
         }
+        out.push_str(&select_modifier_words(&s.modifiers));
         out.push_str(&self.select_items(&s.projection, c)?);
         if !s.from.is_empty() {
             let f = s
@@ -681,10 +718,21 @@ impl Printer<'_> {
 
     fn table_ref(&self, t: &TableRef, c: &mut Ctx) -> R<String> {
         match t {
-            TableRef::Table { name, alias } => Ok(match alias {
-                Some(a) => format!("{} AS {}", self.name(name), self.id(a)),
-                None => self.name(name),
-            }),
+            TableRef::Table {
+                name,
+                alias,
+                index_hints,
+            } => {
+                let mut s = match alias {
+                    Some(a) => format!("{} AS {}", self.name(name), self.id(a)),
+                    None => self.name(name),
+                };
+                for h in index_hints {
+                    s.push(' ');
+                    s.push_str(&self.index_hint(h));
+                }
+                Ok(s)
+            }
             TableRef::Subquery {
                 query,
                 alias,
@@ -722,6 +770,7 @@ impl Printer<'_> {
                 on,
                 using,
                 natural,
+                straight,
             } => {
                 let kw = match kind {
                     JoinKind::Inner => "INNER JOIN",
@@ -742,7 +791,9 @@ impl Printer<'_> {
                     "",
                     None,
                 )?;
-                let kw = if *natural {
+                let kw = if *straight {
+                    "STRAIGHT_JOIN".to_string()
+                } else if *natural {
                     // `NATURAL INNER JOIN` is spelled `NATURAL JOIN`.
                     format!("NATURAL {}", kw.replace("INNER ", ""))
                 } else {
@@ -766,6 +817,22 @@ impl Printer<'_> {
         }
     }
 
+    fn index_hint(&self, h: &IndexHint) -> String {
+        let kind = match h.kind {
+            IndexHintKind::Use => "USE",
+            IndexHintKind::Force => "FORCE",
+            IndexHintKind::Ignore => "IGNORE",
+        };
+        let scope = match h.scope {
+            None => "",
+            Some(IndexHintScope::Join) => " FOR JOIN",
+            Some(IndexHintScope::OrderBy) => " FOR ORDER BY",
+            Some(IndexHintScope::GroupBy) => " FOR GROUP BY",
+        };
+        let names = h.names.iter().map(|n| self.id(n)).collect::<Vec<_>>();
+        format!("{kind} INDEX{scope} ({})", names.join(", "))
+    }
+
     fn returning(&self, items: &[SelectItem], kind: StmtKind, c: &mut Ctx) -> R<String> {
         if items.is_empty() {
             return Ok(String::new());
@@ -781,11 +848,14 @@ impl Printer<'_> {
         } else {
             None
         };
-        let mut out = format!(
-            "{} {}",
-            replace_native.unwrap_or("INSERT INTO"),
-            self.name(&i.table)
-        );
+        let head = replace_native.unwrap_or("INSERT INTO");
+        let head = match head.split_once(' ') {
+            Some((verb, rest)) if !i.options.is_empty() => {
+                format!("{verb} {}{rest}", dml_option_words(&i.options))
+            }
+            _ => head.to_string(),
+        };
+        let mut out = format!("{head} {}", self.name(&i.table));
         if !i.columns.is_empty() {
             out.push_str(&format!(
                 " ({})",
@@ -961,7 +1031,11 @@ impl Printer<'_> {
     }
 
     fn update_in_scope(&self, u: &Update, c: &mut Ctx) -> R<String> {
-        let mut out = format!("UPDATE {}", self.name(&u.table));
+        let mut out = format!(
+            "UPDATE {}{}",
+            dml_option_words(&u.options),
+            self.name(&u.table)
+        );
         if let Some(a) = &u.alias {
             out.push_str(&format!(" AS {}", self.id(a)));
         }
@@ -1011,7 +1085,11 @@ impl Printer<'_> {
     fn delete_in_scope(&self, d: &Delete, c: &mut Ctx) -> R<String> {
         let mut out = String::new();
         if d.using.is_empty() {
-            out.push_str(&format!("DELETE FROM {}", self.name(&d.table)));
+            out.push_str(&format!(
+                "DELETE {}FROM {}",
+                dml_option_words(&d.options),
+                self.name(&d.table)
+            ));
             if let Some(a) = &d.alias {
                 out.push_str(&format!(" AS {}", self.id(a)));
             }
@@ -1031,7 +1109,11 @@ impl Printer<'_> {
                 }
                 DmlSources::FromClause => {
                     c.note("delete_using", Tier::Exact, "", None)?;
-                    out.push_str(&format!("DELETE FROM {}", self.name(&d.table)));
+                    out.push_str(&format!(
+                        "DELETE {}FROM {}",
+                        dml_option_words(&d.options),
+                        self.name(&d.table)
+                    ));
                     if let Some(a) = &d.alias {
                         out.push_str(&format!(" AS {}", self.id(a)));
                     }
@@ -1041,7 +1123,8 @@ impl Printer<'_> {
                     c.note("delete_using", Tier::Exact, "", None)?;
                     let target = d.alias.as_deref().or(d.table.0.last().map(String::as_str));
                     out.push_str(&format!(
-                        "DELETE {} FROM {}",
+                        "DELETE {}{} FROM {}",
+                        dml_option_words(&d.options),
                         self.id(target.unwrap_or_default()),
                         self.name(&d.table)
                     ));

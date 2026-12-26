@@ -321,6 +321,7 @@ impl Walk<'_> {
                 on,
                 using,
                 natural,
+                ..
             } => {
                 if *natural {
                     self.add("join.natural");

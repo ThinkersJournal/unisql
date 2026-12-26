@@ -2,6 +2,14 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## Unreleased
+
+- **Breaking:** the same dialect in and out now returns the statement unchanged, including index and priority hints. `unisql-core` SQL-tree types gain public fields (`Select::modifiers`, `TableRef::Table::index_hints`, `TableRef::Join::straight`, `options` on `Insert`, `Update` and `Delete`).
+- In 0.36.0 to 0.36.2, MySQL to MySQL silently dropped index hints, STRAIGHT_JOIN, SQL_NO_CACHE and the LOW_PRIORITY and HIGH_PRIORITY keywords; this version keeps them. MariaDB to MariaDB behaves the same.
+- Another dialect in or out is unchanged: the hints are still read and left out behind `optimizer_hint_dropped`.
+- Docs: the 0.36.0 behaviour that 0.36.1 listed (hints read and left out) now sits under 0.36.0, where it first appeared. `docs/MUTATION.md` now says only what the cases showed about `json_path`; the earlier wording was incorrect.
+- Lock update: `proc-macro2` 1.0.109.
+
 ## 0.37.1 - 2026-12-26 (allocated by pm-assist; tests and docs only)
 
 - Tests and docs only; no behaviour change. New tests: the refusals of `BY NAME`, `ON CLUSTER` and `STRICT, WITHOUT ROWID` and the `SETTINGS` syntax error (`refused_syntax.rs`); the matrix row rules, the README engine digests against CI, and the unreachable-engine failure (`unisql-differential`); the embedded `Binding` against `unisql::ParamBinding` and the schema-file dependency (`unisql-macros`).
@@ -39,11 +47,11 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 ## 0.36.1 - 2026-12-11 (allocated by pm-assist)
 
 - MySQL/MariaDB `LOCATE(t, s, pos)` translates to SQLite for a non-empty literal `t` and a literal `pos` of 1 or more (allowance `text_collation`), as it already does to PostgreSQL.
-- MySQL/MariaDB `STRAIGHT_JOIN` (as a join or after `SELECT`) and `USE`/`FORCE`/`IGNORE INDEX` are read and left out of the translation, behind the new allowance `optimizer_hint_dropped`. An index name that does not exist is not reported.
-- The MySQL/MariaDB `SELECT` modifiers `HIGH_PRIORITY`, `SQL_SMALL_RESULT`, `SQL_BIG_RESULT`, `SQL_BUFFER_RESULT` and `SQL_NO_CACHE` are left out under the same allowance. `SQL_CALC_FOUND_ROWS` is still refused.
 
 ## 0.36.0 - 2026-12-11 (allocated by pm-assist)
 
+- MySQL/MariaDB `STRAIGHT_JOIN` (as a join or after `SELECT`) and `USE`/`FORCE`/`IGNORE INDEX` are read and left out of the translation, behind the new allowance `optimizer_hint_dropped`. An index name that does not exist is not reported.
+- The MySQL/MariaDB `SELECT` modifiers `HIGH_PRIORITY`, `SQL_SMALL_RESULT`, `SQL_BIG_RESULT`, `SQL_BUFFER_RESULT` and `SQL_NO_CACHE` are left out under the same allowance. `SQL_CALC_FOUND_ROWS` is still refused.
 - **Fixed: SQLite `LIKE` to PostgreSQL folds the case of ASCII letters only**, as SQLite does (`COLLATE "C"` on the left operand). Under other collations non-ASCII letters were folded too, so results could differ.
 - **SQLite `like(pattern, x)` and `like(pattern, x, escape)`** are read as `x LIKE pattern [ESCAPE escape]`, with the same allowance as the operator.
 - **SQLite `quote()`, `unhex()` and `zeroblob()` to PostgreSQL.** `quote()` takes a string literal or a column the schema says is text; `unhex()` takes a literal of hex digit pairs; `zeroblob()` takes a literal length up to 1000000.

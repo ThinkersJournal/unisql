@@ -69,6 +69,9 @@ pub static SQLITE: Rules = Rules {
 
 struct Cx {
     rules: &'static Rules,
+    /// True when the statement stays in its own dialect: MySQL/MariaDB hints are kept in the IR
+    /// instead of being left out (and noted).
+    keep_hints: bool,
     max_param: u32,
     names: Vec<(String, u32)>,
     notes: Vec<ReadNote>,
@@ -80,6 +83,10 @@ thread_local! {
 
 fn rules() -> &'static Rules {
     CX.with(|c| c.borrow().as_ref().expect("reader context").rules)
+}
+
+fn keep_hints() -> bool {
+    CX.with(|c| c.borrow().as_ref().expect("reader context").keep_hints)
 }
 
 fn add_note(construct: &str, note: &str, allowance: Allowance) {
@@ -203,11 +210,24 @@ fn no<T>(construct: &str, detail: &str) -> R<T> {
     })
 }
 
-/// Read exactly one statement written in the dialect described by `rules`.
+/// Read exactly one statement written in the dialect described by `rules`. A MySQL optimizer hint is
+/// read and left out, with a note that needs `optimizer_hint_dropped`.
 pub fn read(sql: &str, rules: &'static Rules) -> R<Read> {
+    read_with(sql, rules, false)
+}
+
+/// Like [`read`], for a statement that is translated back to its own dialect: the MySQL hints
+/// (index hints, `STRAIGHT_JOIN`, `SELECT` modifiers, `LOW_PRIORITY`/`HIGH_PRIORITY`/`QUICK`) stay in
+/// the IR and no note is made for them.
+pub fn read_keeping_hints(sql: &str, rules: &'static Rules) -> R<Read> {
+    read_with(sql, rules, true)
+}
+
+fn read_with(sql: &str, rules: &'static Rules, keep_hints: bool) -> R<Read> {
     CX.with(|c| {
         *c.borrow_mut() = Some(Cx {
             rules,
+            keep_hints,
             max_param: 0,
             names: vec![],
             notes: vec![],
@@ -236,10 +256,14 @@ pub fn read(sql: &str, rules: &'static Rules) -> R<Read> {
             sql
         };
         let unprioritized;
+        let mut dml_options = Vec::new();
         let sql = if rules.name == "mysql" {
             match without_dml_priority(sql, d.as_ref()) {
-                Some(s) => {
+                Some((s, words)) => {
                     drop_hint("dml_priority");
+                    if keep_hints {
+                        dml_options = words;
+                    }
                     unprioritized = s;
                     unprioritized.as_str()
                 }
@@ -256,7 +280,14 @@ pub fn read(sql: &str, rules: &'static Rules) -> R<Read> {
                 &format!("expected one statement, found {}", stmts.len()),
             );
         }
-        statement(stmts.remove(0))
+        let mut stmt = statement(stmts.remove(0))?;
+        match &mut stmt {
+            Statement::Insert(i) => i.options = dml_options,
+            Statement::Update(u) => u.options = dml_options,
+            Statement::Delete(d) => d.options = dml_options,
+            _ => {}
+        }
+        Ok(stmt)
     })();
     let cx = CX.with(|c| c.borrow_mut().take()).expect("reader context");
     out.map(|stmt| Read {
@@ -269,7 +300,10 @@ pub fn read(sql: &str, rules: &'static Rules) -> R<Read> {
 /// `HIGH_PRIORITY`, `QUICK`), where they follow its leading verb; `None` when there is none. The
 /// parser reads most of them as a table name or not at all. `IGNORE` and `DELAYED` change what the
 /// statement does and are left for the reader to refuse.
-fn without_dml_priority(sql: &str, dialect: &dyn sqlparser::dialect::Dialect) -> Option<String> {
+fn without_dml_priority(
+    sql: &str,
+    dialect: &dyn sqlparser::dialect::Dialect,
+) -> Option<(String, Vec<DmlOption>)> {
     use sqlparser::tokenizer::{Token, Tokenizer};
     let tokens = Tokenizer::new(dialect, sql).tokenize_with_location().ok()?;
     let mut words = tokens
@@ -294,7 +328,7 @@ fn without_dml_priority(sql: &str, dialect: &dyn sqlparser::dialect::Dialect) ->
         )
         .collect();
     let mut chars: Vec<char> = sql.chars().collect();
-    let mut found = false;
+    let mut found = Vec::new();
     for t in words {
         let word = match &t.token {
             Token::Word(w)
@@ -309,9 +343,13 @@ fn without_dml_priority(sql: &str, dialect: &dyn sqlparser::dialect::Dialect) ->
         let col = usize::try_from(t.span.start.column).ok()?.checked_sub(1)?;
         let at = line_starts.get(line)? + col;
         chars.get_mut(at..at + word.len())?.fill(' ');
-        found = true;
+        found.push(match word.to_ascii_lowercase().as_str() {
+            "low_priority" => DmlOption::LowPriority,
+            "high_priority" => DmlOption::HighPriority,
+            _ => DmlOption::Quick,
+        });
     }
-    found.then(|| chars.into_iter().collect())
+    (!found.is_empty()).then(|| (chars.into_iter().collect(), found))
 }
 
 /// `sql` with each `||` operator token replaced by ` OR `; `None` when there is none (or the text does
@@ -467,6 +505,7 @@ pub fn read_schema(ddl: &str, rules: &'static Rules) -> R<SchemaRead> {
     CX.with(|c| {
         *c.borrow_mut() = Some(Cx {
             rules,
+            keep_hints: false,
             max_param: 0,
             names: vec![],
             notes: vec![],
@@ -1213,24 +1252,33 @@ fn select(s: sp::Select) -> R<Select> {
     } = s;
     // These SELECT modifiers are hints. `SQL_CALC_FOUND_ROWS` is not: it changes what a later
     // `FOUND_ROWS()` returns, so it is still refused.
+    let mut kept = SelectModifiers::default();
     let select_modifiers = select_modifiers.and_then(|mut m| {
         if m.straight_join && rules().name == "mysql" {
             m.straight_join = false;
+            kept.straight_join = true;
             drop_hint("straight_join");
         }
         if rules().name == "mysql" {
-            // `|`, not `||`: every flag must be cleared.
-            if std::mem::take(&mut m.high_priority)
-                | std::mem::take(&mut m.sql_small_result)
-                | std::mem::take(&mut m.sql_big_result)
-                | std::mem::take(&mut m.sql_buffer_result)
-                | std::mem::take(&mut m.sql_no_cache)
+            kept.high_priority = std::mem::take(&mut m.high_priority);
+            kept.small_result = std::mem::take(&mut m.sql_small_result);
+            kept.big_result = std::mem::take(&mut m.sql_big_result);
+            kept.buffer_result = std::mem::take(&mut m.sql_buffer_result);
+            kept.no_cache = std::mem::take(&mut m.sql_no_cache);
+            if kept.high_priority
+                | kept.small_result
+                | kept.big_result
+                | kept.buffer_result
+                | kept.no_cache
             {
                 drop_hint("select_hint");
             }
         }
         (m != Default::default()).then_some(m)
     });
+    if !keep_hints() {
+        kept = SelectModifiers::default();
+    }
     if !optimizer_hints.is_empty()
         || select_modifiers.is_some()
         || top.is_some()
@@ -1293,6 +1341,7 @@ fn select(s: sp::Select) -> R<Select> {
         group_by_rollup,
         having: having.map(expr).transpose()?,
         lock: None,
+        modifiers: kept,
     })
 }
 
@@ -1364,6 +1413,14 @@ fn alias_name(a: Option<sp::TableAlias>) -> R<Option<String>> {
 
 /// Records that a MySQL optimizer hint was read and left out of the statement.
 fn drop_hint(construct: &str) {
+    if keep_hints() {
+        return;
+    }
+    drop_hint_always(construct);
+}
+
+/// [`drop_hint`] for a place the IR has no room to keep it: noted whether or not hints are kept.
+fn drop_hint_always(construct: &str) {
     add_note(
         construct,
         "a MySQL optimizer hint is left out; the target chooses its own plan",
@@ -1444,9 +1501,30 @@ fn table_factor(t: sp::TableFactor) -> R<TableRef> {
             if !index_directives.is_empty() {
                 drop_hint("index_hint");
             }
+            let mut index_hints = Vec::new();
+            if keep_hints() {
+                for d in &index_directives {
+                    if let sp::TableIndexDirective::MySql(h) = d {
+                        index_hints.push(IndexHint {
+                            kind: match h.hint_type {
+                                sp::TableIndexHintType::Use => IndexHintKind::Use,
+                                sp::TableIndexHintType::Force => IndexHintKind::Force,
+                                sp::TableIndexHintType::Ignore => IndexHintKind::Ignore,
+                            },
+                            scope: h.for_clause.as_ref().map(|f| match f {
+                                sp::TableIndexHintForClause::Join => IndexHintScope::Join,
+                                sp::TableIndexHintForClause::OrderBy => IndexHintScope::OrderBy,
+                                sp::TableIndexHintForClause::GroupBy => IndexHintScope::GroupBy,
+                            }),
+                            names: h.index_names.iter().map(ident).collect(),
+                        });
+                    }
+                }
+            }
             Ok(TableRef::Table {
                 name: object_name(&name)?,
                 alias: alias_name(alias)?,
+                index_hints,
             })
         }
         sp::TableFactor::Derived {
@@ -1488,6 +1566,7 @@ fn table_with_joins(t: sp::TableWithJoins) -> R<TableRef> {
         if global {
             return no("global_join", "GLOBAL JOIN");
         }
+        let mut straight = false;
         let (kind, constraint) = match join_operator {
             sp::JoinOperator::Join(c) | sp::JoinOperator::Inner(c) => (JoinKind::Inner, c),
             sp::JoinOperator::Left(c) | sp::JoinOperator::LeftOuter(c) => (JoinKind::Left, c),
@@ -1496,6 +1575,7 @@ fn table_with_joins(t: sp::TableWithJoins) -> R<TableRef> {
             sp::JoinOperator::CrossJoin(c) => (JoinKind::Cross, c),
             sp::JoinOperator::StraightJoin(c) if rules().name == "mysql" => {
                 drop_hint("straight_join");
+                straight = keep_hints();
                 match c {
                     sp::JoinConstraint::None => (JoinKind::Cross, c),
                     c => (JoinKind::Inner, c),
@@ -1526,6 +1606,7 @@ fn table_with_joins(t: sp::TableWithJoins) -> R<TableRef> {
             on,
             using,
             natural,
+            straight,
         };
     }
     Ok(cur)
@@ -1537,7 +1618,7 @@ fn simple_table(t: sp::TableWithJoins) -> R<(Name, Option<String>)> {
         return no("dml_target_join", "joins in a DML target");
     }
     match table_factor(relation)? {
-        TableRef::Table { name, alias } => Ok((name, alias)),
+        TableRef::Table { name, alias, .. } => Ok((name, alias)),
         _ => no("dml_target", "DML target is not a plain table"),
     }
 }
@@ -1792,6 +1873,7 @@ fn insert(i: sp::Insert) -> R<Statement> {
         source,
         on_conflict,
         returning: returning(ret)?,
+        options: vec![],
     }))
 }
 
@@ -1810,7 +1892,8 @@ fn flatten_inner(t: sp::TableWithJoins, on: &mut Vec<Expr>) -> R<Vec<TableRef>> 
             | sp::JoinOperator::Inner(c)
             | sp::JoinOperator::CrossJoin(c) => c,
             sp::JoinOperator::StraightJoin(c) if rules().name == "mysql" => {
-                drop_hint("straight_join");
+                // The IR has no room for it in an UPDATE/DELETE source: left out, and said so.
+                drop_hint_always("straight_join");
                 c
             }
             other => return no("dml_outer_join", &head(&other)),
@@ -1837,7 +1920,9 @@ fn with_conditions(on: Vec<Expr>, where_: Option<Expr>) -> Option<Expr> {
 /// The name a table is referred to by in its statement: its alias, else its own name.
 fn ref_name(t: &TableRef) -> Option<&str> {
     match t {
-        TableRef::Table { name, alias } => alias.as_deref().or(name.0.last().map(String::as_str)),
+        TableRef::Table { name, alias, .. } => {
+            alias.as_deref().or(name.0.last().map(String::as_str))
+        }
         _ => None,
     }
 }
@@ -1872,7 +1957,7 @@ fn update(u: sp::Update) -> R<Statement> {
     let mut on = Vec::new();
     let mut sources = flatten_inner(table, &mut on)?.into_iter();
     let (table, alias) = match sources.next() {
-        Some(TableRef::Table { name, alias }) => (name, alias),
+        Some(TableRef::Table { name, alias, .. }) => (name, alias),
         _ => return no("dml_target", "DML target is not a plain table"),
     };
     let joined: Vec<TableRef> = sources.collect();
@@ -1903,6 +1988,7 @@ fn update(u: sp::Update) -> R<Statement> {
         order_by: order_by.into_iter().map(order_item).collect::<R<_>>()?,
         limit: limit.map(expr).transpose()?,
         returning: returning(ret)?,
+        options: vec![],
     }))
 }
 
@@ -1951,7 +2037,7 @@ fn delete(d: sp::Delete) -> R<Statement> {
             return no("delete_target", "DELETE target is not a table of its FROM");
         };
         let (name, alias) = match sources.remove(at) {
-            TableRef::Table { name, alias } => (name, alias),
+            TableRef::Table { name, alias, .. } => (name, alias),
             _ => return no("dml_target", "DML target is not a plain table"),
         };
         return Ok(Statement::Delete(Delete {
@@ -1962,6 +2048,7 @@ fn delete(d: sp::Delete) -> R<Statement> {
             order_by: order_by.into_iter().map(order_item).collect::<R<_>>()?,
             limit: limit.map(expr).transpose()?,
             returning: returning(ret)?,
+            options: vec![],
         }));
     }
     if ts.len() != 1 {
@@ -1986,6 +2073,7 @@ fn delete(d: sp::Delete) -> R<Statement> {
         order_by: order_by.into_iter().map(order_item).collect::<R<_>>()?,
         limit: limit.map(expr).transpose()?,
         returning: returning(ret)?,
+        options: vec![],
     }))
 }
 
