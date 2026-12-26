@@ -60,7 +60,7 @@ use unisql_embed::{Query, Target};
 const Q: Query = unisql_macros::sql!(
     source = postgres,
     targets = [sqlite, mysql],
-    allow = [text_collation],
+    allow = [text_collation],   // needed for the mysql target; with only sqlite as a target, leave it out
     "SELECT id FROM users WHERE id = $1"
 );   // an item: put it at module level; the lines below go inside a function or a test
 let sqlite = Q.for_target(Target::Sqlite).unwrap();   // .sql, .param_order, .param_bindings
