@@ -6,7 +6,7 @@
 
 Write SQL in one dialect; get it back in another. Pronounced "unicycle".
 
-**Status: pre-release, published to crates.io** (all nine crates; the crates.io API read 2026-12-25 gives
+**Status: pre-release, published to crates.io** (all nine crates in the table below except `unisql-differential`; the crates.io API read 2026-12-25 gives
 0.36.2 as the latest for each of them). Pre-1.0: the second number is the breaking one, and `CHANGELOG.md` states what each
 version flips for a consumer. `cargo add unisql`. Rust 1.94 or later. Source: <https://github.com/ThinkersJournal/unisql>. The release work is
 recorded in `docs/PUBLISHING.md`.
@@ -46,10 +46,14 @@ instead. There is no best-effort mode. Naming an assumption looks like this:
 use unisql::{translate, Allowance, Options};
 let opts = Options::default().with(Allowance::TextCollation);   // prints as `text_collation`
 let t = translate("SELECT a FROM t WHERE a < $1", "postgres", "mysql", &opts).unwrap();
+// t.sql is "SELECT `a` FROM `t` WHERE `a` < ?". MySQL compares text by its collation, so this needs the
+// allowance; SQLite, the first example's target, does not. Without it you get the error and no text.
 ```
 
 At build time, with `cargo add unisql-macros unisql-embed`, the same translation is done by the compiler and the
-text is embedded (`docs/MACROS.md` has every argument):
+text is embedded; a statement a target refuses is a build error (`docs/MACROS.md` has every argument). The
+targets are named as above (`postgres`, `sqlite`, `mysql`, `mariadb`) and read back as `Target::Postgres`,
+`Sqlite`, `Mysql` and `Mariadb`:
 
 ```rust
 use unisql_embed::{Query, Target};
@@ -58,8 +62,9 @@ const Q: Query = unisql_macros::sql!(
     targets = [sqlite, mysql],
     allow = [text_collation],
     "SELECT id FROM users WHERE id = $1"
-);
+);   // an item: put it at module level; the lines below go inside a function or a test
 let sqlite = Q.for_target(Target::Sqlite).unwrap();   // .sql, .param_order, .param_bindings
+let mysql = Q.for_target(Target::Mysql).unwrap();
 ```
 
 - `docs/DESIGN.md`: scope, approach, tiers, decisions.
@@ -86,7 +91,7 @@ let sqlite = Q.for_target(Target::Sqlite).unwrap();   // .sql, .param_order, .pa
 
 Dialects today: sources and targets `postgres`, `sqlite`, `mysql`, `mariadb`. Nine directions are
 tested against real engines: postgres->sqlite, sqlite->postgres, postgres->mysql, postgres->mariadb,
-mysql->postgres, mysql->sqlite, mariadb->postgres, sqlite->mysql, sqlite->mariadb.
+mysql->postgres, mysql->sqlite, mariadb->postgres, sqlite->mysql, sqlite->mariadb. The other pairs are not tested against engines.
 Statement-level coverage of SQLite as a source (which of its statements translate, and which are not read at all) is measured in
 [`docs/SQLITE-STATEMENTS.md`](docs/SQLITE-STATEMENTS.md). PostgreSQL as a source is measured the same way in
 [`docs/POSTGRESQL-STATEMENTS.md`](docs/POSTGRESQL-STATEMENTS.md). MySQL as a source is in
