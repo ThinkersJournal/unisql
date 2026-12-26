@@ -66,8 +66,8 @@ third (05:47Z), the last with a tightened anchor after two earlier ones matched 
 not counted).
 
 **Not covered.** Of the 28 listed mutants (first entry), those on the conditions above have a case. The `json_path`
-and `settings` conditions have none reachable: `SETTINGS` after a function is a syntax error to the parser, and no
-statement we read reaches `json_path`. They stay unscored; the earlier "no mutant on the `FROM ONLY` refusal" note
+and `settings` conditions have none reachable: `SETTINGS` after a function is a syntax error to the parser, and none
+of my cases reach `json_path`. They stay unscored; the earlier "no mutant on the `FROM ONLY` refusal" note
 still holds.
 
 ## Source files with no run
