@@ -7,9 +7,9 @@
 Write SQL in one dialect; get it back in another. Pronounced "unicycle".
 
 **Status: pre-release, published to crates.io** (all nine crates in the table below except `unisql-differential`; the crates.io API read 2026-12-25 gives
-0.36.2 as the latest for each of them). Pre-1.0: the second number is the breaking one, and `CHANGELOG.md` states what each
+0.36.2 as the latest for each of them). Pre-1.0: the second number is the breaking one, and [`CHANGELOG.md`](https://github.com/ThinkersJournal/unisql/blob/main/CHANGELOG.md) states what each
 version flips for a consumer. `cargo add unisql`. Rust 1.94 or later. Source: <https://github.com/ThinkersJournal/unisql>. The release work is
-recorded in `docs/PUBLISHING.md`.
+recorded in [`docs/PUBLISHING.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/PUBLISHING.md).
 
 At run time (the snippets in this file belong inside a function or a test):
 
@@ -32,7 +32,7 @@ assert!(a.constructs.contains("cast.to_uuid"));     // the leaf ids the matrix f
 assert!(a.refused.contains("cast.to_uuid"));        // this form is refused by some target
 ```
 
-`constructs` come from the IR (the intermediate representation a statement is read into; `docs/DESIGN.md`) alone; `refused` is the set of leaf ids some registered target refuses,
+`constructs` come from the IR (the intermediate representation a statement is read into; [`docs/DESIGN.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/DESIGN.md)) alone; `refused` is the set of leaf ids some registered target refuses,
 with every allowance granted (each is also in `constructs`). A target stops at its first refusal, so a statement with
 two refused forms reports one per target. `unreadable` names a construct outside the IR.
 
@@ -52,7 +52,7 @@ let t = translate("SELECT a FROM t WHERE a < $1", "postgres", "mysql", &opts).un
 ```
 
 At build time, with `cargo add unisql-macros unisql-embed`, the same translation is done by the compiler and the
-text is embedded; a statement a target refuses is a build error (`docs/MACROS.md` has every argument). The
+text is embedded; a statement a target refuses is a build error ([`docs/MACROS.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/MACROS.md) has every argument). The
 targets are named as above (`postgres`, `sqlite`, `mysql`, `mariadb`) and read back as `Target::Postgres`,
 `Sqlite`, `Mysql` and `Mariadb`:
 
@@ -68,12 +68,12 @@ let sqlite = Q.for_target(Target::Sqlite).unwrap();   // .sql, .param_order, .pa
 let mysql = Q.for_target(Target::Mysql).unwrap();
 ```
 
-- `docs/DESIGN.md`: scope, approach, tiers, decisions.
-- `docs/MEASUREMENT.md`: how much of three real codebases' SQL translates (rule-table counts).
-- `docs/DIFFERENTIAL-postgres-sqlite.txt`: the latest differential run against real engines.
-- `docs/LICENCES.md`: licences of the projects we learn from, read from their files.
-- `docs/PUBLISHING.md`: the publish checklist and its findings.
-- `ROADMAP.md` and `CHANGELOG.md`: what is next, and what each version changed.
+- [`docs/DESIGN.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/DESIGN.md): scope, approach, tiers, decisions.
+- [`docs/MEASUREMENT.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/MEASUREMENT.md): how much of three real codebases' SQL translates (rule-table counts).
+- [`docs/DIFFERENTIAL-postgres-sqlite.txt`](https://github.com/ThinkersJournal/unisql/blob/main/docs/DIFFERENTIAL-postgres-sqlite.txt): the latest differential run against real engines.
+- [`docs/LICENCES.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/LICENCES.md): licences of the projects we learn from, read from their files.
+- [`docs/PUBLISHING.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/PUBLISHING.md): the publish checklist and its findings.
+- [`ROADMAP.md`](https://github.com/ThinkersJournal/unisql/blob/main/ROADMAP.md) and [`CHANGELOG.md`](https://github.com/ThinkersJournal/unisql/blob/main/CHANGELOG.md): what is next, and what each version changed.
 
 ## Layout
 
@@ -85,9 +85,9 @@ let mysql = Q.for_target(Target::Mysql).unwrap();
 | `unisql-dialect-postgres` | PostgreSQL reader and target (+ `matrix-postgres-from-*.tsv`) |
 | `unisql-dialect-sqlite` | SQLite reader and target (+ `matrix-sqlite-from-*.tsv`) |
 | `unisql-dialect-mysql` | MySQL and MariaDB reader and target (+ `matrix-{mysql,mariadb}-from-*.tsv`) |
-| `unisql-macro-core` | the checks and translation behind the compile-time macros (`docs/MACROS.md`) |
+| `unisql-macro-core` | the checks and translation behind the compile-time macros ([`docs/MACROS.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/MACROS.md)) |
 | `unisql-embed` | what the macros expand to: per-target SQL as `&'static` data, no dependencies |
-| `unisql-macros` | `sql!`: check and translate a literal statement for named targets at build time (`docs/MACROS.md`) |
+| `unisql-macros` | `sql!`: check and translate a literal statement for named targets at build time ([`docs/MACROS.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/MACROS.md)) |
 | `unisql-differential` | tests that run the real engines and compare results; corpus runner |
 
 Dialects today: sources and targets `postgres`, `sqlite`, `mysql`, `mariadb`. Nine directions are
@@ -112,7 +112,7 @@ is a **leaf id** and a fact a test established:
 - No row means untested, which is off. `config` is what the fixture engines ran under and ends
   `schema=none`: every row is computed from syntax alone, without a caller `Schema`.
 
-`docs/LEAF-CONTRACTS.tsv` holds each leaf's written contract (a test checks that every leaf in a
+[`docs/LEAF-CONTRACTS.tsv`](https://github.com/ThinkersJournal/unisql/blob/main/docs/LEAF-CONTRACTS.tsv) holds each leaf's written contract (a test checks that every leaf in a
 matrix file has one). `unisql::analyse` returns the same ids a statement needs, including the
 partial forms (`cast.to_uuid`, `upsert.no_conflict_key`, `returning.update`, `trim.multi_char`,
 `fn:<agg>.order_by`, `distinct_on.star_projection`), so a gate that looks only at `constructs`
@@ -150,4 +150,4 @@ last run used (the commands above name tags; the digests are the images that run
 
 `MIT OR Apache-2.0` for the code. The logo in `assets/` is "Unicycle" by GDJ from
 [Openclipart](https://openclipart.org/detail/221146/unicycle) (public domain per the site; see
-`docs/LICENCES.md`).
+[`docs/LICENCES.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/LICENCES.md)).
