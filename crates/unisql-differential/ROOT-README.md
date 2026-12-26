@@ -52,7 +52,7 @@ let t = translate("SELECT a FROM t WHERE a < $1", "postgres", "mysql", &opts).un
 ```
 
 At build time, with `cargo add unisql-macros unisql-embed`, the same translation is done by the compiler and the
-text is embedded; a statement a target refuses is a build error ([`docs/MACROS.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/MACROS.md) has every argument). The
+text is embedded; a statement a target refuses, or gives only under an assumption you have not named, is a build error ([`docs/MACROS.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/MACROS.md) has every argument). The
 targets are named as above (`postgres`, `sqlite`, `mysql`, `mariadb`) and read back as `Target::Postgres`,
 `Sqlite`, `Mysql` and `Mariadb`:
 
