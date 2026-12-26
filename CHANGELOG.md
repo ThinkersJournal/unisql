@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased
+## 0.37.1 - 2026-12-26 (allocated by pm-assist; tests and docs only)
 
 - Tests and docs only; no behaviour change. New tests: the refusals of `BY NAME`, `ON CLUSTER` and `STRICT, WITHOUT ROWID` and the `SETTINGS` syntax error (`refused_syntax.rs`); the matrix row rules, the README engine digests against CI, and the unreachable-engine failure (`unisql-differential`); the embedded `Binding` against `unisql::ParamBinding` and the schema-file dependency (`unisql-macros`).
 - README: the published version, nine tested directions and SQLite 3.54.1 now read as measured. New `docs/README-CLAIMS-CENSUS.md` and `docs/CLAIMS.md` map each claim to a test by name or mark it untested.
