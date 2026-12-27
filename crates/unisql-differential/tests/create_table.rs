@@ -187,6 +187,26 @@ const CASES: &[Case] = &[
         ],
         targets: &["mysql", "sqlite"],
     },
+    // `jsonb` takes the same documents as `json` on these probes; what differs (`\u0000`, a lone surrogate on
+    // SQLite, what is stored) is measured in `jsonb_columns.rs`.
+    Case {
+        ddl: "CREATE TABLE ct_jsonb (j jsonb)",
+        probes: &[
+            "INSERT INTO @ VALUES ('{\"a\": [1, 2.5e+2, null]}')",
+            "INSERT INTO @ VALUES ('{\"b\":1,\"a\":2,\"a\":3, \"c\" : 1.50}')",
+            "INSERT INTO @ VALUES (' true ')",
+            "INSERT INTO @ VALUES ('\"x\"')",
+            "INSERT INTO @ VALUES ('01')",
+            "INSERT INTO @ VALUES ('1.')",
+            "INSERT INTO @ VALUES ('[1,]')",
+            "INSERT INTO @ VALUES ('{a:1}')",
+            "INSERT INTO @ VALUES ('')",
+            "INSERT INTO @ VALUES ('1 2')",
+            "INSERT INTO @ VALUES ('NaN')",
+            "INSERT INTO @ VALUES (NULL)",
+        ],
+        targets: &["mysql", "sqlite"],
+    },
     // The parent `ct_parent` is created from `PARENT` first.
     Case {
         ddl: "CREATE TABLE ct_child (id integer PRIMARY KEY, p integer REFERENCES ct_parent (id), a varchar(3), b bytea CHECK (octet_length(b) <= 2), FOREIGN KEY (a, b) REFERENCES ct_parent (a, b))",
@@ -253,6 +273,7 @@ fn create_table_behaves_alike() {
     opts.allow.insert(Allowance::UuidLowercaseTextOnly);
     opts.allow.insert(Allowance::DateTimeCanonicalTextOnly);
     opts.allow.insert(Allowance::JsonInputLimitsDiffer);
+    opts.allow.insert(Allowance::JsonbStoredAsWritten);
     lite.execute_batch("PRAGMA foreign_keys = ON")
         .expect("pragma");
     // Parents of `ct_child`, left in place for the whole run (child dropped first on a rerun).
@@ -641,7 +662,6 @@ fn create_table_refuses_what_it_does_not_keep() {
         "CREATE TABLE t (a integer, FOREIGN KEY (a) REFERENCES u (id) MATCH FULL)",
         "CREATE TABLE t (a integer, FOREIGN KEY (b) REFERENCES u (id))",
         "CREATE TABLE t (a timestamptz)",
-        "CREATE TABLE t (a jsonb)",
         "CREATE TABLE t (a json PRIMARY KEY)",
         "CREATE TABLE t (a json UNIQUE)",
         "CREATE TABLE t (a json DEFAULT '1')",
@@ -666,6 +686,39 @@ fn create_table_refuses_what_it_does_not_keep() {
     json.allow.insert(Allowance::JsonInputLimitsDiffer);
     // MariaDB's `JSON_VALID` accepts text that is not JSON.
     assert!(translate("CREATE TABLE t (a json)", "postgres", "mariadb", &json).is_err());
+    // `jsonb` is kept as written, so it needs its own allowance besides the one `json` needs; MariaDB is refused
+    // as for `json`, and a `jsonb` key or default is refused as for `json`.
+    let mut jsonb = json.clone();
+    jsonb.allow.insert(Allowance::JsonbStoredAsWritten);
+    for target in ["mysql", "sqlite"] {
+        let sql = "CREATE TABLE t (a jsonb)";
+        assert!(
+            translate(sql, "postgres", target, &json).is_err(),
+            "{target}: needs jsonb_stored_as_written"
+        );
+        let err = translate(sql, "postgres", target, &Options::default())
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("json_input_limits_differ") || err.contains("jsonb_stored_as_written"),
+            "{target}: {err}"
+        );
+        assert!(
+            translate(sql, "postgres", target, &jsonb).is_ok(),
+            "{target}"
+        );
+        for refused in [
+            "CREATE TABLE t (a jsonb PRIMARY KEY)",
+            "CREATE TABLE t (a jsonb UNIQUE)",
+            "CREATE TABLE t (a jsonb DEFAULT '1')",
+        ] {
+            assert!(
+                translate(refused, "postgres", target, &jsonb).is_err(),
+                "{target}: {refused}"
+            );
+        }
+    }
+    assert!(translate("CREATE TABLE t (a jsonb)", "postgres", "mariadb", &jsonb).is_err());
     assert!(
         translate(
             "CREATE TABLE t (a integer)",
