@@ -7,7 +7,8 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 - Docs: `docs/DESIGN.md` names the `sqlparser` and SQLite versions it was written and checked against and the versions now in use (0.64 and 3.54.1).
 - Docs: the earlier wording of `docs/DESIGN.md` ("Engines in CI: PostgreSQL, MySQL and MariaDB as service containers") was incorrect; it now says the engines are started by digest with `docker run` in `.github/workflows/ci.yml`.
 - Docs: the earlier wording of `docs/DESIGN.md` ("`unisql-core` crate with no dialect-specific text in it") was incorrect; it now says the core holds no dialect's reader or writer and does name the dialects in places.
-- Docs: the earlier wording of `docs/DESIGN.md` ("`unisql` re-exports a set behind cargo features (`postgres`, `sqlite`, `mysql`, ...). Third parties can add a dialect without a PR to this repo") was incorrect; it now says `unisql` depends on the dialect crates, chooses one by name in a `match`, has only the `serde` feature, and that adding a dialect is a change to `unisql`.
+- Docs: the earlier wording of `docs/DESIGN.md` ("`unisql` re-exports a set behind cargo features (`postgres`, `sqlite`, `mysql`, ...)") was incorrect; it now says `unisql` depends on the dialect crates, chooses one by name in a `match`, and has only the `serde` feature.
+- Docs: the earlier wording of `docs/DESIGN.md` ("Third parties can add a dialect without a PR to this repo") was incorrect; it now says adding a dialect is a change to `unisql`.
 
 ## 0.38.0 - 2026-12-27 (allocated by pm-assist; **Breaking**: public fields on SQL tree types)
 
