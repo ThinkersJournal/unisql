@@ -187,6 +187,27 @@ const CASES: &[Case] = &[
         ],
         targets: &["mysql", "sqlite"],
     },
+    // `jsonb` takes the same documents as `json` here (it also refuses a lone surrogate); what it
+    // stores differently is in `jsonb_is_stored_as_written_not_normalized`.
+    Case {
+        ddl: "CREATE TABLE ct_jsonb (j jsonb)",
+        probes: &[
+            "INSERT INTO @ VALUES ('{\"a\": [1, 2.5e+2, null]}')",
+            "INSERT INTO @ VALUES ('{\"b\":1,\"a\":2,\"a\":3, \"c\" : 1.50}')",
+            "INSERT INTO @ VALUES (' true ')",
+            "INSERT INTO @ VALUES ('\"x\"')",
+            "INSERT INTO @ VALUES ('01')",
+            "INSERT INTO @ VALUES ('1.')",
+            "INSERT INTO @ VALUES ('[1,]')",
+            "INSERT INTO @ VALUES ('{a:1}')",
+            "INSERT INTO @ VALUES ('')",
+            "INSERT INTO @ VALUES ('1 2')",
+            "INSERT INTO @ VALUES ('NaN')",
+            "INSERT INTO @ VALUES ('\"\\ud800\"')",
+            "INSERT INTO @ VALUES (NULL)",
+        ],
+        targets: &["mysql", "sqlite"],
+    },
     // The parent `ct_parent` is created from `PARENT` first.
     Case {
         ddl: "CREATE TABLE ct_child (id integer PRIMARY KEY, p integer REFERENCES ct_parent (id), a varchar(3), b bytea CHECK (octet_length(b) <= 2), FOREIGN KEY (a, b) REFERENCES ct_parent (a, b))",
