@@ -56,8 +56,9 @@ let t = translate("SELECT a FROM t WHERE a < $1", "postgres", "mysql", &opts).un
 `CREATE TABLE` is translated for a stated subset of column types: from PostgreSQL to MySQL, MariaDB and SQLite, and from
 SQLite, MySQL and MariaDB to PostgreSQL. It has no rows in the matrix files; `CHANGELOG.md` says per version what each type
 needs, and `crates/unisql-differential/tests/create_table.rs` runs it on the real engines. For example `json` and `jsonb` go to
-MySQL and SQLite as text checked as JSON, behind two allowances (`jsonb` is kept as written, not normalized); MariaDB, a key
-and a default on them are refused.
+MySQL and SQLite as text checked as JSON, behind two allowances (`json_input_limits_differ` and, for `jsonb`,
+`jsonb_stored_as_written`: `jsonb` is kept as written, not normalized). These are refused: those columns on MariaDB, and a key
+or a default on such a column.
 
 At build time, with `cargo add unisql-macros unisql-embed`, the same translation is done by the compiler and the
 text is embedded; a statement a target refuses, or gives only under an assumption you have not named, is a build error ([`docs/MACROS.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/MACROS.md) has every argument). The
