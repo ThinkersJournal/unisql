@@ -29,15 +29,17 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
     };
     let mut parts = Vec::new();
     for c in &t.columns {
-        if c.ty == SqlType::Json && t.is_key_column(&c.name) {
+        if matches!(c.ty, SqlType::Json | SqlType::Jsonb) && t.is_key_column(&c.name) {
             return Err(ctx.refuse(
                 "create_table.json_key",
                 "the source type has no equality, so it cannot be a key",
                 &[],
             ));
         }
-        let long = matches!(c.ty, SqlType::Text | SqlType::Varchar(None) | SqlType::Json)
-            || (c.ty == SqlType::Bytes && c.max_bytes.is_none());
+        let long = matches!(
+            c.ty,
+            SqlType::Text | SqlType::Varchar(None) | SqlType::Json | SqlType::Jsonb
+        ) || (c.ty == SqlType::Bytes && c.max_bytes.is_none());
         let referencing = t.foreign_keys.iter().any(|f| f.columns.contains(&c.name));
         if long && (t.is_key_column(&c.name) || referencing || c.default.is_some()) {
             return Err(ctx.refuse(
@@ -62,6 +64,21 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
                     Tier::Conditional,
                     "-> text checked as JSON; some very deep or unusual documents are rejected",
                     Some(Allowance::JsonInputLimitsDiffer),
+                )?;
+                format!("LONGTEXT {text}")
+            }
+            SqlType::Jsonb if m.flavor == Flavor::MySql => {
+                ctx.note(
+                    "create_table.json",
+                    Tier::Conditional,
+                    "-> text checked as JSON; some very deep or unusual documents are rejected",
+                    Some(Allowance::JsonInputLimitsDiffer),
+                )?;
+                ctx.note(
+                    "create_table.jsonb",
+                    Tier::Conditional,
+                    "-> text checked as JSON, kept as written: PostgreSQL normalizes jsonb on store and refuses \\u0000",
+                    Some(Allowance::JsonbStoredAsWritten),
                 )?;
                 format!("LONGTEXT {text}")
             }
@@ -167,7 +184,7 @@ pub(super) fn create_table(m: &Mysql, t: &CreateTable, ctx: &mut Ctx) -> R<Strin
                 " CHECK (YEAR({q}) > 0 AND MONTH({q}) > 0 AND DAYOFMONTH({q}) > 0)"
             ));
         }
-        if c.ty == SqlType::Json {
+        if matches!(c.ty, SqlType::Json | SqlType::Jsonb) {
             ctx.note(
                 "create_table.check",
                 Tier::Emulated,

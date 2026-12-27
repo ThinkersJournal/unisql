@@ -2,6 +2,10 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## Unreleased
+
+- PostgreSQL `jsonb` columns in `CREATE TABLE` translate to MySQL and SQLite as text checked as JSON, behind the allowances `json_input_limits_differ` and the new `jsonb_stored_as_written`: the target keeps the document as written, where PostgreSQL normalizes it on store (keys sorted, the last duplicate key kept, spacing dropped) and refuses `\u0000` (and a lone surrogate, which SQLite accepts). MariaDB is still refused, as for `json`. A `jsonb` key or default is refused.
+
 ## 0.38.0 - 2026-12-27 (allocated by pm-assist; **Breaking**: public fields on SQL tree types)
 
 - **Breaking:** the same dialect in and out now returns the statement unchanged, including index and priority hints. `unisql-core` SQL-tree types gain public fields (`Select::modifiers`, `TableRef::Table::index_hints`, `TableRef::Join::straight`, `options` on `Insert`, `Update` and `Delete`).

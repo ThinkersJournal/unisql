@@ -12,6 +12,7 @@ const WRITTEN: &str = r#"{"b":1,"a":2,"a":3, "c" : 1.50}"#;
 fn opts() -> Options {
     let mut o = Options::default();
     o.allow.insert(Allowance::JsonInputLimitsDiffer);
+    o.allow.insert(Allowance::JsonbStoredAsWritten);
     o
 }
 
@@ -48,16 +49,36 @@ fn check(target: &str, mut e: Engines) {
         vec![r#"{"a": 3, "b": 1, "c": 1.50}"#.to_string()],
         "PostgreSQL normalizes: sorted keys, the last duplicate, spacing"
     );
-    let nul = "INSERT INTO jb VALUES ('\"\\u0000\"')";
+    // The document `"\u0000"` (and, below, a lone surrogate). MySQL reads a backslash in a string literal as an
+    // escape, so the statement for it doubles the backslash; PostgreSQL and SQLite take the text as written.
+    let doc = |esc: &str| format!("INSERT INTO jb VALUES ('\"{esc}u0000\"')");
+    let lone = |esc: &str| format!("INSERT INTO jb VALUES ('\"{esc}ud800\"')");
+    let (here, backslash) = if target == "sqlite" {
+        ("sqlite", "\\")
+    } else {
+        ("mysql", "\\\\")
+    };
+    let run = |e: &mut Engines, sql: &str| match here {
+        "sqlite" => e.run_sqlite(sql, &[], None),
+        _ => e.run_mysql(sql, &[], None),
+    };
     assert!(
-        e.run_pg(nul, &[], None).is_err(),
+        e.run_pg(&doc("\\"), &[], None).is_err(),
         "PostgreSQL jsonb refuses \\u0000"
     );
-    let run = match target {
-        "sqlite" => e.run_sqlite(nul, &[], None),
-        _ => e.run_mysql(nul, &[], None),
-    };
-    assert!(run.is_ok(), "{target} accepts \\u0000: {run:?}");
+    let nul = run(&mut e, &doc(backslash));
+    assert!(nul.is_ok(), "{target} accepts \\u0000: {nul:?}");
+    assert!(
+        e.run_pg(&lone("\\"), &[], None).is_err(),
+        "PostgreSQL jsonb refuses a lone surrogate"
+    );
+    let surrogate = run(&mut e, &lone(backslash));
+    // SQLite's `json_valid` accepts a lone surrogate; MySQL's refuses it, as PostgreSQL does.
+    assert_eq!(
+        surrogate.is_ok(),
+        target == "sqlite",
+        "{target} and a lone surrogate: {surrogate:?}"
+    );
 }
 
 fn open(target: &str) -> Engines {
