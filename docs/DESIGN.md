@@ -70,7 +70,7 @@ argument, not a global.
                           target emitter ─► SQL text + parameter order + report
 ```
 
-1. **Parse with an existing parser; do not write one.** `sqlparser` 0.63.0 (Apache-2.0, crates.io
+1. **Parse with an existing parser; do not write one.** `sqlparser` 0.63.0 when this was written, 0.64 now (Apache-2.0, crates.io
    2026-09-13) names sixteen dialect structs (AnsiDialect, BigQueryDialect, ClickHouseDialect,
    DatabricksDialect, DuckDbDialect, GenericDialect, HiveDialect, MsSqlDialect, MySqlDialect,
    OracleDialect, PostgreSqlDialect, RedshiftSqlDialect, SQLiteDialect, SnowflakeDialect,
@@ -96,7 +96,7 @@ argument, not a global.
    - *Differential against real engines:* run the source statement on a source-dialect engine and
      the translated statement on the target engine over the same fixture data and compare result
      sets, ordering and error class. This is the only layer that tests *meaning*. Engines in CI:
-     PostgreSQL, MySQL and MariaDB as service containers, SQLite in-process.
+     PostgreSQL, MySQL and MariaDB started by digest with `docker run` in `.github/workflows/ci.yml`, SQLite in-process.
    - *Refusal tests:* for every construct classified untranslatable (section 3), a test that the
      error is raised, carries the reason, and that no SQL text is produced. A suite of passing
      translations satisfies half the testing rule; this layer is the half that gets skipped.
@@ -110,7 +110,7 @@ argument, not a global.
 Decided: SQL dialect support is modular so that adding a dialect is simple-ish. Design consequences:
 
 1. **The core knows no dialect.** The IR, the need/capability vocabulary, the tiers, the report and the
-   refusal rule live in a `unisql-core` crate with no dialect-specific text in it.
+   refusal rule live in a `unisql-core` crate that holds no dialect's reader or writer (those live in the dialect crates); it does name the dialects in places, for example `target.rs`.
 2. **A dialect is one unit that supplies up to four independent parts**, each optional so a dialect can
    be target-only or source-only at first:
    | Part | What it supplies | Test it must pass |
@@ -124,9 +124,9 @@ Decided: SQL dialect support is modular so that adding a dialect is simple-ish. 
    structure of one generator class per dialect with override tables is the model; its licence
    step in section 4 applies before anything is borrowed). Rust is needed only for a rewrite that is
    structural or for a reader that needs a hand-written parser.
-4. **Registration is by crate and feature, not by editing the core.** A dialect crate (`unisql-dialect-*`)
-   exposes one registration entry point; `unisql` re-exports a set behind cargo features
-   (`postgres`, `sqlite`, `mysql`, ...). Third parties can add a dialect without a PR to this repo.
+4. **A dialect is a crate** (`unisql-dialect-*`) that supplies a reader and a `Target`. `unisql` depends on the
+   `postgres`, `sqlite` and `mysql` crates (MySQL and MariaDB share one) and picks one by name in a `match` in
+   `crates/unisql/src/lib.rs`; its only cargo feature is `serde`. Adding a dialect today is a change to `unisql`.
    Dialects may **inherit** (MariaDB over MySQL, Redshift over Postgres) as a table of overrides on a
    parent, with the parent's tests re-run against the child.
 5. **A dialect is declared with a version range.** The capability table is keyed by engine version, so
@@ -192,7 +192,7 @@ relaxing it is per-construct and named.
 
 | Area | Examples | Tier, Postgres to SQLite | Why |
 |---|---|---|---|
-| Core DML | `SELECT`/`INSERT`/`UPDATE`/`DELETE`, joins, `GROUP BY`, `LIMIT/OFFSET`, `RETURNING` | Exact (`RETURNING`: leaves `returning`, `returning.update` native, run on SQLite 3.53.2; the 3.35 floor is not run) | |
+| Core DML | `SELECT`/`INSERT`/`UPDATE`/`DELETE`, joins, `GROUP BY`, `LIMIT/OFFSET`, `RETURNING` | Exact (`RETURNING`: leaves `returning`, `returning.update` native, run on SQLite 3.53.2 when checked, 3.54.1 now; the 3.35 floor is not run) | |
 | Upsert | `ON CONFLICT … DO UPDATE` | Exact, `… WHERE` form too (leaves `upsert`, `upsert_where` native, SQLite 3.53.2) | sea-query shows upsert is dialect-rendered: `ON DUPLICATE KEY UPDATE` on MySQL (fetch-tool rendering) |
 | Placeholders, quoting | `$1`, `"ident"` vs `` `ident` `` vs `[ident]` | Exact | mechanical |
 | Boolean, concat, casts | `true`, `||`, `::int` | `\|\|` native (`concat`); `true` and `::int` Conditional (allowances `boolean_as_integer`, `lenient_cast`) | rewritten forms, per target |
@@ -235,7 +235,7 @@ README.
 
 | # | Project | What it is (as fetched) | What we take | What we do not | Licence |
 |---|---|---|---|---|---|
-| 1 | **sqlparser-rs** `sqlparser` 0.63.0 | Rust syntax parser with the sixteen dialects above, `VisitMut`, round-trip `Display`. Declines semantics. | The parser and AST, as a dependency (from crates.io). | Any emission for a different target (it does not claim it). | Apache-2.0 (crates.io API); compatible as a dependency of an `MIT OR Apache-2.0` crate; its notice travels with binaries. |
+| 1 | **sqlparser-rs** `sqlparser` 0.63.0 (0.64 now) | Rust syntax parser with the sixteen dialects above, `VisitMut`, round-trip `Display`. Declines semantics. | The parser and AST, as a dependency (from crates.io). | Any emission for a different target (it does not claim it). | Apache-2.0 (crates.io API); compatible as a dependency of an `MIT OR Apache-2.0` crate; its notice travels with binaries. |
 | 2 | **SQLGlot** (Python) | Parses to an AST and generates SQL, "over 30 dialects", 32 built-in listed; a transpiler "not a validator"; strict mode raises `UnsupportedError`. | Design: transpile as `read=`/`write=`, explicit dialects both sides, per-dialect generator tables as the *structure* of the work, the strict-mode idea as our default. | Python code; its best-effort default. | **MIT**, "Copyright (c) 2026 Toby Mao", byte-read at `5b949bd6` (docs/LICENCES.md). Derivation permitted; keep the notice with derived portions. `tests/fixtures/jsonpath` is separate BSD-2. |
 | 3 | **sea-query** 1.0.2 | Rust query *builder* (not a parser): fluent AST rendered by `MysqlQueryBuilder`/`PostgresQueryBuilder`/`SqliteQueryBuilder`; `build()` returns SQL plus bound values. No documented unsupported-feature detection. | The per-backend rendering split and the quoting/placeholder conventions as a **reference for our emitters**. Evaluate using it *as* the emitter (D4). | Its construction API (we have text input). | `MIT OR Apache-2.0` (crates.io API, README). MSRV 1.88.0. |
 | 4 | **jOOQ** (Java) | Models dialects as an enum; marks each API with `@Support` listing native dialects and noting emulation; has a SQL-to-SQL translating parser (named only in link text on the page fetched). | The `@Support`-style idea: **each construct carries the list of targets that give it natively and which emulate it**, which is our matrix. Credit the idea. | Java code and its dialect list. | **Apache-2.0** by notice, with a commercial alternative "for commercial database integrations"; byte-read at `e450fb50` (docs/LICENCES.md). Open-repo content derivable with notices; which dialects are open is not established. |
@@ -452,7 +452,7 @@ invocation.
   (section 4 gap). Only six projects were read, at README level.
 - jOOQ's translating parser's actual behaviour (the page named it only in link text).
 - Whether each cell in 3.1 holds on SQLite *at the minimum version we would require*. Checked
-  2026-10-25 against the matrix files (SQLite 3.53.2 only): upsert and `… WHERE`, `RETURNING`, `DISTINCT ON`,
+  2026-10-25 against the matrix files (SQLite 3.53.2 only at the time; 3.54.1 now): upsert and `… WHERE`, `RETURNING`, `DISTINCT ON`,
   `ILIKE`, row locks, concat, boolean and integer casts hold as the table now states. **Still not run:** older SQLite
   versions (the 3.35 `RETURNING` floor), and the rows with no leaf in the matrices (savepoints, isolation levels,
   advisory locks, type rows such as `INET`, DDL). The tiers for those remain a **proposal**.
