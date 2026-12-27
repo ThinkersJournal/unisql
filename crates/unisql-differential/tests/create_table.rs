@@ -644,6 +644,31 @@ fn create_table_from_mysql_behaves_alike() {
     }
 }
 
+/// MySQL and MariaDB cannot make `LONGTEXT` or `LONGBLOB` a key or give it a literal default, so a PostgreSQL
+/// `text` or `bytea` column that is one is refused, with every allowance granted (the refusal is not a missing
+/// allowance). Found by a mutation run: `||` to `&&` in the `long` test of the MySQL `create_table` survived.
+#[test]
+fn mysql_refuses_a_long_column_as_a_key_or_with_a_default() {
+    let mut all = Options::default();
+    for a in Allowance::ALL {
+        all.allow.insert(*a);
+    }
+    for target in ["mysql", "mariadb"] {
+        for sql in [
+            "CREATE TABLE t (a text PRIMARY KEY)",
+            "CREATE TABLE t (a text UNIQUE)",
+            "CREATE TABLE t (a text DEFAULT 'x')",
+            "CREATE TABLE t (a bytea PRIMARY KEY)",
+        ] {
+            let err = translate(sql, "postgres", target, &all).unwrap_err();
+            assert!(
+                format!("{err:?}").contains("create_table.long_column_key_or_default"),
+                "{target}: {sql}: {err:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn create_table_refuses_what_it_does_not_keep() {
     for sql in [
