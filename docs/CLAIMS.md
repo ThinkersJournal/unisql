@@ -81,10 +81,22 @@ observation and says so. MEASUREMENT.md states what it does not establish (its l
 
 ## Crate READMEs (`crates/*/README.md`)
 
-Short descriptions. `unisql-sqlx` and `unisql-diesel` READMEs describe adapters with tests of their own
-(`crates/unisql-sqlx/tests/sqlite.rs`, `crates/unisql-differential/tests/sqlx_postgres.rs`,
-`crates/unisql-diesel/tests/{postgres,sqlite}.rs`); the other READMEs are one-paragraph roles. Read, not
-mapped sentence by sentence: UNTESTED.
+Each README was read sentence by sentence and each checkable sentence was checked against `origin/main` at
+`5481637` by `grep`, `ls` and reading the file. **These are reads, not test runs.** None was contradicted.
+
+| README sentence | At 5481637 | Held by |
+|---|---|---|
+| `unisql`: the `translate` example gives `SELECT "id" FROM "users" WHERE "id" = ?1` | The README is the crate's rustdoc (`crates/unisql/src/lib.rs` line 21, `include_str!("../README.md")`) | The `unisql` doctest of that README block |
+| `unisql`: `translate`, `analyse`, `analyse_with`, `schema_from_ddl`, `Options::with_schema` exist | `lib.rs` lines 110, 197, 204; `unisql-core/src/report.rs` line 356 | Compiles; no test of the sentence |
+| `unisql`: "PostgreSQL, SQLite, MySQL and MariaDB, any pair" | `dialects()` names the four; the differential suites cover the pairs in `docs/DIFFERENTIAL-*.txt` (nine directions; the README states that) | the matrix files and run logs; `any pair` is not one test |
+| `unisql`: "there is no best-effort mode" | Refusals are errors (`Result`) | `leaf_contracts.rs`, `refused_syntax.rs`, `create_table_refuses_what_it_does_not_keep` |
+| `unisql-embed`: "No dependencies, `no_std`" | `#![no_std]` at `src/lib.rs` line 6; no `[dependencies]` entries | The macro crate's tests build against it |
+| `unisql-macros`: the `sql!` example | The same invocation form (`allow = [upsert_any_unique_key]`) is in `crates/unisql-macros/tests/expand.rs` line 14 | `expand.rs`; the README block itself is not compiled |
+| `unisql-macros`: an untranslatable statement, a syntax error or a skipped `$n` is a compile error | See the MACROS.md rows above | `ui/fail_refused`, `fail_syntax`, `fail_placeholder_gap` |
+| `unisql-sqlx`: SQLite (`translate`) and PostgreSQL (`postgres::translate`), not published | `pub mod postgres;` in `src/lib.rs`; `publish = false` | `unisql-sqlx/tests/sqlite.rs`, `unisql-differential/tests/sqlx_postgres.rs` |
+| `unisql-sqlx`, `unisql-diesel`: `Statement::epoch_columns`, `json_columns`, `Value::Json` | `unisql-sqlx/src/lib.rs` lines 27, 74, 79; the Diesel crate has the same names | The adapter tests above and `crates/unisql-diesel/tests/{postgres,sqlite}.rs` |
+| `unisql-diesel`: "SQLite only so far, plus a `postgres` module"; "MySQL is not started"; not published | `diesel` features `sqlite`, `postgres_backend`, `std` only; `publish = false` | `unisql-diesel/tests/*.rs` |
+| `unisql-core`, `unisql-dialect-*`, `unisql-sqlparser-adapter`, `unisql-macro-core`: one-line roles; "depend on the `unisql` crate, not on this one" | A statement of intent | UNTESTED; nothing fails if a consumer depends on them |
 
 ## Dated measurements and readings, and how to re-read each
 
