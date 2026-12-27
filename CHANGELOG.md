@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased
+## 0.38.0 - 2026-12-27 (allocated by pm-assist; **Breaking**: public fields on SQL tree types)
 
 - **Breaking:** the same dialect in and out now returns the statement unchanged, including index and priority hints. `unisql-core` SQL-tree types gain public fields (`Select::modifiers`, `TableRef::Table::index_hints`, `TableRef::Join::straight`, `options` on `Insert`, `Update` and `Delete`).
 - In 0.36.0 to 0.36.2, MySQL to MySQL silently dropped index hints, STRAIGHT_JOIN, SQL_NO_CACHE and the LOW_PRIORITY and HIGH_PRIORITY keywords; this version keeps them. MariaDB to MariaDB behaves the same.
