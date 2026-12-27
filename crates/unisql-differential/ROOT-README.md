@@ -1,14 +1,17 @@
 <p align="center">
-  <img src="assets/Unicycle.svg" alt="UniSQL: a unicycle" width="140">
+  <img src="https://raw.githubusercontent.com/ThinkersJournal/unisql/main/assets/Unicycle.svg" alt="UniSQL: a unicycle" width="140">
 </p>
 
 # UniSQL
 
 Write SQL in one dialect; get it back in another. Pronounced "unicycle".
 
-**Status: pre-release, published to crates.io** (all nine crates; the crates.io API read 2026-12-25 gives
-0.36.2 as the latest for `unisql`, `unisql-macro-core`, `unisql-embed` and `unisql-macros`). Pre-1.0: the second number is the breaking one, and `CHANGELOG.md` states what each
-version flips for a consumer. `cargo add unisql`. The release work is recorded in `docs/PUBLISHING.md`.
+**Status: pre-release, published to crates.io** (all nine crates in the table below except `unisql-differential`; the crates.io API read 2026-12-25 gives
+0.36.2 as the latest for each of them). Pre-1.0: the second number is the breaking one, and [`CHANGELOG.md`](https://github.com/ThinkersJournal/unisql/blob/main/CHANGELOG.md) states what each
+version flips for a consumer. `cargo add unisql`. Rust 1.94 or later. Source: <https://github.com/ThinkersJournal/unisql>. The release work is
+recorded in [`docs/PUBLISHING.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/PUBLISHING.md).
+
+At run time (the snippets in this file belong inside a function or a test):
 
 ```rust
 use unisql::{translate, Options};
@@ -29,7 +32,7 @@ assert!(a.constructs.contains("cast.to_uuid"));     // the leaf ids the matrix f
 assert!(a.refused.contains("cast.to_uuid"));        // this form is refused by some target
 ```
 
-`constructs` come from the IR alone; `refused` is the set of leaf ids some registered target refuses,
+`constructs` come from the IR (the intermediate representation a statement is read into; [`docs/DESIGN.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/DESIGN.md)) alone; `refused` is the set of leaf ids some registered target refuses,
 with every allowance granted (each is also in `constructs`). A target stops at its first refusal, so a statement with
 two refused forms reports one per target. `unreadable` names a construct outside the IR.
 
@@ -37,14 +40,40 @@ What it does and does not promise, in one paragraph: a statement is translated o
 can give it the source's meaning. Where it is the same only under an assumption (text collation,
 `now()` as text, lenient casts), you must name that assumption in `Options`, or you get an error and
 **no text**. Where no equivalent exists, you get an error naming the construct and what to do
-instead. There is no best-effort mode.
+instead. There is no best-effort mode. Naming an assumption looks like this:
 
-- `docs/DESIGN.md`: scope, approach, tiers, decisions.
-- `docs/MEASUREMENT.md`: how much of three real codebases' SQL translates (rule-table counts).
-- `docs/DIFFERENTIAL-postgres-sqlite.txt`: the latest differential run against real engines.
-- `docs/LICENCES.md`: licences of the projects we learn from, read from their files.
-- `docs/PUBLISHING.md`: the publish checklist and its findings.
-- `ROADMAP.md` and `CHANGELOG.md`: what is next, and what each version changed.
+```rust
+use unisql::{translate, Allowance, Options};
+let opts = Options::default().with(Allowance::TextCollation);   // prints as `text_collation`
+let t = translate("SELECT a FROM t WHERE a < $1", "postgres", "mysql", &opts).unwrap();
+// t.sql is "SELECT `a` FROM `t` WHERE `a` < ?". MySQL compares text by its collation, so this needs the
+// allowance (naming it says your PostgreSQL uses the `C` locale and your MySQL `utf8mb4_bin`; see "Running the
+// differential tests" below); SQLite, the first example's target, does not. Without it you get the error and no text.
+```
+
+At build time, with `cargo add unisql-macros unisql-embed`, the same translation is done by the compiler and the
+text is embedded; a statement a target refuses, or gives only under an assumption you have not named, is a build error ([`docs/MACROS.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/MACROS.md) has every argument). The
+targets are named as above (`postgres`, `sqlite`, `mysql`, `mariadb`) and read back as `Target::Postgres`,
+`Sqlite`, `Mysql` and `Mariadb`:
+
+```rust
+use unisql_embed::{Query, Target};
+const Q: Query = unisql_macros::sql!(
+    source = postgres,
+    targets = [sqlite, mysql],
+    allow = [text_collation],   // needed for the mysql target; with only sqlite as a target, leave it out
+    "SELECT id FROM users WHERE id = $1"
+);   // an item: put it at module level; the lines below go inside a function or a test
+let sqlite = Q.for_target(Target::Sqlite).unwrap();   // .sql, .param_order, .param_bindings; `None` only for a target the call did not name
+let mysql = Q.for_target(Target::Mysql).unwrap();
+```
+
+- [`docs/DESIGN.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/DESIGN.md): scope, approach, tiers, decisions.
+- [`docs/MEASUREMENT.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/MEASUREMENT.md): how much of three real codebases' SQL translates (rule-table counts).
+- [`docs/DIFFERENTIAL-postgres-sqlite.txt`](https://github.com/ThinkersJournal/unisql/blob/main/docs/DIFFERENTIAL-postgres-sqlite.txt): the latest differential run against real engines.
+- [`docs/LICENCES.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/LICENCES.md): licences of the projects we learn from, read from their files.
+- [`docs/PUBLISHING.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/PUBLISHING.md): the publish checklist and its findings.
+- [`ROADMAP.md`](https://github.com/ThinkersJournal/unisql/blob/main/ROADMAP.md) and [`CHANGELOG.md`](https://github.com/ThinkersJournal/unisql/blob/main/CHANGELOG.md): what is next, and what each version changed.
 
 ## Layout
 
@@ -56,22 +85,22 @@ instead. There is no best-effort mode.
 | `unisql-dialect-postgres` | PostgreSQL reader and target (+ `matrix-postgres-from-*.tsv`) |
 | `unisql-dialect-sqlite` | SQLite reader and target (+ `matrix-sqlite-from-*.tsv`) |
 | `unisql-dialect-mysql` | MySQL and MariaDB reader and target (+ `matrix-{mysql,mariadb}-from-*.tsv`) |
-| `unisql-macro-core` | the checks and translation behind the compile-time macros (`docs/MACROS.md`) |
+| `unisql-macro-core` | the checks and translation behind the compile-time macros ([`docs/MACROS.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/MACROS.md)) |
 | `unisql-embed` | what the macros expand to: per-target SQL as `&'static` data, no dependencies |
-| `unisql-macros` | `sql!`: check and translate a literal statement for named targets at build time (`docs/MACROS.md`) |
+| `unisql-macros` | `sql!`: check and translate a literal statement for named targets at build time ([`docs/MACROS.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/MACROS.md)) |
 | `unisql-differential` | tests that run the real engines and compare results; corpus runner |
 
 Dialects today: sources and targets `postgres`, `sqlite`, `mysql`, `mariadb`. Nine directions are
 tested against real engines: postgres->sqlite, sqlite->postgres, postgres->mysql, postgres->mariadb,
-mysql->postgres, mysql->sqlite, mariadb->postgres, sqlite->mysql, sqlite->mariadb.
-Each dialect module ships matrix files in PersistAnt's row schema (`subject_kind, subject, backend,
+mysql->postgres, mysql->sqlite, mariadb->postgres, sqlite->mysql, sqlite->mariadb. The other pairs are not tested against engines.
+Statement-level coverage of SQLite as a source (which of its statements translate, and which are not read at all) is measured in
+[`docs/SQLITE-STATEMENTS.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/SQLITE-STATEMENTS.md). PostgreSQL as a source is measured the same way in
+[`docs/POSTGRESQL-STATEMENTS.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/POSTGRESQL-STATEMENTS.md). MySQL as a source is in
+[`docs/MYSQL-STATEMENTS.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/MYSQL-STATEMENTS.md).
+
+Each dialect module ships matrix files in the PersistAnt project's tab-separated row schema (`subject_kind, subject, backend,
 version, config, enabled, reason, metadata, note, from`), generated by its differential suites. A row
 is a **leaf id** and a fact a test established:
-
-Statement-level coverage of SQLite as a source (which of its statements translate, and which are not read at all) is measured in
-[`docs/SQLITE-STATEMENTS.md`](docs/SQLITE-STATEMENTS.md). PostgreSQL as a source is measured the same way in
-[`docs/POSTGRESQL-STATEMENTS.md`](docs/POSTGRESQL-STATEMENTS.md). MySQL as a source is in
-[`docs/MYSQL-STATEMENTS.md`](docs/MYSQL-STATEMENTS.md).
 
 - `enabled=yes`: the leaf translated and matched the real engines (`tier=native|emulated` in
   `metadata`). A divergence a caller may accept is its own leaf `<construct>.<allowance>`
@@ -83,7 +112,7 @@ Statement-level coverage of SQLite as a source (which of its statements translat
 - No row means untested, which is off. `config` is what the fixture engines ran under and ends
   `schema=none`: every row is computed from syntax alone, without a caller `Schema`.
 
-`docs/LEAF-CONTRACTS.tsv` holds each leaf's written contract (a test checks that every leaf in a
+[`docs/LEAF-CONTRACTS.tsv`](https://github.com/ThinkersJournal/unisql/blob/main/docs/LEAF-CONTRACTS.tsv) holds each leaf's written contract (a test checks that every leaf in a
 matrix file has one). `unisql::analyse` returns the same ids a statement needs, including the
 partial forms (`cast.to_uuid`, `upsert.no_conflict_key`, `returning.update`, `trim.multi_char`,
 `fn:<agg>.order_by`, `distinct_on.star_projection`), so a gate that looks only at `constructs`
@@ -113,7 +142,7 @@ cargo test -p unisql-differential
 `UNISQL_PG_URL`, `UNISQL_MYSQL_URL` and `UNISQL_MARIADB_URL` override the connection strings. The
 collations are not incidental: PostgreSQL's `C` locale and MySQL's `utf8mb4_bin` are what make text
 ordering and equality agree, which is the premise of the `text_collation` allowance. Versions the
-last run used: PostgreSQL 16.15, SQLite 3.54.1 (bundled), MySQL 8.4.11
+last run used (the commands above name tags; the digests are the images that run pulled): PostgreSQL 16.15, SQLite 3.54.1 (compiled in, not a system library), MySQL 8.4.11
 (`sha256:6ea90827b1100f8f2ae306a539f86d2c264a26ed435a2a9f75551dd5c3aeb242`), MariaDB 11.4.13
 (`sha256:1292844148b311e4ed4300022a996d39083f415a963e970cf47cad1b3b18e3a6`).
 
@@ -121,4 +150,4 @@ last run used: PostgreSQL 16.15, SQLite 3.54.1 (bundled), MySQL 8.4.11
 
 `MIT OR Apache-2.0` for the code. The logo in `assets/` is "Unicycle" by GDJ from
 [Openclipart](https://openclipart.org/detail/221146/unicycle) (public domain per the site; see
-`docs/LICENCES.md`).
+[`docs/LICENCES.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/LICENCES.md)).

@@ -75,8 +75,29 @@ mapped sentence by sentence: UNTESTED.
 | MEASUREMENT: corpus counts, parse coverage by `sqlparser` 0.63.0 | the SHAs in its "Refs" section | `git show <sha>:<path>` for each ref, then the method in its "Method" section |
 | README: engine versions and image digests (MySQL 8.4.11, MariaDB 11.4.13, PostgreSQL 16.15, SQLite 3.54.1) | the differential run files in `docs/DIFFERENTIAL-*.txt` | `docker image inspect <image>@<digest>`; `SELECT version()`; `SELECT sqlite_version()` (the digests are held to CI by `readme_digests.rs`, the versions are not) |
 
+## Measurements taken (re-read with the commands above)
+
+Each line says what was read, at which ref, on which date and machine. They are readings, not claims.
+
+| Reading | Value | Ref, date, machine |
+|---|---|---|
+| Clean dev build of `unisql-macros`, per-crate seconds (`cargo build -p unisql-macros --timings`, fresh target dir) | `unisql-dialect-sqlite` 0.98, `-postgres` 0.95, `-mysql` 1.35; `unisql-macros` 2.26; whole build 86 s (55 units) | `e5b8310` (0.37.1), 2026-12-26 00:34Z, 32-core Windows 11, rustc 1.100.1. MACROS 4 quoted 2.8, 1.7, 2.6 and 96 s at 0.24.18 |
+| `cargo test -p unisql-macro-core --test cost -- --nocapture` | 1.55 ms per four-target call; `schema_from_ddl` 9.5 ms for 20 tables, 82 ms for 200 (both tests pass) | `e5b8310`, 2026-12-26 00:39Z, same machine, unoptimised. MACROS 6 quoted 1.4 ms, 9 ms and 90 ms at 0.24.17 |
+| `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --exclude unisql-differential` | exit 0 | `e5b8310`, 2026-12-26 00:39Z, same machine |
+| Differential job "Differential suites against real PostgreSQL, SQLite, MySQL, MariaDB" | success; no suite reports a failure; the five engine-free tests named in `tests/refusals-and-claims` read `ok` in its log | CI run 51871221142 on `e5b8310`, finished 2026-12-26 00:38Z. The full suite was **not** run locally (the local PostgreSQL on 55432 is down), so CI is the read |
+| Published `max_version` of `unisql`, `unisql-core`, `unisql-embed`, `unisql-macros`, `unisql-macro-core`, `unisql-dialect-sqlite`, `-postgres`, `-mysql` | all 0.36.2 (0.37.x not yet published); control `tokio` 1.55.0; a nonexistent name returns HTTP 404 | crates.io API, 2026-12-26 00:35Z. The names are taken (by us), so "free on 2026-10-18" is a past fact |
+| PostgreSQL statement list | 185 entries, equal to the "185" in `POSTGRESQL-STATEMENTS.md` (the page is the PostgreSQL 19 documentation) | `https://www.postgresql.org/docs/current/sql-commands.html`, 2026-12-26 00:35Z, counted by the `refentrytitle` links |
+| Examples parse on PostgreSQL 16.16: the 246 examples of `crates/unisql-differential/tests/postgres_statements.tsv`, each run as `BEGIN; <example>; ROLLBACK;`, SQLSTATE 42601 counted as a syntax error | 3 syntax errors (`INSERT .. ON CONFLICT .. DO SELECT`, `REPACK t`, `WAIT FOR LSN`: the three `POSTGRESQL-STATEMENTS.md` names as newer than 16); 188 parsed and then failed on a missing object; 55 ran without error. Control: `SELEKT 1` returns a syntax error | 2026-12-26 02:54Z to 02:58Z, container from local image `postgres:16` (`sha256:dd2bf3ce2dc83a81674cf7f217fcfd8a5009a4b325dda5b843bfee82a06cff6f`, created 2026-11-12), `PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1)`; examples from `e5b8310`; the container was removed by id |
+| Edit and rebuild of a crate that names `schema = "schema.sql"` (scratch crate, path dependencies on this worktree, warm target dir) | no edit: 0.7 s, nothing recompiled; column `z` dropped from the schema file: the crate recompiled and failed with ``table `kv` has no column `z` `` (0.8 s); column restored: recompiled and built (1.3 s); first build with a cold crate 69 s | worktree at `81fcf12` (sources as `e5b8310`), 2026-12-26 03:03Z, same machine, `cargo build` (dev) |
+
+Still not read, each with its blocker:
+
+- SQLite "29" and MySQL "117" statements: curated lists ("statements and their main clauses"); the documents state no rule a script could re-apply, so there is nothing to count against.
+- MEASUREMENT.md corpus counts: each is tied to a named SHA and method in its own "Refs" section; not repeated here.
+- The README engine versions and digests: held to CI by `readme_digests.rs` and the version stamps CI diffs (CI green above); no separate local run.
+
 ## Gaps this register shows
 
 1. Every dated measurement and registry reading above is a past fact with no check.
-2. MACROS 3 and MACROS 6 (schema file) gained tests on `tests/macro-claims`; until those run and
-   their known-bads are red, they are written, not shown.
+2. MACROS 3 and MACROS 6 (schema file) tests merged at `e5b8310` and ran green in CI; their known-bads
+   (K1 to K3) were shown red before the merge.

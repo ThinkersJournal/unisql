@@ -23,3 +23,5 @@ path = "src/bin/corpus.rs"
 sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "runtime-tokio"] }
 tokio = { version = "1", features = ["macros", "rt"] }
 unisql-sqlx.workspace = true
+unisql-embed.workspace = true
+unisql-macros.workspace = true

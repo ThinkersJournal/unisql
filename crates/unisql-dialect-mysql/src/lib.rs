@@ -281,6 +281,12 @@ impl Mysql {
     pub fn read(sql: &str) -> Result<unisql_core::Read, unisql_core::ReadError> {
         unisql_sqlparser_adapter::read(sql, &unisql_sqlparser_adapter::MYSQL)
     }
+
+    /// Like [`Mysql::read`], for a statement translated back to the same dialect: its optimizer hints
+    /// stay in the IR instead of being left out.
+    pub fn read_keeping_hints(sql: &str) -> Result<unisql_core::Read, unisql_core::ReadError> {
+        unisql_sqlparser_adapter::read_keeping_hints(sql, &unisql_sqlparser_adapter::MYSQL)
+    }
 }
 
 impl Default for Mysql {

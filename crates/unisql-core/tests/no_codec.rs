@@ -23,6 +23,7 @@ fn any_param_query(negated: bool) -> Statement {
             from: vec![TableRef::Table {
                 name: Name::simple("t"),
                 alias: None,
+                index_hints: vec![],
             }],
             where_: Some(Expr::AnyParam {
                 expr: Box::new(Expr::Column(Name::simple("id"))),
@@ -33,6 +34,7 @@ fn any_param_query(negated: bool) -> Statement {
             group_by_rollup: false,
             having: None,
             lock: None,
+            modifiers: Default::default(),
         })),
         order_by: vec![],
         limit: None,

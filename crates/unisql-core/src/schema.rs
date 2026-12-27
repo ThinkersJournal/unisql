@@ -504,7 +504,7 @@ pub fn is_bytewise_collation(name: &str) -> bool {
 
 fn collect(t: &TableRef, out: &mut Vec<(String, Option<Name>)>) {
     match t {
-        TableRef::Table { name, alias } => out.push((
+        TableRef::Table { name, alias, .. } => out.push((
             alias.clone().unwrap_or_else(|| name.last().to_string()),
             Some(name.clone()),
         )),

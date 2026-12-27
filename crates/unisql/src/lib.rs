@@ -130,7 +130,12 @@ pub fn translate(
     opts: &Options,
 ) -> Result<Translation, Error> {
     let tgt = target(target_dialect)?;
-    let read = read(sql, source)?;
+    // The same dialect in and out is the identity: a MySQL/MariaDB hint is kept, not left out.
+    let read = if source == target_dialect && matches!(source, "mysql" | "mariadb") {
+        Mysql::read_keeping_hints(sql).map_err(Error::Read)?
+    } else {
+        read(sql, source)?
+    };
     // Assumptions the source text itself carries go through the same gate as target-side ones.
     for n in &read.notes {
         if source != target_dialect && !opts.allow.contains(&n.allowance) {

@@ -122,6 +122,7 @@ pub fn distinct_on_via_window(q: &Query) -> Result<Query, Cannot> {
             group_by_rollup: sel.group_by_rollup,
             having: sel.having.clone(),
             lock: None,
+            modifiers: sel.modifiers,
         })),
         order_by: vec![],
         limit: None,
@@ -145,6 +146,7 @@ pub fn distinct_on_via_window(q: &Query) -> Result<Query, Cannot> {
         group_by_rollup: false,
         having: None,
         lock: None,
+        modifiers: SelectModifiers::default(),
     };
     Ok(Query {
         with: q.with.clone(),

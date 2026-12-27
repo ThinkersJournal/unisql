@@ -176,6 +176,52 @@ pub struct Select {
     pub group_by_rollup: bool,
     pub having: Option<Expr>,
     pub lock: Option<RowLockClause>,
+    /// MySQL/MariaDB `SELECT` modifiers (`STRAIGHT_JOIN`, `SQL_NO_CACHE`, ..). Only a statement
+    /// translated to its own dialect carries them; to any other dialect they are left out, behind
+    /// the allowance `optimizer_hint_dropped`.
+    pub modifiers: SelectModifiers,
+}
+
+/// MySQL/MariaDB optimizer modifiers after `SELECT`, in the order MySQL writes them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SelectModifiers {
+    pub high_priority: bool,
+    pub straight_join: bool,
+    pub small_result: bool,
+    pub big_result: bool,
+    pub buffer_result: bool,
+    pub no_cache: bool,
+}
+
+/// `USE | FORCE | IGNORE INDEX [FOR JOIN | ORDER BY | GROUP BY] (names)` after a table.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IndexHint {
+    pub kind: IndexHintKind,
+    pub scope: Option<IndexHintScope>,
+    pub names: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IndexHintKind {
+    Use,
+    Force,
+    Ignore,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IndexHintScope {
+    Join,
+    OrderBy,
+    GroupBy,
+}
+
+/// MySQL/MariaDB words after `INSERT`, `UPDATE` or `DELETE` that schedule the change. Only a statement
+/// translated to its own dialect carries them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DmlOption {
+    LowPriority,
+    HighPriority,
+    Quick,
 }
 
 /// `FOR UPDATE | FOR SHARE [OF table] [NOWAIT | SKIP LOCKED]`.
@@ -217,6 +263,8 @@ pub enum TableRef {
     Table {
         name: Name,
         alias: Option<String>,
+        /// MySQL/MariaDB index hints; empty unless the statement stays in its own dialect.
+        index_hints: Vec<IndexHint>,
     },
     Subquery {
         query: Box<Query>,
@@ -239,6 +287,9 @@ pub enum TableRef {
         using: Vec<String>,
         /// `NATURAL [LEFT|RIGHT|FULL] JOIN`: joins on every column name the two sides share.
         natural: bool,
+        /// MySQL/MariaDB `STRAIGHT_JOIN` written as the join operator; false unless the statement
+        /// stays in its own dialect.
+        straight: bool,
     },
 }
 
@@ -270,6 +321,7 @@ pub struct Insert {
     pub source: InsertSource,
     pub on_conflict: Option<OnConflict>,
     pub returning: Vec<SelectItem>,
+    pub options: Vec<DmlOption>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -311,6 +363,7 @@ pub struct Update {
     pub order_by: Vec<OrderItem>,
     pub limit: Option<Expr>,
     pub returning: Vec<SelectItem>,
+    pub options: Vec<DmlOption>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -323,6 +376,7 @@ pub struct Delete {
     pub order_by: Vec<OrderItem>,
     pub limit: Option<Expr>,
     pub returning: Vec<SelectItem>,
+    pub options: Vec<DmlOption>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
