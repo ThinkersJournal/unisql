@@ -55,12 +55,12 @@ commit, not test runs; "no test" means no test in the repository fails if the se
 
 | DESIGN.md claim (lines) | At 5481637 | Held by |
 |---|---|---|
-| 73, 238: `sqlparser` 0.63.0 | **Contradicted**: `crates/unisql-sqlparser-adapter/Cargo.toml` line 16 reads `sqlparser = "0.64"` | nothing; the section is a dated reading, the number is stale |
-| 97-99: engines in CI are "service containers" | **Contradicted in wording**: `.github/workflows/ci.yml` starts them with `docker run` (lines 116-125), pinned by digest | CI job "Differential suites against real PostgreSQL, SQLite, MySQL, MariaDB" |
-| 112: `unisql-core` has "no dialect-specific text in it" | **Contradicted**: `grep -li` finds `postgres`, `sqlite`, `mysql` and `mariadb` in 6 files of `crates/unisql-core/src` (for example `target.rs` line 115 matches the source names) | no test |
-| 127-129: `unisql` re-exports dialects "behind cargo features (`postgres`, `sqlite`, `mysql`, ...)" | **Contradicted**: `crates/unisql/Cargo.toml` `[features]` holds only `serde` | no test |
+| 73, 238: `sqlparser` 0.63.0 | **Contradicted at 5481637; DESIGN.md corrected in the same change**: `crates/unisql-sqlparser-adapter/Cargo.toml` line 16 reads `sqlparser = "0.64"` | nothing; the section is a dated reading, the number is stale |
+| 97-99: engines in CI are "service containers" | **Contradicted in wording at 5481637; DESIGN.md corrected in the same change**: `.github/workflows/ci.yml` starts them with `docker run` (lines 116-125), pinned by digest | CI job "Differential suites against real PostgreSQL, SQLite, MySQL, MariaDB" |
+| 112: `unisql-core` has "no dialect-specific text in it" | **Contradicted at 5481637; DESIGN.md corrected in the same change**: `grep -li` finds `postgres`, `sqlite`, `mysql` and `mariadb` in 6 files of `crates/unisql-core/src` (for example `target.rs` line 115 matches the source names) | no test |
+| 127-129: `unisql` re-exports dialects "behind cargo features (`postgres`, `sqlite`, `mysql`, ...)" | **Contradicted at 5481637; DESIGN.md corrected in the same change**: `crates/unisql/Cargo.toml` `[features]` holds only `serde` | no test |
 | 130-131: dialects inherit (MariaDB over MySQL, Redshift over Postgres) | **Partly**: MariaDB is a flavour inside `unisql-dialect-mysql`, with no crate of its own; no Redshift dialect exists | `unisql-differential` MariaDB runs; no inheritance test |
-| 195, 455: runs on SQLite 3.53.2 | **Dated**: the committed differential runs read 3.54.1 (see `docs/README-CLAIMS-CENSUS.md`) | `readme_digests.rs` for the README; nothing for DESIGN.md |
+| 195, 455: runs on SQLite 3.53.2 | **Dated; DESIGN.md now names both versions**: the committed differential runs read 3.54.1 (see `docs/README-CLAIMS-CENSUS.md`) | `readme_digests.rs` for the README; nothing for DESIGN.md |
 | 159-166: `ParamBinding::{Scalar, NativeArray, JsonArrayText}` | Present at `crates/unisql-core/src/report.rs` line 444 | `unisql-macros/tests/expand.rs`: `the_embed_binding_names_equal_the_core_binding_names` |
 | 153-156: `translate_str` exists | Present at `crates/unisql/src/lib.rs` line 169 | the `unisql` tests that call it; not counted here |
 | 302-306: no library code queries a target database's catalog; the test fails if it does | The file exists | `unisql-differential/tests/no_target_metadata.rs` |
