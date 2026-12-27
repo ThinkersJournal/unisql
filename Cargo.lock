@@ -2229,6 +2229,8 @@ dependencies = [
  "sqlx",
  "tokio",
  "unisql",
+ "unisql-embed",
+ "unisql-macros",
  "unisql-sqlx",
 ]
 
