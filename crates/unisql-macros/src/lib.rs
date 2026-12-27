@@ -492,3 +492,10 @@ mod tests {
         assert_eq!(reads.get(), 2);
     }
 }
+
+// Compiles the README example as a doc-test, so a change that breaks it fails `cargo test`.
+#[cfg(doctest)]
+mod readme_doctests {
+    #[doc = include_str!("../README.md")]
+    struct CrateReadme;
+}
