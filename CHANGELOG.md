@@ -4,6 +4,7 @@ One version number for every crate in the workspace. Pre-1.0, the second number 
 
 ## Unreleased
 
+- Tests: MySQL and MariaDB refusal of a `text` or `bytea` key and of a `text` default is tested with every allowance granted (a mutation run of the `jsonb` change showed no test covered it).
 - Docs: the README now says `CREATE TABLE` is translated for a stated subset of column types and where that is checked, names `unisql::Error` and `unisql::Allowance`, and dates its crates.io version read (2026-12-27: 0.36.2 for each published crate).
 - Tests: the `unisql-macros` README example is compiled as a doctest, so a README that names an allowance that does not exist fails `cargo test`.
 - PostgreSQL `jsonb` columns in `CREATE TABLE` translate to MySQL and SQLite as text checked as JSON, behind the allowances `json_input_limits_differ` and the new `jsonb_stored_as_written`: the target keeps the document as written, where PostgreSQL normalizes it on store (keys sorted, the last duplicate key kept, spacing dropped) and refuses `\u0000` (and a lone surrogate, which SQLite accepts). MariaDB is still refused, as for `json`. A `jsonb` key or default is refused.
