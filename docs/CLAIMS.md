@@ -42,12 +42,36 @@ statement lists equal the vendor's lists ("185 entries", read 2026-12-05), and t
 on PostgreSQL 16.16, are UNTESTED dated readings.
 The MySQL corpus verdicts are held by `mysql_corpus.rs`: `mysql_source_corpus`.
 
-## docs/DESIGN.md, ROADMAP.md, CHANGELOG.md
+## docs/DESIGN.md (sentence level), ROADMAP.md, CHANGELOG.md
 
-Design decisions, plans and a history. Not claims about behaviour that a test could check as a whole:
-UNTESTED as documents. Where DESIGN.md or ROADMAP.md names a behaviour, the test for it is the leaf
-contract (`docs/LEAF-CONTRACTS.tsv`), held by `leaf_contracts.rs`:
+ROADMAP.md and CHANGELOG.md are plans and a history: UNTESTED as documents. Where they name a behaviour, the test
+for it is the leaf contract (`docs/LEAF-CONTRACTS.tsv`), held by `leaf_contracts.rs`:
 `every_matrix_leaf_has_a_contract_and_every_contract_a_leaf`.
+
+DESIGN.md (463 lines) was read through for sentences that a command could confirm or refute (rationale, history,
+plans and dated readings of other projects excluded). A reader list was made by a subagent and each row below was
+then checked by me against `origin/main` at `5481637` with `grep`, `ls` and file reads. **These are reads at that
+commit, not test runs; "no test" means no test in the repository fails if the sentence stops being true.**
+
+| DESIGN.md claim (lines) | At 5481637 | Held by |
+|---|---|---|
+| 73, 238: `sqlparser` 0.63.0 | **Contradicted**: `crates/unisql-sqlparser-adapter/Cargo.toml` line 16 reads `sqlparser = "0.64"` | nothing; the section is a dated reading, the number is stale |
+| 97-99: engines in CI are "service containers" | **Contradicted in wording**: `.github/workflows/ci.yml` starts them with `docker run` (lines 116-125), pinned by digest | CI job "Differential suites against real PostgreSQL, SQLite, MySQL, MariaDB" |
+| 112: `unisql-core` has "no dialect-specific text in it" | **Contradicted**: `grep -li` finds `postgres`, `sqlite`, `mysql` and `mariadb` in 6 files of `crates/unisql-core/src` (for example `target.rs` line 115 matches the source names) | no test |
+| 127-129: `unisql` re-exports dialects "behind cargo features (`postgres`, `sqlite`, `mysql`, ...)" | **Contradicted**: `crates/unisql/Cargo.toml` `[features]` holds only `serde` | no test |
+| 130-131: dialects inherit (MariaDB over MySQL, Redshift over Postgres) | **Partly**: MariaDB is a flavour inside `unisql-dialect-mysql`, with no crate of its own; no Redshift dialect exists | `unisql-differential` MariaDB runs; no inheritance test |
+| 195, 455: runs on SQLite 3.53.2 | **Dated**: the committed differential runs read 3.54.1 (see `docs/README-CLAIMS-CENSUS.md`) | `readme_digests.rs` for the README; nothing for DESIGN.md |
+| 159-166: `ParamBinding::{Scalar, NativeArray, JsonArrayText}` | Present at `crates/unisql-core/src/report.rs` line 444 | `unisql-macros/tests/expand.rs`: `the_embed_binding_names_equal_the_core_binding_names` |
+| 153-156: `translate_str` exists | Present at `crates/unisql/src/lib.rs` line 169 | the `unisql` tests that call it; not counted here |
+| 302-306: no library code queries a target database's catalog; the test fails if it does | The file exists | `unisql-differential/tests/no_target_metadata.rs` |
+| 99-102: a refusal test per untranslatable construct | not counted here | `leaf_contracts.rs` for matrix leaves; `refused_syntax.rs` for syntax; no count of refused ids without a test |
+| 103-106, 332-340: the capability matrix is a checked-in artifact, untested never native | Matrix files `crates/*/matrix-*.tsv` | `matrix_rows.rs`; CI `git diff --exit-code -- 'crates/*/matrix-*.tsv'` |
+| 354: all crates carry one version number | `[workspace.package] version` | no test; a mismatch would show only as a failed `cargo` resolve |
+| 430-435, 445: MySQL and MariaDB added; `MIT OR Apache-2.0` | Crate `unisql-dialect-mysql` exists; `LICENSE-MIT` and `LICENSE-APACHE` exist | CI "cargo deny" and "Every source file declares the licence" |
+
+Not checked here, with the blocker: lines 11-13 and 313-354 (PersistAnt ids and its open-time gate) need the
+other repository; 401-403 and 226-227 are readings of other projects; the remaining design decisions are not
+checkable.
 
 ## docs/MEASUREMENT.md, PUBLISHING.md, LICENCES.md
 
@@ -57,10 +81,22 @@ observation and says so. MEASUREMENT.md states what it does not establish (its l
 
 ## Crate READMEs (`crates/*/README.md`)
 
-Short descriptions. `unisql-sqlx` and `unisql-diesel` READMEs describe adapters with tests of their own
-(`crates/unisql-sqlx/tests/sqlite.rs`, `crates/unisql-differential/tests/sqlx_postgres.rs`,
-`crates/unisql-diesel/tests/{postgres,sqlite}.rs`); the other READMEs are one-paragraph roles. Read, not
-mapped sentence by sentence: UNTESTED.
+Each README was read sentence by sentence and each checkable sentence was checked against `origin/main` at
+`5481637` by `grep`, `ls` and reading the file. **These are reads, not test runs.** None was contradicted.
+
+| README sentence | At 5481637 | Held by |
+|---|---|---|
+| `unisql`: the `translate` example gives `SELECT "id" FROM "users" WHERE "id" = ?1` | The README is the crate's rustdoc (`crates/unisql/src/lib.rs` line 21, `include_str!("../README.md")`) | The `unisql` doctest of that README block |
+| `unisql`: `translate`, `analyse`, `analyse_with`, `schema_from_ddl`, `Options::with_schema` exist | `lib.rs` lines 110, 197, 204; `unisql-core/src/report.rs` line 356 | Compiles; no test of the sentence |
+| `unisql`: "PostgreSQL, SQLite, MySQL and MariaDB, any pair" | `dialects()` names the four; the differential suites cover the pairs in `docs/DIFFERENTIAL-*.txt` (nine directions; the README states that) | the matrix files and run logs; `any pair` is not one test |
+| `unisql`: "there is no best-effort mode" | Refusals are errors (`Result`) | `leaf_contracts.rs`, `refused_syntax.rs`, `create_table_refuses_what_it_does_not_keep` |
+| `unisql-embed`: "No dependencies, `no_std`" | `#![no_std]` at `src/lib.rs` line 6; no `[dependencies]` entries | The macro crate's tests build against it |
+| `unisql-macros`: the `sql!` example | The same invocation form (`allow = [upsert_any_unique_key]`) is in `crates/unisql-macros/tests/expand.rs` line 14 | `expand.rs`; the README block itself is not compiled |
+| `unisql-macros`: an untranslatable statement, a syntax error or a skipped `$n` is a compile error | See the MACROS.md rows above | `ui/fail_refused`, `fail_syntax`, `fail_placeholder_gap` |
+| `unisql-sqlx`: SQLite (`translate`) and PostgreSQL (`postgres::translate`), not published | `pub mod postgres;` in `src/lib.rs`; `publish = false` | `unisql-sqlx/tests/sqlite.rs`, `unisql-differential/tests/sqlx_postgres.rs` |
+| `unisql-sqlx`, `unisql-diesel`: `Statement::epoch_columns`, `json_columns`, `Value::Json` | `unisql-sqlx/src/lib.rs` lines 27, 74, 79; the Diesel crate has the same names | The adapter tests above and `crates/unisql-diesel/tests/{postgres,sqlite}.rs` |
+| `unisql-diesel`: "SQLite only so far, plus a `postgres` module"; "MySQL is not started"; not published | `diesel` features `sqlite`, `postgres_backend`, `std` only; `publish = false` | `unisql-diesel/tests/*.rs` |
+| `unisql-core`, `unisql-dialect-*`, `unisql-sqlparser-adapter`, `unisql-macro-core`: one-line roles; "depend on the `unisql` crate, not on this one" | A statement of intent | UNTESTED; nothing fails if a consumer depends on them |
 
 ## Dated measurements and readings, and how to re-read each
 
