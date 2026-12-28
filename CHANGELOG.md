@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased
+## 0.38.1 - 2026-12-28 (allocated by pm-assist; additive, not breaking)
 
 - Tests: MySQL and MariaDB refusal of a `text` or `bytea` key and of a `text` default is tested with every allowance granted (a mutation run of the `jsonb` change showed no test covered it).
 - Docs: the README now says `CREATE TABLE` is translated for a stated subset of column types and where that is checked, names `unisql::Error` and `unisql::Allowance`, and dates its crates.io version read (2026-12-27: 0.36.2 for each published crate).
