@@ -34,6 +34,21 @@ pub(super) fn create_table(s: &Sqlite, t: &CreateTable, ctx: &mut Ctx) -> R<Stri
             SqlType::Varchar(Some(n)) => ("TEXT", Some(format!("length({q}) <= {n}"))),
             SqlType::Boolean => ("INTEGER", Some(format!("{q} IN (0, 1)"))),
             SqlType::Bytes => ("BLOB", c.max_bytes.map(|n| format!("length({q}) <= {n}"))),
+            SqlType::Jsonb if !t.is_key_column(&c.name) => {
+                ctx.note(
+                    "create_table.json",
+                    Tier::Conditional,
+                    "-> text checked as JSON; some very deep or unusual documents are rejected",
+                    Some(Allowance::JsonInputLimitsDiffer),
+                )?;
+                ctx.note(
+                    "create_table.jsonb",
+                    Tier::Conditional,
+                    "-> text checked as JSON, kept as written: PostgreSQL normalizes jsonb on store and refuses \\u0000",
+                    Some(Allowance::JsonbStoredAsWritten),
+                )?;
+                ("TEXT", Some(format!("json_valid({q})")))
+            }
             SqlType::Json if !t.is_key_column(&c.name) => {
                 ctx.note(
                     "create_table.json",

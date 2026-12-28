@@ -2,6 +2,19 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
+## 0.38.1 - 2026-12-28 (allocated by pm-assist; additive, not breaking)
+
+- Tests: MySQL and MariaDB refusal of a `text` or `bytea` key and of a `text` default is tested with every allowance granted (a mutation run of the `jsonb` change showed no test covered it).
+- Docs: the README now says `CREATE TABLE` is translated for a stated subset of column types and where that is checked, names `unisql::Error` and `unisql::Allowance`, and dates its crates.io version read (2026-12-27: 0.36.2 for each published crate).
+- Tests: the `unisql-macros` README example is compiled as a doctest, so a README that names an allowance that does not exist fails `cargo test`.
+- PostgreSQL `jsonb` columns in `CREATE TABLE` translate to MySQL and SQLite as text checked as JSON, behind the allowances `json_input_limits_differ` and the new `jsonb_stored_as_written`: the target keeps the document as written, where PostgreSQL normalizes it on store (keys sorted, the last duplicate key kept, spacing dropped) and refuses `\u0000` (and a lone surrogate, which SQLite accepts). MariaDB is still refused, as for `json`. A `jsonb` key or default is refused.
+- Tests: a differential test runs MySQL and MariaDB hint statements (index hints, `STRAIGHT_JOIN`, `SELECT` modifiers, `LOW_PRIORITY`, `HIGH_PRIORITY`, `QUICK`) translated to the same dialect on a real MySQL 8.4 and MariaDB 11.4 and compares the rows.
+- Docs: `docs/DESIGN.md` names the `sqlparser` and SQLite versions it was written and checked against and the versions now in use (0.64 and 3.54.1).
+- Docs: the earlier wording of `docs/DESIGN.md` ("Engines in CI: PostgreSQL, MySQL and MariaDB as service containers") was incorrect; it now says the engines are started by digest with `docker run` in `.github/workflows/ci.yml`.
+- Docs: the earlier wording of `docs/DESIGN.md` ("`unisql-core` crate with no dialect-specific text in it") was incorrect; it now says the core holds no dialect's reader or writer and does name the dialects in places.
+- Docs: the earlier wording of `docs/DESIGN.md` ("`unisql` re-exports a set behind cargo features (`postgres`, `sqlite`, `mysql`, ...)") was incorrect; it now says `unisql` depends on the dialect crates, chooses one by name in a `match`, and has only the `serde` feature.
+- Docs: the earlier wording of `docs/DESIGN.md` ("Third parties can add a dialect without a PR to this repo") was incorrect; it now says adding a dialect is a change to `unisql`.
+
 ## 0.38.0 - 2026-12-27 (allocated by pm-assist; **Breaking**: public fields on SQL tree types)
 
 - **Breaking:** the same dialect in and out now returns the statement unchanged, including index and priority hints. `unisql-core` SQL-tree types gain public fields (`Select::modifiers`, `TableRef::Table::index_hints`, `TableRef::Join::straight`, `options` on `Insert`, `Update` and `Delete`).

@@ -161,6 +161,11 @@ pub enum Allowance {
     /// PostgreSQL stores: nesting past 100 levels, a lone surrogate or a number past the `double`
     /// range on MySQL, and nesting past 1000 levels on SQLite.
     JsonInputLimitsDiffer,
+    /// A `jsonb` column is text checked as JSON and kept as written. PostgreSQL normalizes `jsonb` on store
+    /// (keys sorted, the last of a duplicate key kept, spacing dropped, numbers rewritten) and refuses `\u0000`,
+    /// a lone surrogate and numbers past its range; the target keeps the text it was given, so reading it back or
+    /// comparing it as text differs, `\u0000` is accepted, and SQLite also accepts a lone surrogate. MariaDB is refused, as for `json`.
+    JsonbStoredAsWritten,
     /// A column given to SQLite `date`, `datetime`, `time`, `unixepoch`, `julianday` or `strftime` holds only NULL or a real
     /// date from year 1000, as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM:SS` in UTC; on MySQL and MariaDB it
     /// is that text, a `DATE` or a `DATETIME`, not a `TIMESTAMP`. Other values SQLite reads (a zone
@@ -217,6 +222,7 @@ impl Allowance {
         Allowance::UuidLowercaseTextOnly,
         Allowance::DateTimeCanonicalTextOnly,
         Allowance::JsonInputLimitsDiffer,
+        Allowance::JsonbStoredAsWritten,
         Allowance::StrictTableCoercionsDiffer,
         Allowance::MysqlColumnCoercionsDiffer,
         Allowance::DateOperandIsCanonical,
@@ -238,6 +244,7 @@ impl Allowance {
             Allowance::UuidLowercaseTextOnly => "uuid_lowercase_text_only",
             Allowance::DateTimeCanonicalTextOnly => "date_time_canonical_text_only",
             Allowance::JsonInputLimitsDiffer => "json_input_limits_differ",
+            Allowance::JsonbStoredAsWritten => "jsonb_stored_as_written",
             Allowance::StrictTableCoercionsDiffer => "strict_table_coercions_differ",
             Allowance::MysqlColumnCoercionsDiffer => "mysql_column_coercions_differ",
             Allowance::NowAsText => "now_as_text",

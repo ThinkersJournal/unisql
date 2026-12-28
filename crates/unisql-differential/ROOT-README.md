@@ -6,8 +6,8 @@
 
 Write SQL in one dialect; get it back in another. Pronounced "unicycle".
 
-**Status: pre-release, published to crates.io** (all nine crates in the table below except `unisql-differential`; the crates.io API read 2026-12-25 gives
-0.36.2 as the latest for each of them). Pre-1.0: the second number is the breaking one, and [`CHANGELOG.md`](https://github.com/ThinkersJournal/unisql/blob/main/CHANGELOG.md) states what each
+**Status: pre-release, published to crates.io** (the nine crates in the table below other than `unisql-differential`; a read of the crates.io API on 2026-12-27 gave
+0.36.2 for each of them, and `CHANGELOG.md` lists what came after it). Pre-1.0: the second number is the breaking one, and [`CHANGELOG.md`](https://github.com/ThinkersJournal/unisql/blob/main/CHANGELOG.md) states what each
 version flips for a consumer. `cargo add unisql`. Rust 1.94 or later. Source: <https://github.com/ThinkersJournal/unisql>. The release work is
 recorded in [`docs/PUBLISHING.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/PUBLISHING.md).
 
@@ -40,7 +40,9 @@ What it does and does not promise, in one paragraph: a statement is translated o
 can give it the source's meaning. Where it is the same only under an assumption (text collation,
 `now()` as text, lenient casts), you must name that assumption in `Options`, or you get an error and
 **no text**. Where no equivalent exists, you get an error naming the construct and what to do
-instead. There is no best-effort mode. Naming an assumption looks like this:
+instead. There is no best-effort mode. A failure is a `unisql::Error` (`UnknownDialect`, `NoReader`, `Read` or
+`Untranslatable`). The assumptions you can name are the variants of `unisql::Allowance` (`Allowance::ALL` lists them); each
+prints as its `name()`, and the error for a missing one names it. Naming an assumption looks like this:
 
 ```rust
 use unisql::{translate, Allowance, Options};
@@ -50,6 +52,13 @@ let t = translate("SELECT a FROM t WHERE a < $1", "postgres", "mysql", &opts).un
 // allowance (naming it says your PostgreSQL uses the `C` locale and your MySQL `utf8mb4_bin`; see "Running the
 // differential tests" below); SQLite, the first example's target, does not. Without it you get the error and no text.
 ```
+
+`CREATE TABLE` is translated for a stated subset of column types: from PostgreSQL to MySQL, MariaDB and SQLite, and from
+SQLite, MySQL and MariaDB to PostgreSQL. It has no rows in the matrix files; `CHANGELOG.md` says per version what each type
+needs, and `crates/unisql-differential/tests/create_table.rs` runs it on the real engines. For example `json` and `jsonb` go to
+MySQL and SQLite as text checked as JSON, behind two allowances (`json_input_limits_differ` and, for `jsonb`,
+`jsonb_stored_as_written`: `jsonb` is kept as written, not normalized). These are refused: those columns on MariaDB, and a key
+or a default on such a column.
 
 At build time, with `cargo add unisql-macros unisql-embed`, the same translation is done by the compiler and the
 text is embedded; a statement a target refuses, or gives only under an assumption you have not named, is a build error ([`docs/MACROS.md`](https://github.com/ThinkersJournal/unisql/blob/main/docs/MACROS.md) has every argument). The

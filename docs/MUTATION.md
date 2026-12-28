@@ -76,3 +76,46 @@ No run exists for any other source file. The adapter, the three dialect crates a
 of their own (their tests are in `unisql` and `unisql-differential`), and cargo-mutants 27.1.0 here ran only the
 mutated package's tests, so it cannot score them (see the first entry). `unisql-macros`, `unisql-embed`,
 `unisql` and `unisql-differential` were not run either: later commits.
+
+## The `jsonb` change in `CREATE TABLE` (report.rs, the MySQL and SQLite `create.rs`)
+
+**Run.** 2026-12-27, cargo-mutants 27.1.0, Windows 11, `-j1`, own target directory, source as at `ae9f5c5`
+(before the batch's last test). Mutants only on the lines `git diff 5481637 ae9f5c5` changed in
+`crates/unisql-core/src`, `crates/unisql-dialect-mysql/src` and `crates/unisql-dialect-sqlite/src`
+(`--in-diff`), against real PostgreSQL 16, MySQL 8.4 and MariaDB 11.4 containers.
+
+- Command, per file:
+  `cargo mutants --in-diff <that diff> --file <file> --cargo-test-arg=--workspace --cargo-test-arg=--test --cargo-test-arg=create_table --cargo-test-arg=--test --cargo-test-arg=jsonb_columns -j1 --timeout 900 --build-timeout 900`
+- First attempt (10:13Z, no `--workspace`): **tested 0**. Every baseline failed with `no test target named
+  create_table in <the mutated package>`: cargo-mutants runs `cargo test --package=<mutated package>`, and those
+  packages do not hold the tests; `--test-workspace=true` did not change that. `--workspace` as a test argument
+  did.
+- Listed (`--list`, the control: more than zero): 2, 14 and 10 mutants (26).
+
+| File | Listed | Caught | Missed | Timed out | Unviable |
+| --- | --- | --- | --- | --- | --- |
+| `crates/unisql-core/src/report.rs` | 2 | 2 | 0 | 0 | 0 |
+| `crates/unisql-dialect-mysql/src/create.rs` | 14 | 6 | **1** | 0 | 7 |
+| `crates/unisql-dialect-sqlite/src/create.rs` | 10 | 3 | 0 | 0 | 7 |
+
+The unviable mutants do not compile (a replaced function body that cannot be built). The tests that ran are the
+workspace's `create_table` and `jsonb_columns` test targets.
+
+- **Survivor:** `crates/unisql-dialect-mysql/src/create.rs:42:11`, `replace || with && in create_table`: the `||`
+  that joins the `matches!(c.ty, Text | Varchar(None) | Json | Jsonb)` test to the unbounded-`bytea` test in `long`. With
+  `&&` no `text` or `bytea` key or default was refused for MySQL and MariaDB, and none of those two test targets
+  said so. Not an equivalent mutant.
+- **Kill test:** `mysql_refuses_a_long_column_as_a_key_or_with_a_default` (`crates/unisql-differential/tests/create_table.rs`):
+  with every allowance granted, `text PRIMARY KEY`, `text UNIQUE`, `text DEFAULT 'x'` and `bytea PRIMARY KEY` are
+  refused for MySQL and MariaDB, naming `create_table.long_column_key_or_default`. Shown: it passed on the clean
+  source, and failed (at `create_table.rs:663`) with that one line changed to `&&`. The run after restoring the line
+  also failed, because the restore (`mv`) kept the file's old modification time and cargo did not rebuild; with a
+  `touch` after the restore it passed. A second run's "before" and "break" rows also failed, on the leftover mutant
+  build in the same target directory: they are not independent evidence and are not counted.
+- **After:** the same command on the MySQL file at `b191621` (the batch with the kill test), 13:33Z: 14 listed,
+  baseline ok, **14 tested: 7 caught, 0 missed, 7 unviable**.
+
+**Not covered.** Mutants on lines outside that diff; the MariaDB path of the same file beyond what those two test
+targets run; any condition cargo-mutants makes no operator for (it makes none on a bare `is_some()` test, for
+example). This is a count of what these mutants and these tests did, not a statement that the change has no
+untested behaviour.
