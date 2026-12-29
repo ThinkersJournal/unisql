@@ -49,7 +49,7 @@ xor	expression	curated	ok	ok	conditional:xor_operands_boolean	conditional:xor_op
 bit_ops	expression	curated	ok	ok	not_in_ir:bitwise_not	not_in_ir:bitwise_not	not_in_ir:bitwise_not
 regexp	expression	curated	ok	ok	conditional:regexp_flavor	refused:regexp	conditional:regexp_flavor
 rlike	expression	curated	ok	ok	conditional:regexp_flavor	refused:regexp	conditional:regexp_flavor
-like_binary	expression	curated	ok	ok	not_in_ir:data_type	not_in_ir:data_type	not_in_ir:data_type
+like_binary	expression	curated	ok	ok	translated	conditional:like_case_sensitivity_is_connection_setting	translated
 like_escape	expression	curated	ok	ok	conditional:like_case_sensitivity_is_connection_setting	conditional:like_case_sensitivity_is_connection_setting	conditional:like_case_sensitivity_is_connection_setting+text_collation
 hex_literal	expression	curated	ok	ok	not_in_ir:bit_literal	not_in_ir:bit_literal	not_in_ir:bit_literal
 user_variable	expression	curated	ok	ok	not_in_ir:binary_operator	not_in_ir:binary_operator	not_in_ir:binary_operator

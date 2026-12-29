@@ -2184,6 +2184,13 @@ fn expr(e: sp::Expr) -> R<Expr> {
             if any {
                 return no("like_option", "LIKE ANY");
             }
+            if let Some(inner) = binary_pattern(&pattern)? {
+                let mut like = like_expr(*x, inner, escape_char, negated, false)?;
+                if let Expr::Like { binary, .. } = &mut like {
+                    *binary = true;
+                }
+                return Ok(like);
+            }
             let ci = rules().like_ci_default;
             if ci {
                 add_note(
@@ -2667,6 +2674,35 @@ fn row_alias_refs(e: Expr, alias: &str) -> R<Expr> {
     })
 }
 
+/// The `p` of a MySQL `LIKE BINARY p`, which the parser gives as a cast of the pattern to
+/// `BINARY`. It reads everything after the keyword into that cast, so an operand with an operator
+/// at its top (`LIKE BINARY 'a' AND b`) is refused rather than taken as the pattern.
+fn binary_pattern(pattern: &sp::Expr) -> R<Option<sp::Expr>> {
+    let sp::Expr::Cast {
+        kind: sp::CastKind::Cast,
+        expr,
+        data_type: sp::DataType::Binary(None),
+        format: None,
+    } = pattern
+    else {
+        return Ok(None);
+    };
+    if rules().name != "mysql" {
+        return Ok(None);
+    }
+    match &**expr {
+        sp::Expr::Value(_)
+        | sp::Expr::Identifier(_)
+        | sp::Expr::CompoundIdentifier(_)
+        | sp::Expr::Function(_)
+        | sp::Expr::Nested(_) => Ok(Some((**expr).clone())),
+        _ => no(
+            "like_binary",
+            "LIKE BINARY followed by an operator: write the LIKE in parentheses",
+        ),
+    }
+}
+
 fn like_expr(
     x: sp::Expr,
     pattern: sp::Expr,
@@ -2687,6 +2723,7 @@ fn like_expr(
         negated,
         case_insensitive,
         escape,
+        binary: false,
     })
 }
 
@@ -3139,6 +3176,7 @@ fn function(f: sp::Function) -> R<Expr> {
             pattern,
             negated: false,
             case_insensitive: true,
+            binary: false,
             escape: it.next(),
         });
     }

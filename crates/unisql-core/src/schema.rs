@@ -81,6 +81,17 @@ impl Column {
         Column::new(ColumnClass::Boolean)
     }
 
+    /// True when the declared type is a byte string (`blob`, `binary(n)`, `varbinary(n)`, `bytea`).
+    pub(crate) fn is_bytes(&self) -> bool {
+        self.declared_type.as_deref().is_some_and(|t| {
+            let t = t.to_ascii_lowercase();
+            t == "bytea"
+                || t.contains("blob")
+                || t.starts_with("binary")
+                || t.starts_with("varbinary")
+        })
+    }
+
     pub fn other() -> Self {
         Column::new(ColumnClass::Other)
     }
@@ -369,6 +380,11 @@ impl<'a> Scopes<'a> {
         if self.schema.is_some() {
             self.stack.pop();
         }
+    }
+
+    /// True when `e` is a (possibly parenthesised) column the schema declares as a byte string.
+    pub fn is_bytes_column(&self, e: &Expr) -> bool {
+        self.column(e).is_some_and(Column::is_bytes)
     }
 
     /// True when `e` is a (possibly parenthesised) column the schema says is not text.

@@ -8,6 +8,39 @@ use std::collections::{BTreeMap, BTreeSet};
 
 type R<T> = Result<T, Untranslatable>;
 
+/// Dialects whose engines read a byte literal the same way.
+fn dialect_family(dialect: &str) -> &str {
+    match dialect {
+        "mariadb" => "mysql",
+        other => other,
+    }
+}
+
+fn is_byte_literal(e: &Expr) -> bool {
+    match e {
+        Expr::Nested(x) => is_byte_literal(x),
+        Expr::Literal(l) => matches!(l, Literal::Bytes(_)),
+        _ => false,
+    }
+}
+
+/// A call that returns bytes on the engine it was read from.
+fn is_byte_function(e: &Expr) -> bool {
+    match e {
+        Expr::Nested(x) => is_byte_function(x),
+        Expr::Function(f) => matches!(f.name.as_str(), "unhex" | "zeroblob"),
+        _ => false,
+    }
+}
+
+/// True when every operand is a byte literal, a call that returns bytes, or a column the schema
+/// says holds bytes.
+fn all_bytes(operands: &[&Expr], c: &Ctx) -> bool {
+    operands
+        .iter()
+        .all(|e| is_byte_literal(e) || is_byte_function(e) || c.scopes.is_bytes_column(e))
+}
+
 /// Translate one statement for `target`. `source` names the dialect the IR was read from (used in
 /// the refusal error and the report only).
 pub fn write(
@@ -403,7 +436,10 @@ impl Printer<'_> {
 
     fn statement(&self, s: &Statement, c: &mut Ctx) -> R<String> {
         match s {
-            Statement::Query(q) => self.query(q, c),
+            Statement::Query(q) => {
+                c.top_select = q.with.is_empty() && matches!(q.body, SetExpr::Select(_));
+                self.query(q, c)
+            }
             Statement::With(w) => {
                 let kind = match &*w.stmt {
                     Statement::Insert(_) => StmtKind::Insert,
@@ -604,13 +640,14 @@ impl Printer<'_> {
     }
 
     fn select(&self, s: &Select, c: &mut Ctx) -> R<String> {
+        let top = std::mem::take(&mut c.top_select);
         c.scopes.push_from(&s.from);
-        let r = self.select_in_scope(s, c);
+        let r = self.select_in_scope(s, top, c);
         c.scopes.pop();
         r
     }
 
-    fn select_in_scope(&self, s: &Select, c: &mut Ctx) -> R<String> {
+    fn select_in_scope(&self, s: &Select, top: bool, c: &mut Ctx) -> R<String> {
         let mut out = String::from("SELECT ");
         match &s.distinct {
             Distinct::No => {}
@@ -625,7 +662,10 @@ impl Printer<'_> {
             }
         }
         out.push_str(&select_modifier_words(&s.modifiers));
-        out.push_str(&self.select_items(&s.projection, c)?);
+        c.bytes_ok = top;
+        let items = self.select_items(&s.projection, c);
+        c.bytes_ok = false;
+        out.push_str(&items?);
         if !s.from.is_empty() {
             let f = s
                 .from
@@ -662,7 +702,11 @@ impl Printer<'_> {
                 SelectItem::Wildcard => "*".to_string(),
                 SelectItem::QualifiedWildcard(n) => format!("{}.*", self.name(n)),
                 SelectItem::Expr { expr, alias } => {
-                    let e = self.expr(expr, c)?;
+                    let saved = c.bytes_ok;
+                    c.bytes_ok = saved && is_byte_literal(expr);
+                    let e = self.expr(expr, c);
+                    c.bytes_ok = saved;
+                    let e = e?;
                     match alias {
                         Some(a) => format!("{e} AS {}", self.id(a)),
                         None => e,
@@ -870,7 +914,16 @@ impl Printer<'_> {
             InsertSource::DefaultValues => out.push_str(" DEFAULT VALUES"),
             InsertSource::Query(q) => out.push_str(&format!(" {}", self.query(q, c)?)),
             InsertSource::Values(rows) => {
-                out.push_str(&format!(" VALUES {}", self.value_rows("", rows, c)?));
+                let mut all = Vec::new();
+                for r in rows {
+                    let mut es = Vec::new();
+                    for (n, e) in r.iter().enumerate() {
+                        let column = i.columns.get(n).map_or("", String::as_str);
+                        es.push(self.stored(e, &i.table, column, c)?);
+                    }
+                    all.push(format!("({})", es.join(", ")));
+                }
+                out.push_str(&format!(" VALUES {}", all.join(", ")));
             }
         }
         if i.replace && replace_native.is_some() {
@@ -943,7 +996,7 @@ impl Printer<'_> {
                     c.in_upsert = true;
                     c.upsert_table = Some(self.id(i.table.last()));
                     c.scopes.push_upsert(&i.table);
-                    let s = self.upsert_set_if(set, w, c);
+                    let s = self.upsert_set_if(&i.table, set, w, c);
                     c.scopes.pop();
                     c.in_upsert = false;
                     c.upsert_table = None;
@@ -953,7 +1006,7 @@ impl Printer<'_> {
                     c.in_upsert = true;
                     c.upsert_table = Some(self.id(i.table.last()));
                     c.scopes.push_upsert(&i.table);
-                    let s = self.assignments(set, None, c);
+                    let s = self.assignments(&i.table, set, None, c);
                     let w = where_.as_ref().map(|w| self.expr(w, c)).transpose();
                     c.scopes.pop();
                     c.in_upsert = false;
@@ -979,7 +1032,7 @@ impl Printer<'_> {
     /// already changed, so the one column the condition reads is assigned last; a condition that reads
     /// two assigned columns has no such order and is refused. The condition is printed once per column,
     /// so a parameter in it is bound once per column too (`param_order` records each).
-    fn upsert_set_if(&self, set: &[Assignment], w: &Expr, c: &mut Ctx) -> R<String> {
+    fn upsert_set_if(&self, table: &Name, set: &[Assignment], w: &Expr, c: &mut Ctx) -> R<String> {
         c.note(
             "upsert_where",
             Tier::Conditional,
@@ -1003,7 +1056,7 @@ impl Printer<'_> {
         for a in rest.into_iter().chain(read) {
             let col = self.id(&a.column);
             let cond = self.expr(w, c)?;
-            let new = self.expr(&a.value, c)?;
+            let new = self.stored(&a.value, table, &a.column, c)?;
             parts.push(format!("{col} = IF({cond}, {new}, {col})"));
         }
         Ok(parts.join(", "))
@@ -1011,14 +1064,21 @@ impl Printer<'_> {
 
     /// `SET` assignments; `qualifier` is written before each column where the statement has more
     /// than one table in scope (MySQL's multi-table form), since an unqualified column is ambiguous.
-    fn assignments(&self, set: &[Assignment], qualifier: Option<&str>, c: &mut Ctx) -> R<String> {
+    fn assignments(
+        &self,
+        table: &Name,
+        set: &[Assignment],
+        qualifier: Option<&str>,
+        c: &mut Ctx,
+    ) -> R<String> {
         let mut parts = Vec::new();
         for a in set {
             let col = match qualifier {
                 Some(q) => format!("{}.{}", self.id(q), self.id(&a.column)),
                 None => self.id(&a.column),
             };
-            parts.push(format!("{col} = {}", self.expr(&a.value, c)?));
+            let value = self.stored(&a.value, table, &a.column, c)?;
+            parts.push(format!("{col} = {value}"));
         }
         Ok(parts.join(", "))
     }
@@ -1057,7 +1117,10 @@ impl Printer<'_> {
         } else {
             None
         };
-        out.push_str(&format!(" SET {}", self.assignments(&u.set, qualifier, c)?));
+        out.push_str(&format!(
+            " SET {}",
+            self.assignments(&u.table, &u.set, qualifier, c)?
+        ));
         if !sources.is_empty() && !join_form {
             out.push_str(&format!(" FROM {}", sources.join(", ")));
         }
@@ -1226,6 +1289,28 @@ impl Printer<'_> {
 
     /// An operand of a binary/unary/predicate: parenthesise anything that is not atomic, so the
     /// output never depends on the target's precedence table.
+    /// An operand that may be a byte literal; `ok` says everything it meets is bytes too.
+    fn bytes_operand(&self, e: &Expr, ok: bool, c: &mut Ctx) -> R<String> {
+        let saved = std::mem::replace(&mut c.bytes_ok, ok && is_byte_literal(e));
+        let out = self.operand(e, c);
+        c.bytes_ok = saved;
+        out
+    }
+
+    /// A value stored in `column` of `table`.
+    fn stored(&self, e: &Expr, table: &Name, column: &str, c: &mut Ctx) -> R<String> {
+        let ok = is_byte_literal(e)
+            && c.opts
+                .schema
+                .as_ref()
+                .and_then(|s| s.get(table, column))
+                .is_some_and(crate::schema::Column::is_bytes);
+        let saved = std::mem::replace(&mut c.bytes_ok, ok);
+        let out = self.expr(e, c);
+        c.bytes_ok = saved;
+        out
+    }
+
     fn operand(&self, e: &Expr, c: &mut Ctx) -> R<String> {
         let s = self.expr(e, c)?;
         Ok(match e {
@@ -1305,7 +1390,19 @@ impl Printer<'_> {
                 Literal::Bool(b) => self.t.bool_literal(*b, c)?,
                 Literal::Number(n) => n.clone(),
                 Literal::String(s) => self.t.string_literal(s),
-                Literal::Bytes(b) => self.t.bytes_literal(b),
+                Literal::Bytes(b) => {
+                    if !c.bytes_ok && dialect_family(c.source) != dialect_family(c.target) {
+                        return Err(c.refuse(
+                            "byte_literal",
+                            "engines read a byte literal differently next to a number or text: MySQL takes it as the number or the string, SQLite never equates it with either, PostgreSQL stores it in a text column as `\\x..`",
+                            &[
+                                "compare or assign it only with a column the schema declares as blob, binary or bytea",
+                                "or bind the bytes as a parameter",
+                            ],
+                        ));
+                    }
+                    self.t.bytes_literal(b)
+                }
             },
             Expr::Param(n) => {
                 c.max_param = c.max_param.max(*n);
@@ -1394,8 +1491,9 @@ impl Printer<'_> {
                 left,
                 right,
             } => {
-                let l = self.operand(left, c)?;
-                let r = self.operand(right, c)?;
+                let ok = all_bytes(&[left, right], c);
+                let l = self.bytes_operand(left, ok, c)?;
+                let r = self.bytes_operand(right, ok, c)?;
                 let text = self.t.null_safe_eq(&l, &r, c)?;
                 format!("({text})")
             }
@@ -1460,7 +1558,17 @@ impl Printer<'_> {
                     self.collation_note("text_comparison", &[left, right], c)?;
                 }
                 self.t.binary_op(*op, numeric, c)?;
-                let (l, r) = (self.operand(left, c)?, self.operand(right, c)?);
+                let ok = matches!(
+                    op,
+                    BinaryOp::Eq
+                        | BinaryOp::NotEq
+                        | BinaryOp::Lt
+                        | BinaryOp::LtEq
+                        | BinaryOp::Gt
+                        | BinaryOp::GtEq
+                ) && all_bytes(&[left, right], c);
+                let l = self.bytes_operand(left, ok, c)?;
+                let r = self.bytes_operand(right, ok, c)?;
                 match self.t.binary_override(*op, &l, &r, numeric, c)? {
                     Some(text) => text,
                     None => format!("{l} {sym} {r}"),
@@ -1490,13 +1598,18 @@ impl Printer<'_> {
                 list,
                 negated,
             } => {
+                let all: Vec<&Expr> = std::iter::once(&**expr).chain(list).collect();
+                let ok = all_bytes(&all, c);
                 let l = list
                     .iter()
-                    .map(|x| self.expr(x, c))
+                    .map(|x| match is_byte_literal(x) {
+                        true => self.bytes_operand(x, ok, c),
+                        false => self.expr(x, c),
+                    })
                     .collect::<R<Vec<_>>>()?;
                 format!(
                     "{} {}IN ({})",
-                    self.operand(expr, c)?,
+                    self.bytes_operand(expr, ok, c)?,
                     if *negated { "NOT " } else { "" },
                     l.join(", ")
                 )
@@ -1535,12 +1648,13 @@ impl Printer<'_> {
                         || c.scopes.is_non_text_column(expr),
                     c,
                 )?;
+                let ok = all_bytes(&[expr, low, high], c);
                 format!(
                     "{} {}BETWEEN {} AND {}",
-                    self.operand(expr, c)?,
+                    self.bytes_operand(expr, ok, c)?,
                     if *negated { "NOT " } else { "" },
-                    self.operand(low, c)?,
-                    self.operand(high, c)?
+                    self.bytes_operand(low, ok, c)?,
+                    self.bytes_operand(high, ok, c)?
                 )
             }
             Expr::Like {
@@ -1549,8 +1663,12 @@ impl Printer<'_> {
                 negated,
                 case_insensitive,
                 escape,
+                binary,
             } => {
-                self.collation_note("like", &[expr], c)?;
+                // A binary match compares bytes on the source too: its collation does not apply.
+                if !*binary {
+                    self.collation_note("like", &[expr], c)?;
+                }
                 let l = self.operand(expr, c)?;
                 let r = self.operand(pattern, c)?;
                 let esc_txt = match escape {
@@ -1563,7 +1681,12 @@ impl Printer<'_> {
                     (Some(_), Some(t)) => Escape::Custom(t),
                     (Some(_), None) => Escape::None,
                 };
-                self.t.like(&l, &r, *negated, *case_insensitive, esc, c)?
+                if *binary {
+                    self.t
+                        .like_binary(&l, pattern, &r, *negated, escape.as_deref(), esc, c)?
+                } else {
+                    self.t.like(&l, &r, *negated, *case_insensitive, esc, c)?
+                }
             }
             Expr::Regexp {
                 expr,

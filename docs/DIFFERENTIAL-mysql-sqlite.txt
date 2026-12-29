@@ -1,4 +1,4 @@
-mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=142
+mysql 8.4.11 -> sqlite (pg 16.15 (Debian 16.15-1.pgdg13+2), sqlite 3.54.1); cases=147
 PASS double_quoted_strings      same
        -> SELECT "id", 'plain', 'it''s', 'say "hi"', 'backslash', 'new
 line' FROM "users" WHERE "name" <> 'nobody'
@@ -89,6 +89,14 @@ PASS like_prefix                same
        -> SELECT "name" FROM "users" WHERE "name" LIKE 'a%' ESCAPE '\'
 PASS like_escape                same
        -> SELECT "name" FROM "users" WHERE "name" LIKE 'frank\%' ESCAPE '\'
+PASS like_binary                same
+       -> SELECT "name" FROM "users" WHERE "name" LIKE 'b%' ESCAPE '\'
+PASS like_binary_case           same
+       -> SELECT "name" FROM "users" WHERE ("name" NOT LIKE 'B%' ESCAPE '\') AND ("id" < 4)
+PASS like_binary_escape         same
+       -> SELECT "name" FROM "users" WHERE "name" LIKE 'Eve\_%' ESCAPE '\'
+PASS like_binary_byte_wildcard  refused `like_binary.pattern`: LIKE BINARY matches bytes: `_` is one byte there and one character here, and a bound or computed pattern cannot be checked
+PASS like_binary_then_and       not in IR `like_binary`: LIKE BINARY followed by an operator: write the LIKE in parentheses
 PASS insert_values              same
        -> INSERT INTO "users" ("id", "name", "active") VALUES (?1, ?2, 1)
 PASS delete_where               same
@@ -249,7 +257,7 @@ PASS values_in                  same
 PASS values_recursive_anchor    same
        -> WITH RECURSIVE "t" ("n") AS (VALUES (1) UNION ALL SELECT "n" + 1 FROM "t" WHERE "n" < 5) SELECT "n" FROM "t"
 
-MATRIX (construct, tier) from 106 passing translated cases:
+MATRIX (construct, tier) from 109 passing translated cases:
   bitwise                      conditional
   cast.to_bigint               conditional
   cast.to_double               conditional
@@ -310,6 +318,7 @@ MATRIX (construct, tier) from 106 passing translated cases:
   join:inner_join              exact
   join:left_join               exact
   like                         conditional
+  like_binary                  conditional
   limit                        exact
   null_ordering                exact
   null_safe_eq                 exact

@@ -107,8 +107,10 @@ construct	join.natural	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;
 construct	join.using	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mysql-to-postgres;test=mysql-to-postgres::join_using		mysql
 construct	join:inner_join	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mysql-to-postgres;test=mysql-to-postgres::cte		mysql
 construct	join:left_join	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mysql-to-postgres;test=mysql-to-postgres::left_join		mysql
-construct	like	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mysql-to-postgres;test=mysql-to-postgres::like_escape	diverges from the strict contract unless accepted: allowance=like_case_sensitivity_is_connection_setting	mysql
-construct	like.like_case_sensitivity_is_connection_setting	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mysql-to-postgres;test=mysql-to-postgres::like_escape	allowance=like_case_sensitivity_is_connection_setting	mysql
+construct	like	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mysql-to-postgres;test=mysql-to-postgres::like_binary	diverges from the strict contract unless accepted: allowance=like_case_sensitivity_is_connection_setting	mysql
+construct	like.like_case_sensitivity_is_connection_setting	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mysql-to-postgres;test=mysql-to-postgres::like_binary	allowance=like_case_sensitivity_is_connection_setting	mysql
+construct	like_binary	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mysql-to-postgres;test=mysql-to-postgres::like_binary		mysql
+construct	like_binary.pattern	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mysql-to-postgres;test=mysql-to-postgres::like_binary_byte_wildcard	LIKE BINARY matches bytes: `_` is one byte there and one character here, and a bound or computed pattern cannot be checked	mysql
 construct	limit	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mysql-to-postgres;test=mysql-to-postgres::limit_comma		mysql
 construct	null_ordering	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mysql-to-postgres;test=mysql-to-postgres::bitwise_ops		mysql
 construct	null_safe_eq	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mysql-to-postgres;test=mysql-to-postgres::null_safe_eq_null		mysql

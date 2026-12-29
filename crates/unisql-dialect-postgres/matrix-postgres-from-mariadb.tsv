@@ -107,8 +107,10 @@ construct	join.natural	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;
 construct	join.using	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::join_using		mariadb
 construct	join:inner_join	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::cte		mariadb
 construct	join:left_join	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::left_join		mariadb
-construct	like	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::like_escape	diverges from the strict contract unless accepted: allowance=like_case_sensitivity_is_connection_setting	mariadb
-construct	like.like_case_sensitivity_is_connection_setting	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::like_escape	allowance=like_case_sensitivity_is_connection_setting	mariadb
+construct	like	postgres	16.15	lc_collate=C;schema=none	no	wrong	suite=mariadb-to-postgres;test=mariadb-to-postgres::like_binary	diverges from the strict contract unless accepted: allowance=like_case_sensitivity_is_connection_setting	mariadb
+construct	like.like_case_sensitivity_is_connection_setting	postgres	16.15	lc_collate=C;schema=none	yes		tier=conditional;suite=mariadb-to-postgres;test=mariadb-to-postgres::like_binary	allowance=like_case_sensitivity_is_connection_setting	mariadb
+construct	like_binary	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::like_binary		mariadb
+construct	like_binary.pattern	postgres	16.15	lc_collate=C;schema=none	no	missing	suite=mariadb-to-postgres;test=mariadb-to-postgres::like_binary_byte_wildcard	LIKE BINARY matches bytes: `_` is one byte there and one character here, and a bound or computed pattern cannot be checked	mariadb
 construct	limit	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::limit_comma		mariadb
 construct	null_ordering	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::bitwise_ops		mariadb
 construct	null_safe_eq	postgres	16.15	lc_collate=C;schema=none	yes		tier=native;suite=mariadb-to-postgres;test=mariadb-to-postgres::null_safe_eq_null		mariadb

@@ -462,9 +462,13 @@ impl Walk<'_> {
                 pattern,
                 case_insensitive,
                 escape,
+                binary,
                 ..
             } => {
                 self.add(if *case_insensitive { "ilike" } else { "like" });
+                if *binary {
+                    self.add("like_binary");
+                }
                 self.expr(expr);
                 self.expr(pattern);
                 if let Some(x) = escape {

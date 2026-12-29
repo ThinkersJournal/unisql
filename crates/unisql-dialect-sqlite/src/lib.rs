@@ -62,6 +62,15 @@ impl Target for Sqlite {
         Ok(if b { "1" } else { "0" }.to_string())
     }
 
+    fn like_binary_note(&self, ctx: &mut Ctx) -> R<()> {
+        ctx.note(
+            "like_binary",
+            Tier::Conditional,
+            "SQLite LIKE matches case-sensitively only with PRAGMA case_sensitive_like=ON",
+            Some(Allowance::LikeCaseSensitivityIsConnectionSetting),
+        )
+    }
+
     fn like(
         &self,
         lhs: &str,

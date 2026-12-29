@@ -260,6 +260,8 @@ bitwise	`a & b`, `a | b`, `a ^ b` (PostgreSQL `#`), `a << b`, `a >> b` act on th
 bitwise.xor	The bitwise exclusive or of two integers; refused where the target has no operator for it (SQLite).
 xor	`a XOR b` is true when exactly one operand is true, false when both or neither are, NULL when either is NULL. Written `<>`, so sound for boolean operands (comparison results).
 like	`a LIKE p` is a case-sensitive pattern match with `%` and `_` wildcards.
+like_binary	`a LIKE BINARY p` matches byte by byte: case- and accent-sensitive whatever the collation, `_` standing for one byte.
+like_binary.pattern	A `LIKE BINARY` pattern that is not an ASCII literal free of `_` can match differently by byte and by character.
 limit	LIMIT n returns at most n rows of the ordered result.
 named_arg	`f(name => value)` calls a function with a named argument. Refused where function arguments are positional only.
 null_ordering	NULLS FIRST / NULLS LAST places NULLs as stated; the default places NULLs last for ASC and first for DESC.
