@@ -2,7 +2,7 @@
 
 One version number for every crate in the workspace. Pre-1.0, the second number is the breaking one.
 
-## Unreleased (**Breaking**: a new public field on `Expr::Like`; byte literals are refused in more places)
+## 0.39.0 - 2026-12-29 (allocated by pm-assist; **Breaking**: a new public field on `Expr::Like`; byte literals are refused in more places)
 
 - **Breaking:** between different engine families (MySQL/MariaDB, SQLite, PostgreSQL), a byte literal (`X'05'`, MySQL `0x05`) is refused (`byte_literal`) unless it is compared with another byte literal, `unhex()`, `zeroblob()` or a column the schema declares `blob`, `binary`, `varbinary` or `bytea`, stored in such a column by `INSERT .. VALUES` or `SET`, or is an item of the outermost `SELECT`.
 - MySQL and MariaDB `LIKE BINARY` is read. `unisql_core::ast::Expr::Like` gains the field `binary`. To MySQL and MariaDB it is written `LIKE CAST(p AS BINARY)`. To PostgreSQL and SQLite it is written as a case-sensitive `LIKE` for an ASCII literal pattern with no `_` wildcard; any other pattern is refused (`like_binary.pattern`), because `_` matches one byte on the source and one character there.
