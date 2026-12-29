@@ -109,8 +109,11 @@ construct	join.natural	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to
 construct	join.using	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::join_using		mysql
 construct	join:inner_join	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::cte		mysql
 construct	join:left_join	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::left_join		mysql
-construct	like	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::like_escape	diverges from the strict contract unless accepted: allowance=like_case_sensitivity_is_connection_setting	mysql
-construct	like.like_case_sensitivity_is_connection_setting	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::like_escape	allowance=like_case_sensitivity_is_connection_setting	mysql
+construct	like	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::like_binary	diverges from the strict contract unless accepted: allowance=like_case_sensitivity_is_connection_setting	mysql
+construct	like.like_case_sensitivity_is_connection_setting	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::like_binary	allowance=like_case_sensitivity_is_connection_setting	mysql
+construct	like_binary	sqlite	3.54.1	schema=none	no	wrong	suite=mysql-to-sqlite;test=mysql-to-sqlite::like_binary	diverges from the strict contract unless accepted: allowance=like_case_sensitivity_is_connection_setting	mysql
+construct	like_binary.like_case_sensitivity_is_connection_setting	sqlite	3.54.1	schema=none	yes		tier=conditional;suite=mysql-to-sqlite;test=mysql-to-sqlite::like_binary	allowance=like_case_sensitivity_is_connection_setting	mysql
+construct	like_binary.pattern	sqlite	3.54.1	schema=none	no	missing	suite=mysql-to-sqlite;test=mysql-to-sqlite::like_binary_byte_wildcard	LIKE BINARY matches bytes: `_` is one byte there and one character here, and a bound or computed pattern cannot be checked	mysql
 construct	limit	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::limit_comma		mysql
 construct	null_ordering	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::bitwise_ops		mysql
 construct	null_safe_eq	sqlite	3.54.1	schema=none	yes		tier=native;suite=mysql-to-sqlite;test=mysql-to-sqlite::null_safe_eq_null		mysql

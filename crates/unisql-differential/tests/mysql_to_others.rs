@@ -347,6 +347,33 @@ line" FROM users WHERE name <> "nobody""#,
             "like_escape",
             "SELECT name FROM users WHERE name LIKE 'frank\\%'",
         ),
+        // ---- LIKE BINARY: bytes, so case- and accent-sensitive whatever the collation
+        c(
+            "like_binary",
+            "SELECT name FROM users WHERE name LIKE BINARY 'b%'",
+        ),
+        c(
+            "like_binary_case",
+            "SELECT name FROM users WHERE (name NOT LIKE BINARY 'B%') AND id < 4",
+        ),
+        c(
+            "like_binary_escape",
+            "SELECT name FROM users WHERE name LIKE BINARY 'Eve\\_%'",
+        ),
+        exp(
+            c(
+                "like_binary_byte_wildcard",
+                "SELECT name FROM users WHERE name LIKE BINARY 'h_llo'",
+            ),
+            Expect::Refused("like_binary.pattern"),
+        ),
+        exp(
+            c(
+                "like_binary_then_and",
+                "SELECT name FROM users WHERE name LIKE BINARY 'a%' AND id < 4",
+            ),
+            Expect::NotInIr("like_binary"),
+        ),
         // ---- DML
         after(
             p(

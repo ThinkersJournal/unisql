@@ -34,6 +34,10 @@ pub struct Ctx<'a> {
     /// True when the statement's `now()` calls are all compared with an epoch-seconds column, so the
     /// target must give integer seconds.
     pub epoch_now: bool,
+    /// True only while a byte literal is printed where the other side is known to be bytes.
+    pub(crate) bytes_ok: bool,
+    /// True while the outermost statement's own SELECT is to be printed: its items go to the caller.
+    pub(crate) top_select: bool,
     /// Parameters used as arrays, with the binding the target requires.
     pub array_params: std::collections::BTreeMap<u32, ParamBinding>,
     /// Parameters used as plain values (a parameter must not be both).
@@ -56,6 +60,8 @@ impl<'a> Ctx<'a> {
             order_non_text: false,
             interval_notation: false,
             epoch_now: false,
+            bytes_ok: false,
+            top_select: false,
             array_params: Default::default(),
             scalar_params: Default::default(),
         }
@@ -207,6 +213,37 @@ pub trait Target {
 
     fn bool_literal(&self, b: bool, _ctx: &mut Ctx) -> R<String> {
         Ok(if b { "TRUE" } else { "FALSE" }.to_string())
+    }
+
+    /// `lhs [NOT] LIKE BINARY rhs`: a byte-by-byte match. The default is the target's
+    /// case-sensitive `LIKE`, which matches characters; the two agree only for an ASCII literal
+    /// pattern with no `_` wildcard, so every other pattern is refused.
+    #[allow(clippy::too_many_arguments)]
+    fn like_binary(
+        &self,
+        lhs: &str,
+        pattern: &Expr,
+        rhs: &str,
+        negated: bool,
+        escape: Option<&Expr>,
+        esc: Escape<'_>,
+        ctx: &mut Ctx,
+    ) -> R<String> {
+        if !matches_alike_by_byte_and_character(pattern, escape) {
+            return Err(ctx.refuse(
+                "like_binary.pattern",
+                "LIKE BINARY matches bytes: `_` is one byte there and one character here, and a \
+                 bound or computed pattern cannot be checked",
+                &["use an ASCII literal pattern without the `_` wildcard"],
+            ));
+        }
+        self.like_binary_note(ctx)?;
+        self.like(lhs, rhs, negated, false, esc, ctx)
+    }
+
+    /// The report entry for a `LIKE BINARY` that [`Target::like_binary`] writes as `LIKE`.
+    fn like_binary_note(&self, ctx: &mut Ctx) -> R<()> {
+        ctx.note("like_binary", Tier::Exact, "", None)
     }
 
     /// `lhs [NOT] LIKE rhs` / `ILIKE`, operands already printed.
@@ -1008,4 +1045,25 @@ pub fn datetime_operand(arg: Option<&FunctionArg>, scopes: &crate::schema::Scope
         Some(FunctionArg::Expr(e @ Expr::Column(_))) => scopes.is_datetime_column(e),
         _ => false,
     }
+}
+
+/// True if `pattern` is an ASCII literal with no unescaped `_`.
+fn matches_alike_by_byte_and_character(pattern: &Expr, escape: Option<&Expr>) -> bool {
+    let Expr::Literal(Literal::String(p)) = pattern else {
+        return false;
+    };
+    let escape = match escape {
+        None => None,
+        Some(Expr::Literal(Literal::String(e))) if e.chars().count() <= 1 => e.chars().next(),
+        Some(_) => return false,
+    };
+    let mut chars = p.chars();
+    while let Some(c) = chars.next() {
+        if Some(c) == escape {
+            chars.next();
+        } else if c == '_' {
+            return false;
+        }
+    }
+    p.is_ascii()
 }

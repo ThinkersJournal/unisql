@@ -85,6 +85,26 @@ const CASES: &[(&str, &str, &[&str], Option<&str>)] = &[
         &["INSERT HIGH_PRIORITY"],
         Some("SELECT id, amount FROM orders ORDER BY id"),
     ),
+    // `LIKE BINARY` stays a byte match: under the fixture's case-insensitive collation, a
+    // translation that lost it would return `bob`.
+    (
+        "like_binary",
+        "SELECT id FROM users WHERE name LIKE BINARY 'B%' ORDER BY id",
+        &["AS BINARY"],
+        None,
+    ),
+    (
+        "like_binary_wildcard_and",
+        "SELECT id FROM users WHERE (name LIKE BINARY 'b_b') AND id > 0 ORDER BY id",
+        &["AS BINARY"],
+        None,
+    ),
+    (
+        "like_binary_computed",
+        "SELECT id FROM users WHERE name NOT LIKE BINARY CONCAT('A', '%') ORDER BY id",
+        &["AS BINARY"],
+        None,
+    ),
     (
         "delete_quick",
         "DELETE QUICK FROM orders WHERE id > 1",

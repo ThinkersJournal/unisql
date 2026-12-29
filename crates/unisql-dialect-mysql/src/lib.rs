@@ -373,6 +373,28 @@ impl Target for Mysql {
         Ok(if b { "TRUE" } else { "FALSE" }.to_string())
     }
 
+    fn like_binary(
+        &self,
+        lhs: &str,
+        _pattern: &Expr,
+        rhs: &str,
+        negated: bool,
+        _escape: Option<&Expr>,
+        esc: Escape<'_>,
+        ctx: &mut Ctx,
+    ) -> R<String> {
+        ctx.note("like_binary", Tier::Exact, "", None)?;
+        let not = if negated { "NOT " } else { "" };
+        let tail = match esc {
+            Escape::Default => String::new(),
+            Escape::None => " ESCAPE ''".to_string(),
+            Escape::Custom(c) => format!(" ESCAPE {c}"),
+        };
+        // Written as a cast: after the `BINARY` keyword the reader's parser takes the rest of the
+        // condition as the pattern.
+        Ok(format!("{lhs} {not}LIKE CAST({rhs} AS BINARY){tail}"))
+    }
+
     fn like(
         &self,
         lhs: &str,

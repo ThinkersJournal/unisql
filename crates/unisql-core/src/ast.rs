@@ -432,6 +432,9 @@ pub enum Expr {
         negated: bool,
         case_insensitive: bool,
         escape: Option<Box<Expr>>,
+        /// MySQL/MariaDB `LIKE BINARY p`: match byte by byte, whatever the column's collation.
+        /// `_` then stands for one byte, not one character.
+        binary: bool,
     },
     /// `expr [NOT] REGEXP pattern` (MySQL `REGEXP`/`RLIKE`, PostgreSQL `~` / `!~`): the pattern
     /// is a regular expression and an unanchored match is true. NULL in, NULL out.
